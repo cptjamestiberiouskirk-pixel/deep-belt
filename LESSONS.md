@@ -13,6 +13,20 @@ Format, checked by `node dev/lessons.mjs --check`. A field's text may go on over
 - Status: open | promoted to PLAYBOOK "<section>" | closed: <why the rule no longer holds>
 ```
 
+## 2026-11-28: Lossy WebP encoding at 0.95 gave identical welded boots seven distinct pixel hashes
+- What went wrong: tests/corridor-idle.spec.ts swept 230 breathing instants and expected 1 boot-patch hash across Vance's 7-frame idle strip, and saw 7 (one per cell) even though every cell's lower legs had been copied from frame 0 before encoding.
+- Why: canvas.toDataURL('image/webp', 0.95) uses lossy macroblock quantization that alters RGB values by 1 LSB differently in each 512x512 cell depending on the upper-body content above it.
+- Rule going forward: encode multi-frame sprite strips whose lower bodies or anchors are welded across cells as lossless PNG (toDataURL('image/png')) so identical pixels stay bit-exact after decoding.
+- Evidence: task-361 run of tests/corridor-idle.spec.ts on 2026-11-28 (Expected: 1, Received: 7 across 230 instants on a 7-frame strip).
+- Status: open
+
+## 2026-11-28: A scratch .mjs script failed on a TypeScript non-null operator and bare package import
+- What went wrong: scratch/measure-sprites.mjs failed first with SyntaxError: Unexpected token '!' on c.getContext('2d')! and then with ERR_INVALID_PACKAGE_CONFIG when resolving bare '@playwright/test' from outside the repo root.
+- Why: Node runs .mjs as plain JavaScript without stripping TypeScript syntax, and resolves bare package specifiers by walking up from the script's directory rather than the current working directory.
+- Rule going forward: scratch .mjs scripts outside the repo use plain JavaScript syntax only and import workspace packages by explicit file:/// URL into the repo's node_modules.
+- Evidence: scratch/measure-sprites.mjs runs on 2026-11-28 (SyntaxError at line 26, then ERR_INVALID_PACKAGE_CONFIG on C:\Users\willi\package.json).
+- Status: open
+
 ## 2026-11-28: Remove-Item without -Recurse hung a background task on a confirmation prompt
 - What went wrong: background task-76 ran Remove-Item -Force on .claude/worktrees/recursing-austin-edc7b0 (which failed because another process still held its directory handle) and then Remove-Item -Force on the non-empty parent .claude/worktrees, where PowerShell waited silently on an interactive confirmation prompt until the user spotted the stuck task.
 - Why: in PowerShell, Remove-Item -Force without -Recurse prompts for confirmation whenever the target directory still has children, and a background command with no interactive operator never answers stdin.
