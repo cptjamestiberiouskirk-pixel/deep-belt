@@ -13,6 +13,34 @@ Format, checked by `node dev/lessons.mjs --check`. A field's text may go on over
 - Status: open | promoted to PLAYBOOK "<section>" | closed: <why the rule no longer holds>
 ```
 
+## 2026-11-28: Corridor E-key test polled corridor().captain.x instead of corridor().captainX
+- What went wrong: tests/station.spec.ts and scratch/capture-bugs-tutorial.mjs timed out polling window.__DEEP_BELT_PROBE__.corridor()?.captain?.x <= 315 because corridor() spreads lastRenderedCorridorRef.current with flat numeric field captainX, not a nested captain object.
+- Why: the probe property name was guessed from player() instead of reading lastRenderedCorridorRef in App.tsx before writing the assertion.
+- Rule going forward: read the exact object literal returned by a __DEEP_BELT_PROBE__ getter in App.tsx in the same turn before referencing any of its fields in a spec or script.
+- Evidence: task-855 failure at tests/station.spec.ts:353 vs App.tsx:7519 (captainX: 640 in lastRenderedCorridorRef).
+- Status: open
+
+## 2026-11-28: Calling settle() in the station corridor did not wait for Vance's speech bubble typewriter
+- What went wrong: tests/tutorial.spec.ts called settle(page) and pressed Enter once on Step 1, which called finishTypewriterDialogue() instead of advanceDialogue() and left coachStep at 1.
+- Why: settle(page) in tests/helpers.ts waits for TerminalDialogueStrip's "[Enter] Skip" prompt, which is absent on the docked corridor speech bubble while Vance's 89-character welcome is typing.
+- Rule going forward: when advancing docked corridor speech-bubble dialogue in a test, wait for the end of the rendered line with toBeVisible() (PLAYBOOK "Text assertions" step 2) before pressing Enter rather than relying on settle(page).
+- Evidence: task-855 failure at tests/tutorial.spec.ts:14 (Expected: 2, Received: 1 while typedDialogueLen < currentCorridorSpeechText.length).
+- Status: open
+
+## 2026-11-28: A one-line edit_file Target matched three getSystemPois call sites in App.tsx
+- What went wrong: an edit_file call targeting const basePois = getSystemPois( replaced all three occurrences in App.tsx (openWarpMenu, the warp menu key handler, and the warp menu JSX render IIFE) before an immediate Select-String check caught and reverted the two extra matches.
+- Why: edit_file replaces every occurrence of Target in the file, and a single common statement in a 43,000-line file is rarely unique.
+- Rule going forward: include at least 3 to 5 lines of surrounding function context in edit_file Target on App.tsx, and verify the returned replacement count is 1 unless multiple replacements were intended.
+- Evidence: step 762 response Made 3 replacements in e:\Code\Deep Belt\App.tsx starting at line 9381 on const basePois = getSystemPois(.
+- Status: open
+
+## 2026-11-28: Passing a file path directly to elevenlabs --json failed validation
+- What went wrong: elevenlabs.cmd text-to-dialogue convert --json scratch/pilot-coach-14.json returned 400 Invalid --json body: expected value at line 1 column 1.
+- Why: elevenlabs --json expects either an inline JSON string or - to read JSON from stdin, not a file path.
+- Rule going forward: pipe a saved JSON file into elevenlabs.cmd with Get-Content -Raw <file> | elevenlabs.cmd ... --json - rather than passing the file path as the --json value.
+- Evidence: step 719 run on 2026-11-28 (Invalid --json body: expected value at line 1 column 1 on a file path, after --json - succeeded in --dry-run).
+- Status: open
+
 ## 2026-11-28: Sandboxed Playwright failed with localhost:4173 already used when socket binding was blocked
 - What went wrong: running npx playwright test inside the no-network Windows sandbox failed immediately with Error: http://localhost:4173 is already used even though netstat showed nothing listening on 4173.
 - Why: Playwright's webServer port check treats a sandboxed loopback bind error (EACCES) as an occupied port, and local server binding requires running outside the no-network sandbox.
