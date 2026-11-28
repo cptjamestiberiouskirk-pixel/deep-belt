@@ -6146,6 +6146,7 @@ export default function App() {
     p.heading = 0;
     officerCorridorXRef.current = 640;
     officerFacingRef.current = 'right';
+    captainIdleTimeRef.current = 0;
 
     // Threat suppression: suppress Harrow Belt Two pirate during training
     pirateRef.current.isAlive = false;
@@ -6296,6 +6297,19 @@ export default function App() {
         return {isAlive: q.isAlive, x: q.x, y: q.y, heading: q.heading, speed: Math.hypot(q.vx, q.vy)};
       },
       riftGuardians: () => riftGuardiansRef.current.filter((g) => g.isAlive).map((g) => ({name: g.name, kind: g.kind, x: g.x, y: g.y, heading: g.heading, speed: Math.hypot(g.vx, g.vy)})),
+      corridor: () => ({
+        ...lastRenderedCorridorRef.current,
+        idleTime: corridorIdleTimeRef.current,
+        captainIdleTime: captainIdleTimeRef.current,
+      }),
+      drawCorridorPreview: (
+        previewCtx: CanvasRenderingContext2D,
+        img: HTMLImageElement,
+        cx: number,
+        fy: number,
+        actorId: 'captain' | 'vance' | 'osk' | 'lin',
+        t: number,
+      ) => drawCorridorCharacter(previewCtx, img, cx, fy, 0, false, 'right', t, {actorId}),
     };
   }, []);
 
@@ -7376,8 +7390,18 @@ export default function App() {
     timer: 0,
   });
 
-  // Corridor idle time accumulated for procedural sine breath & bob
+  // Corridor idle time accumulated for grounded upper-body breathing & gestures
   const corridorIdleTimeRef = useRef<number>(0);
+  const captainIdleTimeRef = useRef<number>(0);
+  const lastRenderedCorridorRef = useRef({
+    captainFrame: 0,
+    npcFrame: 0,
+    npcActor: 'vance',
+    floorY: CORRIDOR_FLOOR_Y,
+    captainX: 640,
+    vanceX: CORRIDOR_NPC_X,
+    isWalking: false,
+  });
 
   // Setup Dock Officer, Mission Agent, and Player Captain sprite renderers with frame anchoring & preloading
   useEffect(() => {
@@ -18298,11 +18322,16 @@ export default function App() {
           timer: 0,
         };
       }
-      if (isWalking && playerCaptainRendererRef.current) {
-        playerCaptainAnimStateRef.current = playerCaptainRendererRef.current.getNextState(
-          playerCaptainAnimStateRef.current,
-          animDt,
-        );
+      if (isWalking) {
+        captainIdleTimeRef.current = 0;
+        if (playerCaptainRendererRef.current) {
+          playerCaptainAnimStateRef.current = playerCaptainRendererRef.current.getNextState(
+            playerCaptainAnimStateRef.current,
+            animDt,
+          );
+        }
+      } else {
+        captainIdleTimeRef.current += animDt;
       }
 
       // Throttled training elapsed state for SKILLS modal (<= 10 Hz)
@@ -24301,6 +24330,9 @@ export default function App() {
     // 3RD IN DRAW ORDER: Officer Vance (stationed near Agent bay) & Player Character on top
     // =========================================================================
     const idleTime = corridorIdleTimeRef.current;
+    const isNpcSpeaking = dialogueTimerRef.current !== null;
+    let renderedNpcFrame = 0;
+    const renderedNpcActor = isOutpost ? 'outpost' : isVael ? 'lin' : stationTab === 'AGENT' ? 'osk' : 'vance';
 
     // Do NOT draw Harrow props (Market, Fitting, Skills, Agent, Repair) or Officer Vance / Officer Lin when at player outpost
     if (!isOutpost) {
@@ -24317,8 +24349,7 @@ export default function App() {
       if (isVael) {
         const tealOfficerImg = assets['dock_officer_teal'];
         if (tealOfficerImg && tealOfficerImg.complete && tealOfficerImg.naturalWidth > 0) {
-          // Teal Officer: frame 0 with procedural sine breath
-          drawCorridorCharacter(
+          renderedNpcFrame = drawCorridorCharacter(
             ctx,
             tealOfficerImg,
             vanceX,
@@ -24327,6 +24358,7 @@ export default function App() {
             false,
             'right',
             idleTime,
+            {actorId: 'lin', isSpeaking: isNpcSpeaking},
           );
         } else {
           ctx.save();
@@ -24350,8 +24382,7 @@ export default function App() {
       } else if (stationTab === 'AGENT') {
         const oskImg = assets['mission_agent_osk_idle'];
         if (oskImg && oskImg.complete && oskImg.naturalWidth > 0) {
-          // Agent Osk: stable front/3/4 frame (frame 0) with procedural sine breath
-          drawCorridorCharacter(
+          renderedNpcFrame = drawCorridorCharacter(
             ctx,
             oskImg,
             vanceX,
@@ -24360,13 +24391,13 @@ export default function App() {
             false,
             'right',
             idleTime,
+            {actorId: 'osk', isSpeaking: isNpcSpeaking},
           );
         }
       } else {
         const vanceImg = assets['dock_officer_idle'];
         if (vanceImg && vanceImg.complete && vanceImg.naturalWidth > 0) {
-          // Officer Vance: frame 0 of idle with procedural sine breath
-          drawCorridorCharacter(
+          renderedNpcFrame = drawCorridorCharacter(
             ctx,
             vanceImg,
             vanceX,
@@ -24375,6 +24406,7 @@ export default function App() {
             false,
             'right',
             idleTime,
+            {actorId: 'vance', isSpeaking: isNpcSpeaking},
           );
         }
       }
@@ -24403,8 +24435,9 @@ export default function App() {
     ctx.restore();
 
     // Draw player captain sprite with horizontal flip around player center (centerX)
+    let renderedCaptainFrame = captainFrame;
     if (captainImg && captainImg.complete && captainImg.naturalWidth > 0) {
-      drawCorridorCharacter(
+      renderedCaptainFrame = drawCorridorCharacter(
         ctx,
         captainImg,
         curOfficerX,
@@ -24412,9 +24445,19 @@ export default function App() {
         captainFrame,
         isPlayerWalking,
         officerFacingRef.current,
-        idleTime,
+        captainIdleTimeRef.current,
+        {actorId: 'captain'},
       );
     }
+    lastRenderedCorridorRef.current = {
+      captainFrame: renderedCaptainFrame,
+      npcFrame: renderedNpcFrame,
+      npcActor: renderedNpcActor,
+      floorY,
+      captainX: curOfficerX,
+      vanceX: CORRIDOR_NPC_X,
+      isWalking: isPlayerWalking,
+    };
   };
 
   // Game Loop
