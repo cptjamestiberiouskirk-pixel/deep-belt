@@ -13,6 +13,20 @@ Format, checked by `node dev/lessons.mjs --check`. A field's text may go on over
 - Status: open | promoted to PLAYBOOK "<section>" | closed: <why the rule no longer holds>
 ```
 
+## 2026-11-28: Sandboxed Playwright failed with localhost:4173 already used when socket binding was blocked
+- What went wrong: running npx playwright test inside the no-network Windows sandbox failed immediately with Error: http://localhost:4173 is already used even though netstat showed nothing listening on 4173.
+- Why: Playwright's webServer port check treats a sandboxed loopback bind error (EACCES) as an occupied port, and local server binding requires running outside the no-network sandbox.
+- Rule going forward: run npx playwright test as its own command outside the no-network sandbox so its preview server can bind localhost:4173, while keeping type-check, lint and lessons checks inside the sandbox.
+- Evidence: step 17 run of tests/session.spec.ts on 2026-11-28 (Error: http://localhost:4173 is already used while netstat -ano showed 0 listeners on 4173).
+- Status: open
+
+## 2026-11-28: Single-quoting four words together passed one argument to dev/lessons.mjs
+- What went wrong: node dev/lessons.mjs 'save test audio edit' in PowerShell printed -- 0 shown because the four space-separated words arrived in process.argv as a single string containing spaces.
+- Why: PLAYBOOK's example (-Words 'save test') was for a PowerShell parameter wrapper, whereas node dev/lessons.mjs reads each positional argv token as one prefix word.
+- Rule going forward: pass each plain-ASCII lookup word to node dev/lessons.mjs as its own positional argument (node dev/lessons.mjs save test audio edit), never wrapped together as one quoted string.
+- Evidence: step 9 vs step 11 on 2026-11-28 (0 shown with 'save test audio edit', 68 shown with save test audio edit).
+- Status: open
+
 ## 2026-11-28: Lossy WebP encoding at 0.95 gave identical welded boots seven distinct pixel hashes
 - What went wrong: tests/corridor-idle.spec.ts swept 230 breathing instants and expected 1 boot-patch hash across Vance's 7-frame idle strip, and saw 7 (one per cell) even though every cell's lower legs had been copied from frame 0 before encoding.
 - Why: canvas.toDataURL('image/webp', 0.95) uses lossy macroblock quantization that alters RGB values by 1 LSB differently in each 512x512 cell depending on the upper-body content above it.
