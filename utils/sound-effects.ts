@@ -73,6 +73,7 @@ export type EffectOptions = {
   channel?: EffectChannel;
   loop?: boolean;
   duration?: number;
+  delay?: number;
 };
 
 type ActiveEffect = {
@@ -177,11 +178,11 @@ export class SoundEffects {
 
   play(ctx: AudioContext, out: AudioNode, cue: EffectCue, options: EffectOptions = {}) {
     if (this.failed.has(cue)) return false;
-    const {channel, loop = false, volume = 0.65, duration} = options;
+    const {channel, loop = false, volume = 0.65, duration, delay = 0} = options;
     if (channel && this.active.has(channel)) return true;
     const effect: ActiveEffect = {};
     if (channel) this.active.set(channel, effect);
-    const expires = performance.now() + 1600;
+    const expires = performance.now() + 4500;
 
     void this.load(ctx, cue).then(buffer => {
       if (channel && this.active.get(channel) !== effect) return;
@@ -194,8 +195,31 @@ export class SoundEffects {
       const gain = ctx.createGain();
       source.buffer = buffer;
       source.loop = loop;
-      if (duration) source.playbackRate.value = buffer.duration / duration;
-      gain.gain.value = volume;
+
+      const startAt = ctx.currentTime + Math.max(0, delay);
+      let rate = 1;
+      if (duration && duration > 0 && !loop) {
+        rate = Math.max(0.78, Math.min(1.28, buffer.duration / duration));
+        source.playbackRate.setValueAtTime(rate, startAt);
+      }
+
+      if (delay > 0 && loop) {
+        gain.gain.setValueAtTime(0.0001, startAt);
+        gain.gain.linearRampToValueAtTime(volume, startAt + 0.32);
+      } else {
+        gain.gain.setValueAtTime(volume, startAt);
+      }
+
+      if (duration && duration > 0 && !loop) {
+        const naturalEnd = buffer.duration / rate;
+        if (naturalEnd > duration + 0.05) {
+          const fadeStart = startAt + Math.max(0.05, duration - 0.12);
+          gain.gain.setValueAtTime(volume, fadeStart);
+          gain.gain.linearRampToValueAtTime(0.0001, startAt + duration + 0.04);
+          source.stop(startAt + duration + 0.05);
+        }
+      }
+
       source.connect(gain);
       gain.connect(out);
       effect.source = source;
@@ -206,7 +230,7 @@ export class SoundEffects {
         gain.disconnect();
         if (channel && this.active.get(channel) === effect) this.active.delete(channel);
       };
-      source.start();
+      source.start(startAt);
     });
     return true;
   }

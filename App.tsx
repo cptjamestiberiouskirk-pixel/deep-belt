@@ -103,7 +103,17 @@ import {DRONE_CYCLE_SEC, INVENTORY_ITEMS, readItem} from './content/inventory';
 import {CargoHoldPanel} from './utils/CargoHoldPanel';
 import {MARKET_CARGO_DESCRIPTIONS} from './content/market';
 import {MarketPanel} from './utils/MarketPanel';
-import {createWarpVisuals, drawWarpFlow} from './utils/warp-visuals';
+import {createWarpVisuals, drawShipWarpEnvelope, drawWarpFlow} from './utils/warp-visuals';
+import {
+  createMiningVisuals,
+  drawAsteroidMiningWear,
+  drawMiningBeamAndCut,
+  drawShipMiningTurret,
+  drawTractorOreChunks,
+  getMiningTurretWorldPos,
+  spawnYieldOreChunks,
+  updateMiningVisuals,
+} from './utils/mining-visuals';
 import {ARMOR_LAYERING_PCT, ARMOR_MENDING_HP_PER_SEC, armorMendRateAt, BASE_REFINE_OUTPUT, BOOSTER_EFFICIENCY_CUT, boosterCapAt, CARGO_TRIM_CUT, CHARGE_CONTROL_CUT, DRONE_OPERATION_CUT, droneCycleAt, PACKING_SALE_PCT, packedSalePriceAt, effectiveLoad, FERRITE_PER_TRITANIUM, freeFerriteAt, LASER_TUNING_CUT, LOW_PROFILE_FREE_FERRITE, LOW_PROFILE_MINING_CUT, maxArmorAt, minerCycleAt, miningNoticePerSec, noticeFerrite, prerequisiteText, REFINING_BONUS_PER_LEVEL, refineOutputAt, saleNotice, SCAN_BANDS, SCAN_SUCCESS_COOLDOWN_SEC, SCAN_SWEEP_RAD_PER_SEC, scanBandAt, scanLockoutSecAt, scanWindowSec, SIGNAL_ANALYSIS_WIDEN, SIGNAL_RECOVERY_CUT_SEC, SKILL_CATEGORY_ORDER, skillLevels, SKILLS, unmetPrerequisites, weaponCycleAt} from './content/skills';
 import {formatSpeed, FULL_HOLD_THRUST_CUT, flightLimits, PIXELS_PER_KM, topSpeed} from './content/flight';
 import type {ModuleDef} from './content/types';
@@ -3632,6 +3642,7 @@ export default function App() {
   const lastDebrisSpawnTimeRef = useRef<number>(0);
 
   const warpFxRef = useRef(createWarpVisuals());
+  const miningFxRef = useRef(createMiningVisuals());
   const warpEngineFlareCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const hazardVignetteCanvasRef = useRef<HTMLCanvasElement | null>(null);
 
@@ -5700,7 +5711,7 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (!isDocked) {
+    if (!isDocked || gameState.status !== 'PLAYING') {
       if (dialogueTimerRef.current !== null) {
         clearInterval(dialogueTimerRef.current);
         dialogueTimerRef.current = null;
@@ -5740,7 +5751,7 @@ export default function App() {
         dialogueTimerRef.current = null;
       }
     };
-  }, [isDocked, currentCorridorSpeechText]);
+  }, [isDocked, gameState.status, currentCorridorSpeechText]);
 
   useEffect(() => {
     if (speechBubbleRef.current) {
@@ -6031,6 +6042,7 @@ export default function App() {
     showDronesModalRef.current = false;
     gameAudio.stopAllWarpSounds();
     warpFxRef.current = createWarpVisuals();
+    miningFxRef.current = createMiningVisuals();
     abortActiveRefine();
     abortActiveFabricate();
     dismissFeatureTip();
@@ -6301,6 +6313,17 @@ export default function App() {
         ...lastRenderedCorridorRef.current,
         idleTime: corridorIdleTimeRef.current,
         captainIdleTime: captainIdleTimeRef.current,
+      }),
+      warpVisuals: () => ({...warpFxRef.current}),
+      miningVisuals: () => ({
+        turretAngle: miningFxRef.current.turretAngle,
+        lastPulseIndex: miningFxRef.current.lastPulseIndex,
+        lastPulseSurge: miningFxRef.current.lastPulseSurge,
+        lastCycleProgress: miningFxRef.current.lastCycleProgress,
+        lastMismatch: miningFxRef.current.lastMismatch,
+        activeBeam: miningFxRef.current.activeBeam,
+        chunkCount: miningFxRef.current.chunks.length,
+        vaporCount: miningFxRef.current.vapors.length,
       }),
       drawCorridorPreview: (
         previewCtx: CanvasRenderingContext2D,
@@ -8700,6 +8723,7 @@ export default function App() {
       gameAudio.stopVoice();
       gameAudio.stopAllWarpSounds();
       warpFxRef.current = createWarpVisuals();
+      miningFxRef.current = createMiningVisuals();
       levelStartScoreRef.current = score;
       prevLevelRef.current = level;
       runWonRef.current = false;
@@ -8796,6 +8820,7 @@ export default function App() {
     gameAudio.stopVoice();
     gameAudio.stopAllWarpSounds();
     warpFxRef.current = createWarpVisuals();
+    miningFxRef.current = createMiningVisuals();
     abortActiveRefine();
     abortActiveFabricate();
     abortActiveResearch();
@@ -9366,7 +9391,8 @@ export default function App() {
     p.approachTargetId = null;
     changeWaypoint(null);
 
-    warpFxRef.current = createWarpVisuals();
+    warpFxRef.current = createWarpVisuals(effectiveWarpSpoolTime);
+    warpFxRef.current.heading = Math.atan2(poi.y - p.y, poi.x - p.x);
     gameAudio.startWarpAlignSound(effectiveWarpSpoolTime);
     addFloatingText(`ENGAGING WARP TO ${poi.name.toUpperCase()}...`, p.x, p.y - 40, '#00f0ff');
   };
@@ -11562,6 +11588,7 @@ export default function App() {
     showDronesModalRef.current = false;
     gameAudio.stopAllWarpSounds();
     warpFxRef.current = createWarpVisuals();
+    miningFxRef.current = createMiningVisuals();
     const p = playerRef.current;
     gameAudio.stopVoice();
     // Screen shake: 3px magnitude for 150ms on player ship destruction
@@ -12013,10 +12040,12 @@ export default function App() {
     miningFirstYieldDoneRef.current = false;
     laserStartTimeRef.current = performance.now();
     laserActiveAstIdRef.current = ast.id;
+    miningFxRef.current.lastPulseIndex = -1;
+    miningFxRef.current.activeAstId = ast.id;
     setActionCycleSecs((prev) => (prev.mine === 0 ? prev : { ...prev, mine: 0 }));
     setModuleMiningActive(true);
-    gameAudio.startMiningLaserHum();
-    gameAudio.updateMiningLaserProgress(0);
+    gameAudio.startMiningLaserHum(laserFreqRef.current, ast.stabilityFreq);
+    gameAudio.updateMiningLaserProgress(0, laserFreqRef.current, ast.stabilityFreq, minerCycleSec());
     gameAudio.playModuleActivate();
     addFloatingText('MINING LASER ENGAGED', p.x, p.y - 25, '#00f0ff');
   };
@@ -18679,9 +18708,9 @@ export default function App() {
     // Update Warp FX state machine (canvas-driven, no setState)
     const warpFx = warpFxRef.current;
     if (warpFx.exitAt) {
-      const remaining = Math.max(0, 1 - (performance.now() - warpFx.exitAt) / 420);
+      const remaining = Math.max(0, 1 - (performance.now() - warpFx.exitAt) / 460);
       warpFx.intensity = warpFx.exitIntensity * remaining * remaining;
-      warpFx.distance += 450 * remaining * dt;
+      warpFx.distance += 560 * remaining * dt;
       if (remaining === 0) warpFx.exitAt = 0;
     }
 
@@ -18696,11 +18725,20 @@ export default function App() {
         p.heading += Math.sign(diff) * Math.min(Math.abs(diff), 4.0 * dt);
 
         p.warpTimer -= dt;
+        const spoolTotal = Math.max(0.5, warpFx.spoolTotal || 3.0);
+        const alignProgress = Math.min(1, Math.max(0, 1 - p.warpTimer / spoolTotal));
+        warpFx.alignProgress = alignProgress;
+        warpFx.heading = targetAngle;
+        warpFx.intensity = 0.24 * alignProgress * alignProgress;
+        warpFx.distance += (110 + 420 * alignProgress * alignProgress) * dt;
+
         if (p.warpTimer <= 0) {
           p.warpState = 'WARPING';
           p.warpTimer = 8.0;
 
+          warpFx.alignProgress = 0;
           warpFx.entryAt = performance.now();
+          warpFx.intensity = Math.max(warpFx.intensity, 0.36);
           gameAudio.startWarpEntrySound();
           gameAudio.startWarpCruiseLoop();
         }
@@ -18721,11 +18759,12 @@ export default function App() {
         }
 
         if (dist > 180 && p.warpTimer > 0) {
-          const ramp = Math.min(1, (performance.now() - warpFx.entryAt) / 270);
-          const approach = 0.35 + 0.65 * Math.min(1, distToDrop / 900);
+          const ramp = Math.min(1, (performance.now() - warpFx.entryAt) / 220);
+          const approach = 0.58 + 0.42 * Math.min(1, distToDrop / 650);
+          warpFx.alignProgress = 0;
           warpFx.intensity = ramp * ramp * (3 - 2 * ramp) * approach;
           warpFx.heading = Math.atan2(dy, dx);
-          warpFx.distance += (420 + 1280 * warpFx.intensity) * dt;
+          warpFx.distance += (520 + 1520 * warpFx.intensity) * dt;
 
           p.x += (dx / dist) * currentWarpSpeed * dt;
           p.y += (dy / dist) * currentWarpSpeed * dt;
@@ -18734,13 +18773,14 @@ export default function App() {
         } else {
           // Drop moment!
           const reachedTarget = p.warpTarget;
+          const warpElapsedMs = warpFx.entryAt > 0 ? performance.now() - warpFx.entryAt : 0;
           p.warpState = 'IDLE';
           p.warpTarget = null;
 
+          warpFx.alignProgress = 0;
           warpFx.exitAt = performance.now();
-          warpFx.exitIntensity = warpFx.intensity;
-          gameAudio.speak('warpComplete');
-          gameAudio.playWarpExitSound();
+          warpFx.exitIntensity = Math.max(0.62, warpFx.intensity);
+          gameAudio.finishWarpSequence(warpElapsedMs);
 
           if (reachedTarget) {
             if (reachedTarget.type === 'PLANET') {
@@ -18917,10 +18957,12 @@ export default function App() {
             miningFirstYieldDoneRef.current = false;
             laserStartTimeRef.current = performance.now();
             laserActiveAstIdRef.current = ast.id;
+            miningFxRef.current.lastPulseIndex = -1;
+            miningFxRef.current.activeAstId = ast.id;
             setActionCycleSecs((prev) => (prev.mine === 0 ? prev : { ...prev, mine: 0 }));
             setModuleMiningActive(true);
-            gameAudio.startMiningLaserHum();
-            gameAudio.updateMiningLaserProgress(0);
+            gameAudio.startMiningLaserHum(laserFreqRef.current, ast.stabilityFreq);
+            gameAudio.updateMiningLaserProgress(0, laserFreqRef.current, ast.stabilityFreq, minerCycleSec());
             gameAudio.playModuleActivate();
             addFloatingText('IN RANGE - MINING STARTED', p.x, p.y - 25, '#00f0ff');
           } else if (p.capacitor < 12) {
@@ -19169,8 +19211,9 @@ export default function App() {
             addFloatingText('CARGO FULL! DOCK TO SELL', p.x, p.y - 25, '#ef4444');
           } else {
             p.miningTimer += dt;
-            const cycleProgress = Math.min(1.0, p.miningTimer / minerCycleSec());
-            gameAudio.updateMiningLaserProgress(cycleProgress);
+            const curCycleSec = minerCycleSec();
+            const cycleProgress = Math.min(1.0, p.miningTimer / curCycleSec);
+            gameAudio.updateMiningLaserProgress(cycleProgress, laserFreqRef.current, ast.stabilityFreq, curCycleSec);
 
             const rockAngle = Math.atan2(ast.y - p.y, ast.x - p.x);
             const surfaceNormal = rockAngle + Math.PI;
@@ -19279,6 +19322,7 @@ export default function App() {
 
                 if (actualYield > 0) {
                   ast.oreReserve -= actualYield;
+                  spawnYieldOreChunks(miningFxRef.current, contactX, contactY, p.x, p.y, ast.type, 5);
                   if (ast.type === 'prismite') {
                     cargoPrismiteRef.current += actualYield;
                     setCargoPrismite(cargoPrismiteRef.current);
@@ -19343,6 +19387,7 @@ export default function App() {
 
                 if (extractionAmount > 0) {
                   ast.oreReserve -= extractionAmount;
+                  spawnYieldOreChunks(miningFxRef.current, contactX, contactY, p.x, p.y, ast.type, 6);
                   if (ast.type === 'pyrox') {
                     cargoPyroxRef.current = Math.max(0, Math.min(cargoMaxRef.current, cargoPyroxRef.current + extractionAmount));
                     setCargoPyrox(cargoPyroxRef.current);
@@ -19469,8 +19514,9 @@ export default function App() {
                 setShipCapacitor(Math.round(p.capacitor));
                 p.miningTargetId = ast.id;
                 p.miningTimer = 0;
+                miningFxRef.current.lastPulseIndex = -1;
                 laserStartTimeRef.current = performance.now();
-                gameAudio.updateMiningLaserProgress(0);
+                gameAudio.updateMiningLaserProgress(0, laserFreqRef.current, ast.stabilityFreq, minerCycleSec());
               }
             }
           }
@@ -19486,6 +19532,27 @@ export default function App() {
         p.miningTimer = 0;
         gameAudio.stopMiningLaserHum();
       }
+    }
+
+    // Advance mining turret tracking & tractoring ore fragments
+    {
+      const trackedAstId = p.miningLaserActive
+        ? (p.miningTargetId || p.targetLockedId)
+        : p.targetLockedId;
+      const trackedAst = trackedAstId
+        ? asteroidsRef.current.find((a) => a.id === trackedAstId && a.oreReserve > 0)
+        : null;
+      if (!p.miningLaserActive) {
+        miningFxRef.current.activeBeam = false;
+      }
+      updateMiningVisuals(
+        miningFxRef.current,
+        dt,
+        p.x,
+        p.y,
+        p.heading,
+        trackedAst ? {x: trackedAst.x, y: trackedAst.y} : null,
+      );
     }
 
     // 6. Shield Booster: the fitted boosters' catalog stats (boosterStats: 8 HP/s for a Booster I, 12 for a II, 25 Cap per 3 s cycle each)
@@ -21203,7 +21270,7 @@ export default function App() {
     // World space entities (strictly centered on player ship in the viewport + screen shake offset + camera zoom)
     ctx.save();
     ctx.translate(canvasWidth / 2 + shakeX, canvasHeight / 2 + shakeY);
-    const warpZoom = 1 - 0.035 * warpFxRef.current.intensity;
+    const warpZoom = 1 - 0.055 * warpFxRef.current.intensity;
     if (warpZoom !== 1.0) {
       ctx.scale(warpZoom, warpZoom);
     }
@@ -22437,6 +22504,15 @@ export default function App() {
       );
       }
 
+      drawAsteroidMiningWear(
+        ctx,
+        currentRadius,
+        ast.oreReserve / Math.max(1, ast.maxOreReserve),
+        ast.strain || 0,
+        ast.type,
+        screenFactor,
+      );
+
       // Hover highlight rim on asteroid (crisp cyan 2px border)
       if (hoveredEntityIdRef.current === ast.id) {
         ctx.strokeStyle = '#2EC4B6';
@@ -22565,7 +22641,7 @@ export default function App() {
       ctx.restore();
     }
 
-    // 4. Mining Laser Beam FX (Rendered under the ship)
+    // 4. Mining Laser Beam, Molten Cut & Tractoring Ore Chunks (Rendered under the ship)
     const now = performance.now();
     const isLaserStopping = !p.miningLaserActive && (now - laserStopTimeRef.current < 200) && laserStopTimeRef.current > 0;
     if (p.miningLaserActive || isLaserStopping) {
@@ -22576,8 +22652,16 @@ export default function App() {
         const fadeOpacity = p.miningLaserActive ? 1.0 : Math.max(0, 1 - (now - laserStopTimeRef.current) / 200);
 
         if (fadeOpacity > 0.01) {
-          const prowX = p.x + Math.cos(p.heading) * (28 * screenFactor);
-          const prowY = p.y + Math.sin(p.heading) * (28 * screenFactor);
+          const activeHullForBeam = activeHullRef.current;
+          const beamShipW = (activeHullForBeam === 'gantry' ? 96 : activeHullForBeam === 'lattice' ? 80 : 56) * screenFactor;
+          const turretPos = getMiningTurretWorldPos(
+            p.x,
+            p.y,
+            p.heading,
+            beamShipW,
+            miningFxRef.current.turretAngle,
+            screenFactor,
+          );
 
           const centerDist = Math.hypot(ast.x - p.x, ast.y - p.y);
           const r = ast.radius * Math.max(0.60, (ast.oreReserve ?? 0) / (ast.maxOreReserve || 100));
@@ -22587,77 +22671,40 @@ export default function App() {
           const fullTargetX = p.x + Math.cos(rockAngle) * surfaceDist;
           const fullTargetY = p.y + Math.sin(rockAngle) * surfaceDist;
 
-          const endX = prowX + (fullTargetX - prowX) * growthProgress;
-          const endY = prowY + (fullTargetY - prowY) * growthProgress;
-
-          const beamAngle = Math.atan2(endY - prowY, endX - prowX);
-          const perpAngle = beamAngle + Math.PI / 2;
-          const perpJitter = (Math.random() * 2 - 1) * 1.0 * screenFactor;
-
           const curFreq = laserFreqRef.current;
-          const beamColor = curFreq === 1 ? '#FFB547' : curFreq === 3 ? '#B48CFF' : '#2EC4B6';
           const glowCanvas = getLaserGlowCanvas(curFreq);
+          const curCycleSec = minerCycleSec();
+          const cycleProgress = Math.min(1.0, Math.max(0.0, p.miningTimer / curCycleSec));
 
-          ctx.save();
-          ctx.globalCompositeOperation = 'lighter';
-
-          // Outer beam glow: 14px line width, alpha 0.35-0.55 pulsing at 3.5 Hz, tinted by laser frequency
-          const outerAlpha = (0.45 + 0.10 * Math.sin(now * 0.007 * Math.PI)) * fadeOpacity;
-          ctx.strokeStyle = beamColor;
-          ctx.globalAlpha = Math.max(0, Math.min(1, outerAlpha));
-          ctx.lineWidth = 14 * screenFactor;
-          ctx.beginPath();
-          ctx.moveTo(prowX, prowY);
-          ctx.lineTo(endX, endY);
-          ctx.stroke();
-
-          // Animated dashes: 18px line / 42px gap, dashOffset moving from ship to rock at 600 px/s
-          ctx.strokeStyle = beamColor;
-          ctx.globalAlpha = Math.max(0, Math.min(1, outerAlpha * 1.15));
-          ctx.lineWidth = 5 * screenFactor;
-          ctx.setLineDash([18 * screenFactor, 42 * screenFactor]);
-          ctx.lineDashOffset = -((now * 0.6) % 60);
-          ctx.beginPath();
-          ctx.moveTo(prowX, prowY);
-          ctx.lineTo(endX, endY);
-          ctx.stroke();
-          ctx.setLineDash([]);
-
-          // Core beam: 2.5px line width, color #F6EED8, +/-1px perpendicular jitter, alpha flicker 0.8-1.0
-          const coreAlpha = (0.8 + Math.random() * 0.2) * fadeOpacity;
-          ctx.strokeStyle = '#F6EED8';
-          ctx.globalAlpha = Math.max(0, Math.min(1, coreAlpha));
-          ctx.lineWidth = 2.5 * screenFactor;
-          ctx.beginPath();
-          ctx.moveTo(prowX + Math.cos(perpAngle) * perpJitter, prowY + Math.sin(perpAngle) * perpJitter);
-          ctx.lineTo(endX + Math.cos(perpAngle) * perpJitter, endY + Math.sin(perpAngle) * perpJitter);
-          ctx.stroke();
-
-          // Emitter flare: Pre-rendered glow sprite blitted at prow at 26px size with 0.9-1.1 pulsing scale
-          const flarePulse = 1.0 + 0.1 * Math.sin(now * 0.015);
-          const flareSize = 26 * screenFactor * flarePulse;
-          ctx.globalAlpha = Math.max(0, Math.min(1, 0.9 * fadeOpacity));
-          ctx.drawImage(glowCanvas, prowX - flareSize / 2, prowY - flareSize / 2, flareSize, flareSize);
-
-          // Impact point glow: Pre-rendered glow sprite blitted at rock surface point at 40px size with impact jitter
-          if (growthProgress > 0.8) {
-            const impactJitterX = (Math.random() - 0.5) * 2.5 * screenFactor;
-            const impactJitterY = (Math.random() - 0.5) * 2.5 * screenFactor;
-            const impactSize = (40 + (Math.random() - 0.5) * 5) * screenFactor;
-            ctx.globalAlpha = Math.max(0, Math.min(1, 0.85 * fadeOpacity));
-            ctx.drawImage(
-              glowCanvas,
-              fullTargetX + impactJitterX - impactSize / 2,
-              fullTargetY + impactJitterY - impactSize / 2,
-              impactSize,
-              impactSize
-            );
-          }
-
-          ctx.restore();
+          drawMiningBeamAndCut(ctx, {
+            nowMs: now,
+            startMs: laserStartTimeRef.current,
+            cycleProgress,
+            cycleSec: curCycleSec,
+            fadeOpacity,
+            growthProgress,
+            muzzleX: turretPos.muzzleX,
+            muzzleY: turretPos.muzzleY,
+            fullTargetX,
+            fullTargetY,
+            rockCenterX: ast.x,
+            rockCenterY: ast.y,
+            rockRadius: r * screenFactor,
+            astType: ast.type,
+            laserFreq: curFreq,
+            rockFreq: ast.stabilityFreq,
+            strainPct: ast.strain || 0,
+            screenFactor,
+            glowCanvas,
+            state: miningFxRef.current,
+            shipX: p.x,
+            shipY: p.y,
+          });
         }
       }
     }
+
+    drawTractorOreChunks(ctx, miningFxRef.current, p.x, p.y, screenFactor);
 
     // 4.5 Deployed Drones (Extraction, Defense, Salvage)
     for (const drone of deployedDronesRef.current) {
@@ -22810,23 +22857,16 @@ export default function App() {
       ctx.restore();
     }
 
-    // A soft stern glow builds during the last 1.5s of alignment.
-    if (p.warpState === 'ALIGNING' && p.warpTimer <= 1.5 && warpEngineFlareCanvasRef.current) {
-      const alignProgress = Math.min(1.0, Math.max(0.0, (1.5 - p.warpTimer) / 1.5));
-      const flareScale = (0.48 + 0.32 * alignProgress) * screenFactor;
-      const flareAlpha = 0.12 + 0.26 * alignProgress;
-      const flareSize = 64 * flareScale;
-      ctx.save();
-      ctx.globalCompositeOperation = 'lighter';
-      ctx.globalAlpha = Math.min(1, Math.max(0, flareAlpha));
-      ctx.drawImage(
-        warpEngineFlareCanvasRef.current,
-        -shipW * 0.48 - flareSize * 0.6,
-        -flareSize / 2,
-        flareSize,
-        flareSize,
-      );
-      ctx.restore();
+    drawShipWarpEnvelope(
+      ctx,
+      shipW,
+      shipH,
+      screenFactor,
+      warpFxRef.current,
+      warpEngineFlareCanvasRef.current,
+    );
+    if (warpFxRef.current.intensity > 0.02) {
+      ctx.scale(1 + 0.12 * warpFxRef.current.intensity, 1 - 0.04 * warpFxRef.current.intensity);
     }
 
     const prevSmoothing = ctx.imageSmoothingEnabled;
@@ -22904,6 +22944,18 @@ export default function App() {
 
     ctx.imageSmoothingEnabled = prevSmoothing;
     ctx.imageSmoothingQuality = prevQuality;
+
+    // Hull-mounted rotating mining turret tracking target asteroid
+    drawShipMiningTurret(
+      ctx,
+      shipW,
+      screenFactor,
+      p.heading,
+      miningFxRef.current,
+      minerRef.current.tier ?? 1,
+      laserFreqRef.current,
+      p.miningLaserActive || isLaserStopping,
+    );
 
     // Red Hit Flash feedback directly on the Ferrier
     if (playerHitFlashTimerRef.current > 0) {
@@ -25262,7 +25314,7 @@ export default function App() {
       )}
 
       {/* MASTER INDUSTRIALIST MILESTONE BANNER */}
-      {milestoneBannerActive && (
+      {milestoneBannerActive && gameState.status === 'PLAYING' && (
         <div
           onClick={dismissMilestoneBanner}
           style={{
@@ -28245,7 +28297,7 @@ export default function App() {
             );
           })()}
 
-          {!isDocked && isCargoHoldOpen && (
+          {!isDocked && gameState.status === 'PLAYING' && isCargoHoldOpen && (
             <CargoHoldPanel
               used={getCurrentCargoVolume()}
               capacity={cargoMax}
@@ -28257,7 +28309,7 @@ export default function App() {
           )}
 
           {/* RIFT HOLD (MANIFEST) HUD CARD */}
-          {!isDocked && currentSystem === 'Rift' && riftRun && (() => {
+          {!isDocked && gameState.status === 'PLAYING' && currentSystem === 'Rift' && riftRun && (() => {
             const manifest = riftRun.manifest || { marks: 0, items: {} };
             const itemsObj = manifest.items || {};
             const itemEntries = Object.entries(itemsObj).filter(([_, qty]) => typeof qty === 'number' && qty > 0);
@@ -28355,7 +28407,7 @@ export default function App() {
           })()}
 
           {/* DOCKED STATION CORRIDOR OVERLAYS & CONTROLS */}
-          {isDocked && (() => {
+          {isDocked && gameState.status === 'PLAYING' && (() => {
             const isAnyPanelOpen = stationTab !== 'DOCK' || isOutpostBuildOpen || isGameMenuOpen || isControlsHelpOpen || isHowToPlayOpen || isHaulDeliveryModalOpen;
 
             const terminalSpeakerName = dockedStationId === 'outpost' ? 'Outpost Core AI' : stationTab === 'AGENT'

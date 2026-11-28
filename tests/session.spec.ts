@@ -63,6 +63,17 @@ test('quitting training at step one and continuing still allows an undock', asyn
   expectClean(problems);
 });
 
+test('title screen hides docked training card and officer callout until Continue', async ({page}) => {
+  const problems = watch(page);
+  await openWithSave(page, {isDocked: true, tutorialDone: false, tutorialStep: 0, marks: 0});
+  expect(await page.getByText(/TRAINING STEP/).count()).toBe(0);
+  expect(await page.getByText('Officer Vance').count()).toBe(0);
+  await enterGame(page);
+  await expect(page.getByText(/TRAINING STEP 1 OF/)).toBeVisible();
+  await expect(page.getByText('Officer Vance')).toBeVisible();
+  expectClean(problems);
+});
+
 test('new game asks before erasing a save', async ({page}) => {
   const problems = watch(page);
   await openWithSave(page, {...RICH, marks: 777});

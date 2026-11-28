@@ -562,19 +562,26 @@ interface MiningLaserSession {
   lpFilter: BiquadFilterNode;
   startupOsc?: OscillatorNode;
   startupGain?: GainNode;
+  subOsc: OscillatorNode;
+  subGain: GainNode;
   sawOsc: OscillatorNode;
   sqrOsc: OscillatorNode;
   coreFilter: BiquadFilterNode;
   coreGain: GainNode;
+  pulseFilterDepth: GainNode;
   shimmerOsc: OscillatorNode;
   shimmerLfo: OscillatorNode;
   shimmerLfoGain: GainNode;
   shimmerGain: GainNode;
+  sputterLfo: OscillatorNode;
+  sputterGain: GainNode;
   crackleSource: AudioBufferSourceNode;
   crackleFilter: BiquadFilterNode;
   crackleGain: GainNode;
   tremoloLfo: OscillatorNode;
   tremoloLfoGain: GainNode;
+  lastFreq: number;
+  lastMismatch: boolean;
   isStopping: boolean;
   stopTimeout?: any;
 }
@@ -1381,37 +1388,37 @@ class GameAudio {
 
   startWarpAlignSound(spoolDurationSec = 3.0) {
     this.stopAllWarpSounds();
-    if (this.playEffect('align', {channel: 'warp-align', duration: Math.max(0.5, spoolDurationSec), volume: 0.58})) return;
+    const dur = Math.max(0.5, spoolDurationSec);
+    this.playEffect('align', {channel: 'warp-align', duration: dur, volume: 0.46});
     const ctx = this.ensure();
-    if (!ctx || this.sfxMuted) return;
+    if (!ctx || this.sfxMuted || this.sfxVolume === 0) return;
     if (ctx.state === 'suspended') void ctx.resume().catch(() => {});
     const out = this.getWarpOutput();
     if (!out) return;
 
     const now = ctx.currentTime;
-    const dur = Math.max(0.5, spoolDurationSec);
 
-    // Charge whine: Sawtooth + Sine oscillator ramping from 300 Hz to 1400 Hz over spool time,
-    // through a Bandpass filter (Q = 1.0), gain ramping 0 -> 0.14
+    // Harmonic turbine spool synced to exact align duration (180 Hz -> 980 Hz)
     const bp = ctx.createBiquadFilter();
     bp.type = 'bandpass';
-    bp.Q.setValueAtTime(1.0, now);
-    bp.frequency.setValueAtTime(300, now);
-    bp.frequency.exponentialRampToValueAtTime(1400, now + dur);
+    bp.Q.setValueAtTime(1.4, now);
+    bp.frequency.setValueAtTime(220, now);
+    bp.frequency.exponentialRampToValueAtTime(1150, now + dur);
 
     const saw = ctx.createOscillator();
     saw.type = 'sawtooth';
-    saw.frequency.setValueAtTime(300, now);
-    saw.frequency.exponentialRampToValueAtTime(1400, now + dur);
+    saw.frequency.setValueAtTime(180, now);
+    saw.frequency.exponentialRampToValueAtTime(980, now + dur);
 
     const sin = ctx.createOscillator();
     sin.type = 'sine';
-    sin.frequency.setValueAtTime(300, now);
-    sin.frequency.exponentialRampToValueAtTime(1400, now + dur);
+    sin.frequency.setValueAtTime(90, now);
+    sin.frequency.exponentialRampToValueAtTime(490, now + dur);
 
     const gain = ctx.createGain();
     gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.linearRampToValueAtTime(0.14, now + dur);
+    gain.gain.linearRampToValueAtTime(0.11, now + dur * 0.88);
+    gain.gain.linearRampToValueAtTime(0.15, now + dur);
 
     saw.connect(bp);
     sin.connect(bp);
@@ -1431,19 +1438,26 @@ class GameAudio {
   }
 
   startWarpEntrySound() {
-    this.effects.stop('warp-align');
+    this.effects.stop('warp-align', 0.08);
+    if (this.activeWarpNodes.length > 0) {
+      this.activeWarpNodes.forEach((n) => {
+        try { n.stop?.(); } catch (_) {}
+        try { n.disconnect(); } catch (_) {}
+      });
+      this.activeWarpNodes = [];
+    }
     this.speak('warpEngaged');
-    if (this.playEffect('warp-entry', {channel: 'warp-entry', volume: 0.72})) return;
+    this.playEffect('warp-entry', {channel: 'warp-entry', volume: 0.68});
     const ctx = this.ensure();
-    if (!ctx || this.sfxMuted) return;
+    if (!ctx || this.sfxMuted || this.sfxVolume === 0) return;
     if (ctx.state === 'suspended') void ctx.resume().catch(() => {});
-    const out = this.getWarpOutput();
+    const out = this.sfxGain;
     if (!out) return;
 
     const now = ctx.currentTime;
-    const dur = 0.9;
+    const dur = 0.75;
 
-    // 0.9s entry burst: Swept noise through bandpass filter (sweeping 200 -> 1200 -> 300 Hz) + sub Sine oscillator (sweeping 140 -> 80 Hz), gain 0.22
+    // Punchy spacefold sub-boom (135 Hz -> 38 Hz) + swept plasma transient
     const bufLen = Math.floor(ctx.sampleRate * dur);
     const noiseBuf = ctx.createBuffer(1, bufLen, ctx.sampleRate);
     const data = noiseBuf.getChannelData(0);
@@ -1453,18 +1467,18 @@ class GameAudio {
 
     const bp = ctx.createBiquadFilter();
     bp.type = 'bandpass';
-    bp.Q.setValueAtTime(1.5, now);
-    bp.frequency.setValueAtTime(200, now);
-    bp.frequency.exponentialRampToValueAtTime(1200, now + 0.35);
-    bp.frequency.exponentialRampToValueAtTime(300, now + dur);
+    bp.Q.setValueAtTime(1.8, now);
+    bp.frequency.setValueAtTime(240, now);
+    bp.frequency.exponentialRampToValueAtTime(1350, now + 0.22);
+    bp.frequency.exponentialRampToValueAtTime(260, now + dur);
 
     const sub = ctx.createOscillator();
     sub.type = 'sine';
-    sub.frequency.setValueAtTime(140, now);
-    sub.frequency.exponentialRampToValueAtTime(80, now + dur);
+    sub.frequency.setValueAtTime(135, now);
+    sub.frequency.exponentialRampToValueAtTime(38, now + dur);
 
     const gain = ctx.createGain();
-    gain.gain.setValueAtTime(0.22, now);
+    gain.gain.setValueAtTime(0.20, now);
     gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
 
     noise.connect(bp);
@@ -1485,8 +1499,8 @@ class GameAudio {
   }
 
   startWarpCruiseLoop() {
-    if (this.playEffect('warp-loop', {channel: 'warp-cruise', loop: true, volume: 0.27})) return;
-    // Only one cruise loop can play at a time
+    // Delay 0.16s with 0.32s fade-in so warp-cruise crossfades smoothly behind warp-entry
+    this.playEffect('warp-loop', {channel: 'warp-cruise', loop: true, volume: 0.28, delay: 0.16});
     if (this.warpCruiseSession) {
       try {
         this.warpCruiseSession.masterGain.gain.setValueAtTime(0, this.ctx?.currentTime || 0);
@@ -1499,14 +1513,21 @@ class GameAudio {
     }
 
     const ctx = this.ensure();
-    if (!ctx || this.sfxMuted) return;
+    if (!ctx || this.sfxMuted || this.sfxVolume === 0) return;
     if (ctx.state === 'suspended') void ctx.resume().catch(() => {});
-    const out = this.getWarpOutput();
+    const out = this.sfxGain;
     if (!out) return;
 
     const now = ctx.currentTime;
 
-    // Looped noise through bandpass 900 Hz (Q = 0.6) and lowpass 4000 Hz, base gain 0.08, modulated with a subtle 0.4 Hz swell LFO, fading in over 0.4s
+    // Warm subspace corridor hum + gentle 0.55 Hz relativistic swell
+    const subDrone = ctx.createOscillator();
+    subDrone.type = 'sine';
+    subDrone.frequency.setValueAtTime(62, now);
+
+    const subDroneGain = ctx.createGain();
+    subDroneGain.gain.setValueAtTime(0.08, now);
+
     const bufLen = Math.floor(ctx.sampleRate * 2.0);
     const noiseBuf = ctx.createBuffer(1, bufLen, ctx.sampleRate);
     const data = noiseBuf.getChannelData(0);
@@ -1517,55 +1538,62 @@ class GameAudio {
 
     const bp = ctx.createBiquadFilter();
     bp.type = 'bandpass';
-    bp.frequency.setValueAtTime(900, now);
-    bp.Q.setValueAtTime(0.6, now);
+    bp.frequency.setValueAtTime(720, now);
+    bp.Q.setValueAtTime(0.7, now);
 
     const lp = ctx.createBiquadFilter();
     lp.type = 'lowpass';
-    lp.frequency.setValueAtTime(4000, now);
+    lp.frequency.setValueAtTime(3200, now);
 
-    // Subtle 0.4 Hz swell LFO
     const lfo = ctx.createOscillator();
     lfo.type = 'sine';
-    lfo.frequency.setValueAtTime(0.4, now);
+    lfo.frequency.setValueAtTime(0.55, now);
 
     const lfoGain = ctx.createGain();
-    lfoGain.gain.setValueAtTime(0.025, now);
+    lfoGain.gain.setValueAtTime(0.022, now);
 
     const modGain = ctx.createGain();
-    modGain.gain.setValueAtTime(0.08, now);
+    modGain.gain.setValueAtTime(0.055, now);
 
     lfo.connect(lfoGain);
     lfoGain.connect(modGain.gain);
 
-    // Master cruise gain with 0.4s fade-in
     const masterGain = ctx.createGain();
     masterGain.gain.setValueAtTime(0.0001, now);
-    masterGain.gain.linearRampToValueAtTime(1.0, now + 0.4);
+    masterGain.gain.linearRampToValueAtTime(1.0, now + 0.38);
 
+    subDrone.connect(subDroneGain);
+    subDroneGain.connect(masterGain);
     noise.connect(bp);
     bp.connect(lp);
     lp.connect(modGain);
     modGain.connect(masterGain);
     masterGain.connect(out);
 
-    noise.start(now);
-    lfo.start(now);
+    subDrone.start(now + 0.12);
+    noise.start(now + 0.12);
+    lfo.start(now + 0.12);
 
     this.warpCruiseSession = {
       masterGain,
-      nodes: [noise, bp, lp, lfo, lfoGain, modGain, masterGain],
+      nodes: [subDrone, subDroneGain, noise, bp, lp, lfo, lfoGain, modGain, masterGain],
     };
   }
 
+  finishWarpSequence(warpElapsedMs: number) {
+    this.playWarpExitSound();
+    if (warpElapsedMs >= 1350) {
+      this.speak('warpComplete');
+    }
+  }
+
   playWarpExitSound() {
-    this.effects.stop('warp-entry', 0.12);
+    this.effects.stop('warp-entry', 0.26);
     this.effects.stop('warp-cruise', 0.28);
     const ctx = this.ensure();
     if (!ctx) return;
     const now = ctx.currentTime;
 
-    // Cruise noise loop cross-fades out over 0.3s and disconnects
     if (this.warpCruiseSession) {
       const session = this.warpCruiseSession;
       this.warpCruiseSession = null;
@@ -1573,25 +1601,25 @@ class GameAudio {
         session.masterGain.gain.cancelScheduledValues(now);
         const curG = Math.max(0.0001, session.masterGain.gain.value);
         session.masterGain.gain.setValueAtTime(curG, now);
-        session.masterGain.gain.linearRampToValueAtTime(0.0001, now + 0.3);
+        session.masterGain.gain.linearRampToValueAtTime(0.0001, now + 0.28);
         setTimeout(() => {
           session.nodes.forEach((n) => {
             try { n.stop?.(); } catch (_) {}
             try { n.disconnect(); } catch (_) {}
           });
-        }, 350);
+        }, 330);
       } catch (_) {}
     }
 
-    if (this.sfxMuted) return;
+    if (this.sfxMuted || this.sfxVolume === 0) return;
     if (ctx.state === 'suspended') void ctx.resume().catch(() => {});
-    const out = this.getWarpOutput();
+    const out = this.sfxGain;
     if (!out) return;
 
-    if (this.playEffect('warp-exit', {volume: 0.72})) return;
-    const dur = 0.7;
+    this.playEffect('warp-exit', {volume: 0.70});
+    const dur = 0.55;
 
-    // 0.7s exit swoosh: Noise through bandpass filter (sweeping 1600 -> 300 Hz) + Sine oscillator (sweeping 700 -> 180 Hz), gain 0.16
+    // Crisp subspace decompression drop (115 Hz -> 34 Hz + down-swept air-release)
     const bufLen = Math.floor(ctx.sampleRate * dur);
     const noiseBuf = ctx.createBuffer(1, bufLen, ctx.sampleRate);
     const data = noiseBuf.getChannelData(0);
@@ -1601,17 +1629,17 @@ class GameAudio {
 
     const bp = ctx.createBiquadFilter();
     bp.type = 'bandpass';
-    bp.Q.setValueAtTime(2.0, now);
-    bp.frequency.setValueAtTime(1600, now);
-    bp.frequency.exponentialRampToValueAtTime(300, now + dur);
+    bp.Q.setValueAtTime(1.8, now);
+    bp.frequency.setValueAtTime(1450, now);
+    bp.frequency.exponentialRampToValueAtTime(220, now + dur);
 
     const sine = ctx.createOscillator();
     sine.type = 'sine';
-    sine.frequency.setValueAtTime(700, now);
-    sine.frequency.exponentialRampToValueAtTime(180, now + dur);
+    sine.frequency.setValueAtTime(115, now);
+    sine.frequency.exponentialRampToValueAtTime(34, now + dur);
 
     const gain = ctx.createGain();
-    gain.gain.setValueAtTime(0.16, now);
+    gain.gain.setValueAtTime(0.18, now);
     gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
 
     noise.connect(bp);
@@ -1808,15 +1836,18 @@ class GameAudio {
     this.playUiClick();
   }
 
-  // --- CONTINUOUS MINING LASER SYNTH PIPELINE ---
-  startMiningLaserHum() {
+  // --- HYBRID RHYTHMIC PULSING MINING LASER AUDIO PIPELINE ---
+  private getLaserBaseHz(laserFreq: number): number {
+    return laserFreq === 1 ? 82.41 : laserFreq === 3 ? 116.54 : 98.0;
+  }
+
+  startMiningLaserHum(laserFreq = 2, rockFreq = 2) {
     const isPlaying = this.effects.has('mining');
-    if (this.playEffect('laser-loop', {channel: 'mining', loop: true, volume: 0.24})) {
-      if (!isPlaying) this.playEffect('laser-start', {channel: 'mining-start', volume: 0.54});
-      return;
-    }
+    this.playEffect('laser-loop', {channel: 'mining', loop: true, volume: 0.14});
+    if (!isPlaying) this.playEffect('laser-start', {channel: 'mining-start', volume: 0.42});
+
     const ctx = this.ensure();
-    if (!ctx || this.sfxMuted) return;
+    if (!ctx || this.sfxMuted || this.sfxVolume === 0) return;
     if (ctx.state === 'suspended') void ctx.resume().catch(() => {});
 
     const miningOut = this.miningBus || this.sfxGain;
@@ -1834,77 +1865,102 @@ class GameAudio {
           now,
         );
         this.miningSession.masterGain.gain.linearRampToValueAtTime(1.0, now + 0.1);
-        this.updateMiningLaserProgress(0);
-        return;
       }
-      this.updateMiningLaserProgress(0);
+      this.updateMiningLaserProgress(0, laserFreq, rockFreq);
       return;
     }
 
-    // Master filtering: Highpass at 250 Hz + Lowpass at 5000 Hz
+    const baseHz = this.getLaserBaseHz(laserFreq);
+    const isMismatch = laserFreq !== rockFreq;
+
+    // Warm industrial bandpass/lowpass sculpting (keeps 55 Hz+ sub-thrum intact!)
     const hpFilter = ctx.createBiquadFilter();
     hpFilter.type = 'highpass';
-    hpFilter.frequency.setValueAtTime(250, now);
+    hpFilter.frequency.setValueAtTime(52, now);
 
     const lpFilter = ctx.createBiquadFilter();
     lpFilter.type = 'lowpass';
-    lpFilter.frequency.setValueAtTime(5000, now);
+    lpFilter.frequency.setValueAtTime(3800, now);
 
     hpFilter.connect(lpFilter);
     lpFilter.connect(miningOut);
 
-    // Tremolo: 3.5 Hz LFO modulating gain with depth 0.25
+    // Rhythmic 1.25 Hz industrial pulse VCA (deep surging electromagnetic cadence)
     const tremoloGain = ctx.createGain();
-    tremoloGain.gain.setValueAtTime(0.75, now);
+    tremoloGain.gain.setValueAtTime(0.56, now);
     tremoloGain.connect(hpFilter);
 
     const tremoloLfo = ctx.createOscillator();
     tremoloLfo.type = 'sine';
-    tremoloLfo.frequency.setValueAtTime(3.5, now);
-
+    tremoloLfo.frequency.setValueAtTime(1.25, now);
+    // Start LFO at -PI/4 phase equivalent via slight initial rise
     const tremoloLfoGain = ctx.createGain();
-    tremoloLfoGain.gain.setValueAtTime(0.25, now);
+    tremoloLfoGain.gain.setValueAtTime(0.36, now);
     tremoloLfo.connect(tremoloLfoGain);
     tremoloLfoGain.connect(tremoloGain.gain);
-    tremoloLfo.start(now);
 
-    // Master laser gain (for fade in / out)
+    // Mistuned plasma-arc sputter modulator (9.5 Hz)
+    const sputterLfo = ctx.createOscillator();
+    sputterLfo.type = 'sawtooth';
+    sputterLfo.frequency.setValueAtTime(9.5, now);
+
+    const sputterGain = ctx.createGain();
+    sputterGain.gain.setValueAtTime(isMismatch ? 0.16 : 0.0, now);
+    sputterLfo.connect(sputterGain);
+    sputterGain.connect(tremoloGain.gain);
+
+    // Master laser envelope
     const masterGain = ctx.createGain();
     masterGain.gain.setValueAtTime(0.001, now);
-    masterGain.gain.exponentialRampToValueAtTime(1.0, now + 0.05);
+    masterGain.gain.exponentialRampToValueAtTime(1.0, now + 0.08);
     masterGain.connect(tremoloGain);
 
-    // 1. Startup whine: Sine ramping 400 Hz -> 900 Hz over 0.25s
+    // 1. Ignition capacitor charge sweep (220 Hz -> 680 Hz over 0.24s)
     const startupOsc = ctx.createOscillator();
     startupOsc.type = 'sine';
-    startupOsc.frequency.setValueAtTime(400, now);
-    startupOsc.frequency.exponentialRampToValueAtTime(900, now + 0.25);
+    startupOsc.frequency.setValueAtTime(220, now);
+    startupOsc.frequency.exponentialRampToValueAtTime(680, now + 0.24);
 
     const startupGain = ctx.createGain();
-    startupGain.gain.setValueAtTime(0.18, now);
-    startupGain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
-
+    startupGain.gain.setValueAtTime(0.16, now);
+    startupGain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
     startupOsc.connect(startupGain);
     startupGain.connect(masterGain);
     startupOsc.start(now);
-    startupOsc.stop(now + 0.26);
+    startupOsc.stop(now + 0.25);
 
-    // 2. Dual core oscillators: Sawtooth at 440 Hz + Square at 660 Hz through Bandpass at 800 Hz (Q = 0.9), gain = 0.18
+    // 2. Deep industrial sub-bass thrum
+    const subOsc = ctx.createOscillator();
+    subOsc.type = 'sine';
+    subOsc.frequency.setValueAtTime(baseHz, now);
+
+    const subGain = ctx.createGain();
+    subGain.gain.setValueAtTime(0.22, now);
+    subOsc.connect(subGain);
+    subGain.connect(masterGain);
+    subOsc.start(now);
+
+    // 3. Dual harmonic laser resonators swept by the 1.25 Hz pulse LFO
     const sawOsc = ctx.createOscillator();
     sawOsc.type = 'sawtooth';
-    sawOsc.frequency.setValueAtTime(440, now);
+    sawOsc.frequency.setValueAtTime(baseHz * 2, now);
 
     const sqrOsc = ctx.createOscillator();
-    sqrOsc.type = 'square';
-    sqrOsc.frequency.setValueAtTime(660, now);
+    sqrOsc.type = 'triangle';
+    sqrOsc.frequency.setValueAtTime(baseHz * 3, now);
 
     const coreFilter = ctx.createBiquadFilter();
-    coreFilter.type = 'bandpass';
-    coreFilter.frequency.setValueAtTime(800, now);
-    coreFilter.Q.setValueAtTime(0.9, now);
+    coreFilter.type = 'lowpass';
+    coreFilter.frequency.setValueAtTime(560, now);
+    coreFilter.Q.setValueAtTime(3.2, now);
+
+    const pulseFilterDepth = ctx.createGain();
+    pulseFilterDepth.gain.setValueAtTime(420, now);
+    tremoloLfo.connect(pulseFilterDepth);
+    pulseFilterDepth.connect(coreFilter.frequency);
 
     const coreGain = ctx.createGain();
-    coreGain.gain.setValueAtTime(0.18, now);
+    coreGain.gain.setValueAtTime(0.20, now);
 
     sawOsc.connect(coreFilter);
     sqrOsc.connect(coreFilter);
@@ -1914,30 +1970,27 @@ class GameAudio {
     sawOsc.start(now);
     sqrOsc.start(now);
 
-    // 3. Shimmer: Sine at 1320 Hz with 6 Hz vibrato LFO (frequency modulation), gain = 0.05
+    // 4. Focused beam harmonic shimmer
     const shimmerOsc = ctx.createOscillator();
     shimmerOsc.type = 'sine';
-    shimmerOsc.frequency.setValueAtTime(1320, now);
+    shimmerOsc.frequency.setValueAtTime(baseHz * 6, now);
 
     const shimmerLfo = ctx.createOscillator();
     shimmerLfo.type = 'sine';
-    shimmerLfo.frequency.setValueAtTime(6.0, now);
+    shimmerLfo.frequency.setValueAtTime(4.8, now);
 
     const shimmerLfoGain = ctx.createGain();
-    shimmerLfoGain.gain.setValueAtTime(25.0, now); // vibrato depth
+    shimmerLfoGain.gain.setValueAtTime(14.0, now);
     shimmerLfo.connect(shimmerLfoGain);
     shimmerLfoGain.connect(shimmerOsc.frequency);
 
     const shimmerGain = ctx.createGain();
-    shimmerGain.gain.setValueAtTime(0.05, now);
+    shimmerGain.gain.setValueAtTime(0.035, now);
 
     shimmerOsc.connect(shimmerGain);
     shimmerGain.connect(masterGain);
 
-    shimmerLfo.start(now);
-    shimmerOsc.start(now);
-
-    // 4. Crackle / Sizzle: Bandpass at 2500 Hz with white noise, gain scaling 0.05 -> 0.10
+    // 5. Thermal rock-cutting sizzle (brighter & rougher if mistuned)
     const bufLen = Math.floor(ctx.sampleRate * 2.0);
     const noiseBuffer = ctx.createBuffer(1, bufLen, ctx.sampleRate);
     const data = noiseBuffer.getChannelData(0);
@@ -1950,16 +2003,20 @@ class GameAudio {
 
     const crackleFilter = ctx.createBiquadFilter();
     crackleFilter.type = 'bandpass';
-    crackleFilter.frequency.setValueAtTime(2500, now);
-    crackleFilter.Q.setValueAtTime(2.0, now);
+    crackleFilter.frequency.setValueAtTime(isMismatch ? 2900 : 1850, now);
+    crackleFilter.Q.setValueAtTime(isMismatch ? 1.4 : 2.2, now);
 
     const crackleGain = ctx.createGain();
-    crackleGain.gain.setValueAtTime(0.05, now);
+    crackleGain.gain.setValueAtTime(isMismatch ? 0.085 : 0.038, now);
 
     crackleSource.connect(crackleFilter);
     crackleFilter.connect(crackleGain);
     crackleGain.connect(masterGain);
 
+    tremoloLfo.start(now);
+    sputterLfo.start(now);
+    shimmerLfo.start(now);
+    shimmerOsc.start(now);
     crackleSource.start(now);
 
     this.miningSession = {
@@ -1969,31 +2026,62 @@ class GameAudio {
       lpFilter,
       startupOsc,
       startupGain,
+      subOsc,
+      subGain,
       sawOsc,
       sqrOsc,
       coreFilter,
       coreGain,
+      pulseFilterDepth,
       shimmerOsc,
       shimmerLfo,
       shimmerLfoGain,
       shimmerGain,
+      sputterLfo,
+      sputterGain,
       crackleSource,
       crackleFilter,
       crackleGain,
       tremoloLfo,
       tremoloLfoGain,
+      lastFreq: laserFreq,
+      lastMismatch: isMismatch,
       isStopping: false,
     };
   }
 
-  updateMiningLaserProgress(progress: number) {
-    this.effects.setVolume('mining', 0.24 + Math.max(0, Math.min(1, progress)) * 0.14);
-    if (!this.miningSession || this.miningSession.isStopping || !this.ctx) return;
+  updateMiningLaserProgress(progress: number, laserFreq = 2, rockFreq = 2, cycleSec = 10) {
     const p = Math.max(0, Math.min(1.0, progress));
+    this.effects.setVolume('mining', 0.13 + p * 0.10);
+    if (!this.miningSession || this.miningSession.isStopping || !this.ctx) return;
     const now = this.ctx.currentTime;
-    // Crackle gain scales 0.05 -> 0.10 as cycle progress increases
-    const crackleVol = 0.05 + p * 0.05;
-    this.miningSession.crackleGain.gain.setTargetAtTime(crackleVol, now, 0.08);
+    const session = this.miningSession;
+
+    // Match LFO pulse rate to the visual beam's pulse clock
+    const rateScale = Math.max(1.0, Math.min(1.32, 10 / Math.max(5, cycleSec)));
+    session.tremoloLfo.frequency.setTargetAtTime(1.25 * rateScale, now, 0.08);
+
+    // Retune harmonic resonators smoothly when player switches Frequency 1 / 2 / 3
+    if (session.lastFreq !== laserFreq) {
+      session.lastFreq = laserFreq;
+      const baseHz = this.getLaserBaseHz(laserFreq);
+      session.subOsc.frequency.setTargetAtTime(baseHz, now, 0.06);
+      session.sawOsc.frequency.setTargetAtTime(baseHz * 2, now, 0.06);
+      session.sqrOsc.frequency.setTargetAtTime(baseHz * 3, now, 0.06);
+      session.shimmerOsc.frequency.setTargetAtTime(baseHz * 6, now, 0.06);
+    }
+
+    const isMismatch = laserFreq !== rockFreq;
+    if (session.lastMismatch !== isMismatch) {
+      session.lastMismatch = isMismatch;
+      session.sputterGain.gain.setTargetAtTime(isMismatch ? 0.16 : 0.0, now, 0.06);
+      session.crackleFilter.frequency.setTargetAtTime(isMismatch ? 2900 : 1850, now, 0.08);
+    }
+
+    // Subtle harmonic crescendo & rock-cutting sizzle across the cycle
+    session.coreFilter.frequency.setTargetAtTime(540 + p * 220, now, 0.10);
+    const crackleBase = isMismatch ? 0.08 : 0.035;
+    session.crackleGain.gain.setTargetAtTime(crackleBase + p * 0.045, now, 0.08);
   }
 
   stopMiningLaserHum() {
@@ -2006,52 +2094,66 @@ class GameAudio {
     session.isStopping = true;
     const now = this.ctx.currentTime;
 
-    // Pitch multipliers ramp down by x0.8 over 0.25s, gain fades to 0 over 0.25s
+    // Pitch multipliers ramp down by x0.78 over 0.25s, gain fades to 0 over 0.25s
     session.masterGain.gain.cancelScheduledValues(now);
     const curGain = Math.max(0.001, session.masterGain.gain.value);
     session.masterGain.gain.setValueAtTime(curGain, now);
     session.masterGain.gain.linearRampToValueAtTime(0.0001, now + 0.25);
 
     try {
+      session.subOsc.frequency.cancelScheduledValues(now);
+      session.subOsc.frequency.setValueAtTime(session.subOsc.frequency.value, now);
+      session.subOsc.frequency.exponentialRampToValueAtTime(
+        Math.max(20, session.subOsc.frequency.value * 0.78),
+        now + 0.25,
+      );
+
       session.sawOsc.frequency.cancelScheduledValues(now);
       session.sawOsc.frequency.setValueAtTime(session.sawOsc.frequency.value, now);
       session.sawOsc.frequency.exponentialRampToValueAtTime(
-        Math.max(1, session.sawOsc.frequency.value * 0.8),
+        Math.max(20, session.sawOsc.frequency.value * 0.78),
         now + 0.25,
       );
 
       session.sqrOsc.frequency.cancelScheduledValues(now);
       session.sqrOsc.frequency.setValueAtTime(session.sqrOsc.frequency.value, now);
       session.sqrOsc.frequency.exponentialRampToValueAtTime(
-        Math.max(1, session.sqrOsc.frequency.value * 0.8),
+        Math.max(20, session.sqrOsc.frequency.value * 0.78),
         now + 0.25,
       );
 
       session.shimmerOsc.frequency.cancelScheduledValues(now);
       session.shimmerOsc.frequency.setValueAtTime(session.shimmerOsc.frequency.value, now);
       session.shimmerOsc.frequency.exponentialRampToValueAtTime(
-        Math.max(1, session.shimmerOsc.frequency.value * 0.8),
+        Math.max(20, session.shimmerOsc.frequency.value * 0.78),
         now + 0.25,
       );
     } catch (_) {}
 
     session.stopTimeout = setTimeout(() => {
       try {
+        session.subOsc.stop();
         session.sawOsc.stop();
         session.sqrOsc.stop();
         session.shimmerOsc.stop();
         session.shimmerLfo.stop();
         session.tremoloLfo.stop();
+        session.sputterLfo.stop();
         session.crackleSource.stop();
 
+        session.subOsc.disconnect();
+        session.subGain.disconnect();
         session.sawOsc.disconnect();
         session.sqrOsc.disconnect();
         session.coreFilter.disconnect();
         session.coreGain.disconnect();
+        session.pulseFilterDepth.disconnect();
         session.shimmerOsc.disconnect();
         session.shimmerLfo.disconnect();
         session.shimmerLfoGain.disconnect();
         session.shimmerGain.disconnect();
+        session.sputterLfo.disconnect();
+        session.sputterGain.disconnect();
         session.crackleSource.disconnect();
         session.crackleFilter.disconnect();
         session.crackleGain.disconnect();
@@ -2069,9 +2171,9 @@ class GameAudio {
   }
 
   playMiningCycleComplete() {
-    if (this.playEffect('ore-yield', {volume: 0.55})) return;
+    this.playEffect('ore-yield', {volume: 0.52});
     const ctx = this.ensure();
-    if (!ctx || this.sfxMuted) return;
+    if (!ctx || this.sfxMuted || this.sfxVolume === 0) return;
     if (ctx.state === 'suspended') void ctx.resume().catch(() => {});
 
     const out = this.miningBus || this.sfxGain;
