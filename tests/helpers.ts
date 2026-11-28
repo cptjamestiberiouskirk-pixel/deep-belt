@@ -100,9 +100,9 @@ export async function bodyText(page: Page): Promise<string> {
   return (await page.innerText('body')).replace(/\n+/g, ' | ');
 }
 
-/** The current tutorial coach heading, such as "TRAINING STEP 2 OF 7". */
+/** The current tutorial coach heading, such as "TRAINING STEP 2 OF 13". */
 export async function coachStep(page: Page): Promise<number | null> {
-  const m = (await page.innerText('body')).match(/TRAINING STEP (\d) OF 7/);
+  const m = (await page.innerText('body')).match(/(?:TRAINING )?STEP (\d+) OF 13/);
   return m ? Number(m[1]) : null;
 }
 

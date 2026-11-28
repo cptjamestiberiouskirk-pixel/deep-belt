@@ -1021,10 +1021,10 @@ const OfficerOverheadBadge = React.memo(({
     let raf = 0;
     const update = () => {
       if (badgeRef.current) {
-        if (!isCommsDismissed || isAnyPanelOpen) {
+        const curX = officerXRef.current;
+        if (isAnyPanelOpen || (!isCommsDismissed && curX >= 690)) {
           badgeRef.current.style.display = 'none';
         } else {
-          const curX = officerXRef.current;
           let minTermDist = Infinity;
           for (const term of terminals) {
             const stopX = (term.tab ? TERMINAL_INTERACTION_X[term.tab] : undefined) ?? term.x;
@@ -1658,38 +1658,68 @@ export interface TutorialStepConfig {
 export const TUTORIAL_STEPS_CONFIG: TutorialStepConfig[] = [
   {
     step: 0,
+    title: 'WELCOME TO HARROW FRONTIER',
+    instruction: 'Walk [A]/[D] or press [Enter] to hear Dock Officer Vance, or Undock [U].',
+  },
+  {
+    step: 1,
     title: 'UNDOCK FROM HARROW STATION',
     instruction: 'Click UNDOCK [U] to launch your Ferrier frigate into space.',
   },
   {
-    step: 1,
-    title: 'WARP TO BELT ONE',
-    instruction: "Select 'Belt One' in your Overview, then press Warp [M]: a list opens with it picked. Press Enter to jump.",
-  },
-  {
     step: 2,
-    title: 'ESTABLISH SENSOR LOCK',
-    instruction: "Target an asteroid in Belt One, then press Lock [L] to acquire lock.",
+    title: 'FLIGHT & SHIP TELEMETRY',
+    instruction: 'Steer with [W][A][S][D] (or right-click space). Watch Shield, Armor, Hull & Cap.',
   },
   {
     step: 3,
-    title: 'MINE FERRITE ORE (>= 50 UNITS)',
-    instruction: 'Press Mine [1] to start laser cycle until you hold >= 50 Ferrite Ore.',
+    title: 'OVERVIEW & WARP DRIVE',
+    instruction: "Select 'Belt One' in your Overview, then press Warp [M]: a list opens with it picked. Press Enter to jump.",
   },
   {
     step: 4,
-    title: 'WARP BACK TO HARROW STATION',
-    instruction: "Select 'Harrow Station Alpha' in your Overview, then press Warp [M]: a list opens with it picked. Press Enter to jump.",
+    title: 'TARGET LOCK & ORBIT',
+    instruction: 'Select an asteroid [Tab], Lock [L], and hold <= 8.0 km with Approach [Q] or Orbit [O].',
   },
   {
     step: 5,
-    title: 'DOCK AT STATION',
-    instruction: 'Approach the docking ring (<= 2.0 km) and press Dock [F].',
+    title: 'TUNE FREQUENCY & MINE ORE',
+    instruction: 'Match FREQ with [ / ], then press Mine [1] until you hold >= 50 Ferrite Ore.',
   },
   {
     step: 6,
-    title: 'SELL ORE & CLAIM TRAINING BONUS',
-    instruction: 'Open the Commodity Market tab and sell your Ferrite Ore to earn +100 MARKS bonus!',
+    title: 'RETURN TO HARROW STATION',
+    instruction: "Select 'Harrow Station Alpha' in your Overview, then press Warp [M]: a list opens with it picked. Press Enter to jump.",
+  },
+  {
+    step: 7,
+    title: 'APPROACH & DOCK',
+    instruction: 'Approach the docking ring (<= 2.0 km) and press Dock [F] (free full repair).',
+  },
+  {
+    step: 8,
+    title: 'SELL ORE AT THE MARKET',
+    instruction: 'Open Market [1] and press Sell All [S] to earn +100 MARKS training bonus!',
+  },
+  {
+    step: 9,
+    title: 'QUEUE REAL-TIME SKILL TRAINING',
+    instruction: 'Open Skills [3] and queue a Rank 1 skill (trains in real time while you fly).',
+  },
+  {
+    step: 10,
+    title: 'INSPECT SHIP FITTING & INDUSTRY',
+    instruction: 'Open Fitting [2] to inspect Weapon, Miner & Utility slots (Refinery [R], Fab [F]).',
+  },
+  {
+    step: 11,
+    title: 'MEET AGENT OSK & ACCEPT CONTRACT',
+    instruction: "Open Agent [4] and Accept Osk's first contract toward your Vael Gate Permit.",
+  },
+  {
+    step: 12,
+    title: 'CLEARED FOR INDEPENDENT COMMAND',
+    instruction: 'Use Goal Tracker [G] & Handbook [H] anytime. Press Finish [Enter] or Undock [U]!',
   },
 ];
 
@@ -1700,50 +1730,56 @@ export interface CoachStepData {
 
 export const COACH_STEPS_DATA: CoachStepData[] = [
   {
+    title: 'Welcome to Harrow Frontier',
+    lines: ['Walk [A]/[D] or press [Enter] to hear Vance, or Undock [U].'],
+  },
+  {
     title: 'Undock from Station',
-    lines: ['① Click the Undock button or press [U] to launch your frigate into space.'],
+    lines: ['Click Undock button or press [U] to launch.'],
+  },
+  {
+    title: 'Flight & Ship Telemetry',
+    lines: ['Fly with [W] [A] [S] [D] or right-click space.', 'Watch Shield, Armor, Hull & Cap on the left.'],
   },
   {
     title: 'Warp to Belt One',
-    lines: [
-      '① Click Belt One in the Overview or press [Tab] to select it.',
-      '② Click Warp or press [M], then press Enter to jump.',
-    ],
+    lines: ['Select Belt One in Overview, then Warp [M].', 'In the list that opens, press Enter to jump.'],
   },
   {
-    title: 'Lock an Asteroid',
-    lines: [
-      '① Click a nearby asteroid in space or cycle with [Tab].',
-      '② Click Lock or press [L] to establish sensor lock.',
-    ],
+    title: 'Target Lock & Orbit',
+    lines: ['Select an asteroid [Tab], then Lock [L].', 'Use Approach [Q] or Orbit [O] to hold range.'],
   },
   {
     title: 'Mine Ferrite Ore',
-    lines: [
-      '① Click Mine or press [1] to fire your mining laser cycle.',
-      '② Wait for cycle completion to collect ore in your cargo.',
-    ],
+    lines: ['Press Mine [1] to cycle laser (range <= 8 km).'],
   },
   {
     title: 'Return to Station',
-    lines: [
-      '① Click Harrow Station in the Overview or press [Tab].',
-      '② Click Warp or press [M] to return to the station.',
-    ],
+    lines: ['Select Harrow Station, then Warp [M].', 'In the list that opens, press Enter to jump.'],
   },
   {
     title: 'Dock at Station',
-    lines: [
-      '① Fly within 2 km of Harrow Station or press [Q] to Approach.',
-      '② Click Dock or press [F] to enter the station hangar.',
-    ],
+    lines: ['Approach station (<= 2 km) [Q] and Dock [F].'],
   },
   {
     title: 'Trade at Market',
-    lines: [
-      '① Click the Market [1] tab or walk [A] / [D] to the terminal.',
-      '② Sell your cargo to earn MARKS and complete training!',
-    ],
+    lines: ['Open Market [1] and Sell All [S] (+100 MARKS).'],
+  },
+  {
+    title: 'Queue Skill Training',
+    lines: ['Open Skills [3] and Train a Rank 1 skill.', 'Skills train in real time while you fly.'],
+  },
+  {
+    title: 'Ship Fitting & Industry',
+    lines: ['Open Fitting [2] to view Weapon & Utility slots.', 'Later refine ore [R] & craft hulls [F].'],
+  },
+  {
+    title: 'Meet Agent Osk',
+    lines: ['Open Agent [4] and Accept Contract 1.', '3 contracts unlock the Vael Gate Permit.'],
+  },
+  {
+    title: 'Cleared for Command',
+    lines: ['Track goals with [G] and Handbook with [H].', 'Press Finish [Enter] or Undock [U] to begin!'],
   },
 ];
 
@@ -1794,6 +1830,7 @@ const TutorialCoachCard = React.memo(({
   stationTab = 'DOCK',
   voiceEnabled,
   onSkip,
+  onFinish,
 }: {
   tutorialStep: number;
   cargoFerrite: number;
@@ -1806,20 +1843,16 @@ const TutorialCoachCard = React.memo(({
   stationTab?: string;
   voiceEnabled: boolean;
   onSkip: () => void;
+  onFinish?: () => void;
 }) => {
   const isGutterMode = isDocked && stationTab !== 'DOCK';
+  const totalSteps = COACH_STEPS_DATA.length;
 
   let spokenClip = coachClip(tutorialStep);
   let title = COACH_STEPS_DATA[tutorialStep]?.title ?? 'Training';
-  let lines: string[] = [];
+  let lines: string[] = COACH_STEPS_DATA[tutorialStep]?.lines ?? [];
 
-  if (tutorialStep === 0) {
-    lines = ['Click Undock button or press [U] to launch.'];
-  } else if (tutorialStep === 1) {
-    lines = ['Select Belt One in Overview, then Warp [M].', 'In the list that opens, press Enter to jump.'];
-  } else if (tutorialStep === 2) {
-    lines = ['Select an asteroid, then Lock [L].'];
-  } else if (tutorialStep === 3) {
+  if (tutorialStep === 5) {
     const targetRockId = lockedTargetId || selectedTargetId || playerRef.current.targetLockedId || playerRef.current.miningTargetId;
     const targetRock = targetRockId ? asteroidsRef.current.find((a) => a.id === targetRockId) : null;
     const isMismatched = Boolean(targetRock && targetRock.stabilityFreq !== laserFreq);
@@ -1834,12 +1867,6 @@ const TutorialCoachCard = React.memo(({
       title = 'Mine Ferrite Ore';
       lines = ['Press Mine [1] to cycle laser (range <= 8 km).'];
     }
-  } else if (tutorialStep === 4) {
-    lines = ['Select Harrow Station, then Warp [M].', 'In the list that opens, press Enter to jump.'];
-  } else if (tutorialStep === 5) {
-    lines = ['Approach station (<= 2 km) and Dock [F].'];
-  } else if (tutorialStep === 6) {
-    lines = ['Open Market [1] and sell your Ferrite Ore.'];
   }
 
   useSpokenLine(voiceEnabled ? spokenClip : undefined, 'coach');
@@ -1932,10 +1959,10 @@ const TutorialCoachCard = React.memo(({
             lineHeight: isGutterMode ? '10px' : '12px',
             whiteSpace: 'nowrap',
           }}>
-          {isGutterMode ? `STEP ${tutorialStep + 1} OF 7` : `TRAINING STEP ${tutorialStep + 1} OF 7`}
+          {isGutterMode ? `STEP ${tutorialStep + 1} OF ${totalSteps}` : `TRAINING STEP ${tutorialStep + 1} OF ${totalSteps}`}
         </span>
-        <div style={{ display: 'flex', gap: isGutterMode ? '2px' : '3px', alignItems: 'center' }}>
-          {[0, 1, 2, 3, 4, 5, 6].map((pipIdx) => {
+        <div style={{ display: 'flex', gap: isGutterMode ? '2px' : '2px', alignItems: 'center', flexWrap: isGutterMode ? 'wrap' : 'nowrap' }}>
+          {Array.from({ length: totalSteps }, (_, pipIdx) => {
             const pipColor =
               pipIdx < tutorialStep
                 ? '#8BD17C'
@@ -1946,8 +1973,8 @@ const TutorialCoachCard = React.memo(({
               <div
                 key={pipIdx}
                 style={{
-                  width: isGutterMode ? '5px' : '6px',
-                  height: isGutterMode ? '5px' : '6px',
+                  width: isGutterMode ? '4px' : '5px',
+                  height: isGutterMode ? '4px' : '5px',
                   borderRadius: '50%',
                   border: '1px solid #0A0E1A',
                   background: pipColor,
@@ -1983,7 +2010,7 @@ const TutorialCoachCard = React.memo(({
           }}>
           {title}
         </span>
-        {tutorialStep === 3 && (
+        {tutorialStep === 5 && (
           <span
             style={{
               fontFamily: "'JetBrains Mono', monospace",
@@ -2015,14 +2042,42 @@ const TutorialCoachCard = React.memo(({
         ))}
       </div>
 
-      {/* Footer / Skip action */}
+      {/* Footer / Finish or Skip action */}
       <div style={{
         display: 'flex',
         alignItems: 'center',
-        justifyContent: isGutterMode ? 'center' : 'flex-end',
+        justifyContent: isGutterMode ? 'center' : (tutorialStep === totalSteps - 1 ? 'space-between' : 'flex-end'),
         marginTop: 'auto',
         paddingTop: isGutterMode ? '2px' : 0,
+        gap: '4px',
       }}>
+        {tutorialStep === totalSteps - 1 && (
+          <button
+            type="button"
+            data-tut-target="finish-tut-btn"
+            onClick={(e) => {
+              e.stopPropagation();
+              (onFinish ?? onSkip)();
+            }}
+            style={{
+              background: '#8BD17C',
+              color: '#0A0E1A',
+              border: '1.5px solid #0A0E1A',
+              borderRadius: '5px',
+              padding: isGutterMode ? '1px 4px' : '1px 7px',
+              cursor: 'pointer',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '3px',
+              fontFamily: "'Fredoka', cursive, sans-serif",
+              fontSize: isGutterMode ? '9.5px' : '11px',
+              fontWeight: 700,
+              boxShadow: '1px 1px 0 #0A0E1A',
+            }}>
+            <span>Finish</span>
+            {!isGutterMode && <KeyChip label="Enter" size="sm" />}
+          </button>
+        )}
         <button
           type="button"
           onClick={(e) => {
@@ -2242,6 +2297,8 @@ export const DOCK_OFFICER_LINES = [
   "If your hold feels cramped, the market sells an Expanded Hold: +500 m³, fitted to Slot 2 as soon as you buy it.",
   "The market has a Light Cannon for 600 MARKS. Destroying that Belt Two pirate will earn you a 250 MARK bounty!",
   "Neural injectors are active in the station terminal. Check the SKILLS tab to queue training in real time while you fly.",
+  "Authority locked down the Outer Jump Gate after pirate raids spiked in Vael. Run three contracts for Agent Osk in Bay Four and he'll stamp your Gate Access Permit.",
+  "Long-range sensors keep picking up subspace tremors from the Cinder Rift south-west of here. Only a Rift-synchronized hull survives inside that horizon.",
 ];
 
 // The player's own outpost has no dock officer; its core AI speaks instead.
@@ -2400,6 +2457,17 @@ const StationTabSwitcher = React.memo(({
           <button
             key={t.id}
             type="button"
+            data-tut-target={
+              t.id === 'MARKET'
+                ? 'market-tab'
+                : t.id === 'FITTING'
+                  ? 'fitting-tab'
+                  : t.id === 'SKILLS'
+                    ? 'skills-tab'
+                    : t.id === 'AGENT'
+                      ? 'agent-tab'
+                      : undefined
+            }
             onClick={(e) => {
               e.stopPropagation();
               onSelectTab(t.id);
@@ -4671,23 +4739,35 @@ export default function App() {
     const updateTargetRect = () => {
       let targetKey = '';
       if (tutorialStep === 0) {
-        targetKey = 'undock';
+        targetKey = isCommsDismissed ? 'undock' : 'talk-npc';
       } else if (tutorialStep === 1) {
-        targetKey = selectedTargetId === 'belt_alpha' ? 'warp-btn' : 'overview-belt-alpha';
+        targetKey = 'undock';
       } else if (tutorialStep === 2) {
-        targetKey = 'lock-btn';
+        targetKey = 'ship-hud-card';
       } else if (tutorialStep === 3) {
-        targetKey = 'mine-btn';
+        targetKey = selectedTargetId === 'belt_alpha' ? 'warp-btn' : 'overview-belt-alpha';
       } else if (tutorialStep === 4) {
-        targetKey = selectedTargetId === 'station' ? 'warp-btn' : 'overview-station';
+        targetKey = 'lock-btn';
       } else if (tutorialStep === 5) {
-        targetKey = 'dock-btn';
+        targetKey = 'mine-btn';
       } else if (tutorialStep === 6) {
+        targetKey = selectedTargetId === 'station' ? 'warp-btn' : 'overview-station';
+      } else if (tutorialStep === 7) {
+        targetKey = 'dock-btn';
+      } else if (tutorialStep === 8) {
         targetKey = stationTab === 'MARKET' ? 'sell-btn' : 'market-tab';
+      } else if (tutorialStep === 9) {
+        targetKey = stationTab === 'SKILLS' ? 'skill-train-mining' : 'skills-tab';
+      } else if (tutorialStep === 10) {
+        targetKey = 'fitting-tab';
+      } else if (tutorialStep === 11) {
+        targetKey = stationTab === 'AGENT' ? 'agent-accept-btn' : 'agent-tab';
+      } else if (tutorialStep === 12) {
+        targetKey = 'finish-tut-btn';
       }
 
       const rootEl = document.getElementById('game-root');
-      const el = rootEl?.querySelector(`[data-tut-target="${targetKey}"]`);
+      const el = targetKey ? rootEl?.querySelector(`[data-tut-target="${targetKey}"]`) : null;
       if (rootEl && el) {
         const rootRect = rootEl.getBoundingClientRect();
         const elRect = el.getBoundingClientRect();
@@ -4712,14 +4792,19 @@ export default function App() {
         });
       } else {
         const fallbacks: Record<string, {left: number; top: number; width: number; height: number}> = {
+          'talk-npc': { left: 850, top: 440, width: 80, height: 228 },
           'undock': { left: 1102, top: 723, width: 150, height: 50 },
+          'ship-hud-card': { left: 16, top: 56, width: 260, height: 244 },
           'overview-belt-alpha': { left: 988, top: 128, width: 260, height: 30 },
           'warp-btn': { left: 358, top: 704, width: 94, height: 64 },
           'lock-btn': { left: 569, top: 704, width: 94, height: 64 },
           'mine-btn': { left: 777, top: 704, width: 104, height: 64 },
           'overview-station': { left: 988, top: 98, width: 260, height: 30 },
           'dock-btn': { left: 458, top: 704, width: 94, height: 64 },
-          'market-tab': { left: 370, top: 723, width: 128, height: 50 },
+          'market-tab': { left: 260, top: 723, width: 92, height: 44 },
+          'fitting-tab': { left: 360, top: 723, width: 92, height: 44 },
+          'skills-tab': { left: 460, top: 723, width: 92, height: 44 },
+          'agent-tab': { left: 560, top: 723, width: 92, height: 44 },
           'sell-btn': { left: 942, top: 588, width: 170, height: 52 },
         };
         if (fallbacks[targetKey]) {
@@ -4736,6 +4821,8 @@ export default function App() {
             }
             return nextRect;
           });
+        } else {
+          setTutTargetRect(null);
         }
       }
     };
@@ -4743,7 +4830,7 @@ export default function App() {
     updateTargetRect();
     const interval = setInterval(updateTargetRect, 150);
     return () => clearInterval(interval);
-  }, [tutorialDone, tutorialStep, selectedTargetId, isDocked, stationTab, gameState.status, scale]);
+  }, [tutorialDone, tutorialStep, selectedTargetId, isDocked, isCommsDismissed, stationTab, gameState.status, scale]);
 
   // One-Shot Feature Tip Toasts
   const [seenTips, setSeenTips] = useState({
@@ -5781,15 +5868,15 @@ export default function App() {
     return true;
   }, []);
 
-    // Tutorial Step 2 -> 3 transition helper on any successful lock
+    // Tutorial Step 4 -> 5 transition helper on any successful lock
     const onLockEstablished = useCallback((_targetId: string) => {
-      if (!tutorialDoneRef.current && tutorialStepRef.current === 2) {
-        setTutorialStep(3);
-        tutorialStepRef.current = 3;
+      if (!tutorialDoneRef.current && tutorialStepRef.current === 4) {
+        setTutorialStep(5);
+        tutorialStepRef.current = 5;
         setToastNotice({
-          id: `toast_tut_step3_${Date.now()}`,
-          title: 'STEP 4: CYCLE LASER',
-          detail: 'Press Mine [1] to start laser cycle until you hold >= 50 Ferrite Ore.',
+          id: `toast_tut_step5_mine_${Date.now()}`,
+          title: 'STEP 6: TUNE & MINE',
+          detail: 'Match rock FREQ with [ / ], then press Mine [1] until you hold >= 50 Ferrite Ore.',
           type: 'info',
         });
       }
@@ -6103,6 +6190,19 @@ export default function App() {
   }, []);
 
   // System - Tutorial Skip Handler
+  const handleCompleteTutorial = useCallback(() => {
+    setTutorialDone(true);
+    tutorialDoneRef.current = true;
+    pirateRef.current.respawnTimer = Math.min(pirateRef.current.respawnTimer, 2.0);
+    gameAudio.playConfirmSelect();
+    setToastNotice({
+      id: `toast_tut_grad_${Date.now()}`,
+      title: 'Training complete — Cleared for command',
+      detail: 'Safe harbor lifted. Track objectives with [G] and Handbook with [H]. Pirates and Notice now apply!',
+      type: 'success',
+    });
+  }, [setToastNotice]);
+
   const handleSkipTutorial = useCallback(() => {
     setTutorialDone(true);
     tutorialDoneRef.current = true;
@@ -8684,6 +8784,11 @@ export default function App() {
       detail: `Paid ${cost} MARKS. Training duration: ${formatTime(duration)}.`,
       type: 'info',
     });
+
+    if (!tutorialDoneRef.current && tutorialStepRef.current === 9) {
+      setTutorialStep(10);
+      tutorialStepRef.current = 10;
+    }
   };
 
   const handleCancelQueueItem = (index: number) => {
@@ -9273,6 +9378,11 @@ export default function App() {
       });
       return;
     }
+    if (!tutorialDoneRef.current && tutorialStepRef.current === 2) {
+      setTutorialStep(3);
+      tutorialStepRef.current = 3;
+      setSelectedTargetId('belt_alpha');
+    }
     const basePois = getSystemPois(
       currentSystemRef.current,
       outpostDeployedRef.current,
@@ -9568,14 +9678,14 @@ export default function App() {
       }
     }
 
-    // Advance Tutorial Step 5 -> Step 6
-    if (!tutorialDoneRef.current && tutorialStepRef.current === 5) {
-      setTutorialStep(6);
-      tutorialStepRef.current = 6;
+    // Advance Tutorial Step 7 -> Step 8
+    if (!tutorialDoneRef.current && tutorialStepRef.current === 7) {
+      setTutorialStep(8);
+      tutorialStepRef.current = 8;
       setToastNotice({
-        id: `toast_tut_step6_${Date.now()}`,
-        title: 'STEP 7: TRADE AT MARKET',
-        detail: 'Visit the Commodity Market tab and sell your Ferrite Ore to claim your +100 MARKS training bonus!',
+        id: `toast_tut_step8_${Date.now()}`,
+        title: 'STEP 9: TRADE AT MARKET',
+        detail: 'Visit the Commodity Market tab [1] and sell your Ferrite Ore to claim your +100 MARKS training bonus!',
         type: 'info',
       });
     }
@@ -9648,28 +9758,30 @@ export default function App() {
       });
     }
 
-    // Advance Tutorial Step 0 -> Step 1
-    if (!tutorialDoneRef.current && tutorialStepRef.current === 0) {
-      setTutorialStep(1);
-      tutorialStepRef.current = 1;
+    // Advance Tutorial Step 0/1 -> Step 2 (Flight & HUD), or finish at Step 12
+    if (!tutorialDoneRef.current && (tutorialStepRef.current === 0 || tutorialStepRef.current === 1)) {
+      setTutorialStep(2);
+      tutorialStepRef.current = 2;
       setSelectedTargetId('belt_alpha');
       setIsOverviewOpen(true);
       setToastNotice({
-        id: `toast_tut_step1_${Date.now()}`,
-        title: 'STEP 2: WARP TO BELT',
-        detail: "Target 'Belt One' in Overview, then click Warp [M] or press M.",
+        id: `toast_tut_step2_fly_${Date.now()}`,
+        title: 'STEP 3: FLIGHT & TELEMETRY',
+        detail: 'Test thrusters with [W][A][S][D] or right-click space to steer.',
         type: 'info',
       });
+    } else if (!tutorialDoneRef.current && tutorialStepRef.current === 12) {
+      handleCompleteTutorial();
     }
   };
 
-  const interactNearestTerminal = useCallback(() => {
-    if (!isDocked) return;
+  const interactNearestTerminal = () => {
+    if (!isDockedRef.current) return;
     const isOutpost = dockedStationIdRef.current === 'outpost';
     const currentTerminals = isOutpost ? OUTPOST_TERMINALS : STATION_TERMINALS;
     const curX = officerCorridorXRef.current;
     let nearest = currentTerminals[0];
-    let minDist = Math.abs(curX - nearest.x);
+    let minDist = Infinity;
     for (const term of currentTerminals) {
       const stopX = isOutpost ? term.x : (TERMINAL_INTERACTION_X[term.tab] ?? term.x);
       const d = Math.min(Math.abs(curX - term.x), Math.abs(curX - stopX));
@@ -9686,7 +9798,7 @@ export default function App() {
       switchStationTab(nearest.tab);
       addFloatingText(`OPENED ${nearest.label.toUpperCase()}`, canvasWidth / 2, canvasHeight * 0.3, '#00f0ff');
     }
-  }, [canvasWidth, canvasHeight]);
+  };
 
   const switchStationTab = (tab: 'DOCK' | 'MARKET' | 'FITTING' | 'SKILLS' | 'AGENT' | 'REPAIR' | 'HANGAR' | 'REFINERY' | 'FABRICATOR' | 'BUILD' | 'SCHEMATICS' | string) => {
     dismissFeatureTip();
@@ -9805,14 +9917,38 @@ export default function App() {
           detail: 'Run contracts in order for MARKS and the Gate Access Permit.',
         });
       }
+      if (!tutorialDoneRef.current) {
+        if (
+          tutorialStepRef.current === 9 &&
+          targetTab === 'SKILLS' &&
+          (trainingQueueRef.current.length > 0 || marksRef.current < 100)
+        ) {
+          setTutorialStep(10);
+          tutorialStepRef.current = 10;
+        } else if (tutorialStepRef.current === 10 && targetTab === 'FITTING') {
+          setTutorialStep(11);
+          tutorialStepRef.current = 11;
+        } else if (
+          tutorialStepRef.current === 11 &&
+          targetTab === 'AGENT' &&
+          missionStatusRef.current !== 'unaccepted'
+        ) {
+          setTutorialStep(12);
+          tutorialStepRef.current = 12;
+        }
+      }
   };
 
   const advanceDialogue = () => {
-    if (!isDocked) return;
+    if (!isDockedRef.current && !isDocked) return;
     // Guard 8: 0.3s input debounce on dialogue
     if (!canStationInput()) return;
     gameAudio.playDialogueAdvance();
     setDialogueIndex((prev) => (prev + 1) % DOCK_OFFICER_LINES.length);
+    if (!tutorialDoneRef.current && tutorialStepRef.current === 0) {
+      setTutorialStep(1);
+      tutorialStepRef.current = 1;
+    }
   };
 
   const advanceOskDialogue = () => {
@@ -10005,6 +10141,10 @@ export default function App() {
       type: 'info',
     });
     addFloatingText(`MISSION ACCEPTED: ${cur.title.toUpperCase()}`, playerRef.current.x, playerRef.current.y - 40, '#00f0ff');
+    if (!tutorialDoneRef.current && tutorialStepRef.current === 11) {
+      setTutorialStep(12);
+      tutorialStepRef.current = 12;
+    }
   };
 
   const handleDeclineMission = () => {
@@ -12078,15 +12218,15 @@ export default function App() {
     if (!isDocked) return;
     const currentOre = cargoFerriteRef.current;
     if (currentOre <= 0) return;
-    handleOreSaleNotice(currentOre);
+    const isTutorialMarketStep = !tutorialDoneRef.current && tutorialStepRef.current === 8;
+    if (!isTutorialMarketStep) handleOreSaleNotice(currentOre);
     cargoFerriteRef.current = 0;
     setCargoFerrite(0);
 
     const prices = getStationPrices(currentSystemRef.current);
     const price = prices.ferrite;
     const total = currentOre * price;
-    const isCompletingTutorial = !tutorialDoneRef.current && tutorialStepRef.current === 6;
-    const paysBonus = isCompletingTutorial && !tutorialBonusClaimedRef.current;
+    const paysBonus = isTutorialMarketStep && !tutorialBonusClaimedRef.current;
     const bonus = paysBonus ? 100 : 0;
     const totalRevenue = total + bonus;
 
@@ -12098,10 +12238,9 @@ export default function App() {
 
     gameAudio.playPurchaseConfirmed();
 
-    if (isCompletingTutorial) {
-      setTutorialDone(true);
-      tutorialDoneRef.current = true;
-      pirateRef.current.respawnTimer = Math.min(pirateRef.current.respawnTimer, 2.0);
+    if (isTutorialMarketStep) {
+      setTutorialStep(9);
+      tutorialStepRef.current = 9;
       if (paysBonus) {
         setTutorialBonusClaimed(true);
         tutorialBonusClaimedRef.current = true;
@@ -12114,15 +12253,15 @@ export default function App() {
         setToastNotice({
           id: `toast_tut_bonus_${Date.now()}`,
           title: 'Training bonus +100 MARKS',
-          detail: `Sold ${currentOre} ore for ${total} MARKS + 100 MARKS bonus (+${totalRevenue} MARKS total revenue). Safe harbor lifted!`,
+          detail: `Sold ${currentOre} ore for ${total} MARKS + 100 MARKS bonus (+${totalRevenue} MARKS total revenue). Next: open Skills [3]!`,
           type: 'money',
         });
         addFloatingText('+100 MARKS TRAINING BONUS!', playerRef.current.x, playerRef.current.y - 25, '#00f0ff');
       } else {
         setToastNotice({
-          id: `toast_tut_complete_${Date.now()}`,
-          title: 'TUTORIAL COMPLETE',
-          detail: `Sold ${currentOre} ore for ${total} MARKS (+${totalRevenue} MARKS total revenue). Training bonus already claimed. Safe harbor lifted!`,
+          id: `toast_tut_step9_${Date.now()}`,
+          title: 'STEP 10: SKILLS TERMINAL',
+          detail: `Sold ${currentOre} ore for ${total} MARKS. Open Skills [3] to queue real-time training!`,
           type: 'success',
         });
         addFloatingText('TUTORIAL COMPLETE', playerRef.current.x, playerRef.current.y - 25, '#00f0ff');
@@ -13272,8 +13411,8 @@ export default function App() {
     const pNimbPrice = prices.pristineNimbus;
     const pRadfPrice = prices.pristineRadflux;
 
-    const isCompletingTutorial = !tutorialDoneRef.current && tutorialStepRef.current === 6;
-    const paysBonus = isCompletingTutorial && fOre > 0 && !tutorialBonusClaimedRef.current;
+    const isTutorialMarketStep = !tutorialDoneRef.current && tutorialStepRef.current === 8;
+    const paysBonus = isTutorialMarketStep && fOre > 0 && !tutorialBonusClaimedRef.current;
     const bonus = paysBonus ? 100 : 0;
 
     const grandTotal =
@@ -13379,16 +13518,15 @@ export default function App() {
       return newMarks;
     });
 
-    // Sell All draws Notice as the single sales do, except the training's last sale,
-    // after which Notice starts to apply.
-    if (!isCompletingTutorial) handleOreSaleNotice(noticeFerrite(fOre, tri));
+    // Sell All draws Notice as the single sales do, except the training's market step,
+    // after which Notice starts to apply once training finishes.
+    if (!isTutorialMarketStep) handleOreSaleNotice(noticeFerrite(fOre, tri));
 
     gameAudio.playPurchaseConfirmed();
 
-    if (isCompletingTutorial) {
-      setTutorialDone(true);
-      tutorialDoneRef.current = true;
-      pirateRef.current.respawnTimer = Math.min(pirateRef.current.respawnTimer, 2.0);
+    if (isTutorialMarketStep) {
+      setTutorialStep(9);
+      tutorialStepRef.current = 9;
       if (paysBonus) {
         setTutorialBonusClaimed(true);
         tutorialBonusClaimedRef.current = true;
@@ -13401,7 +13539,7 @@ export default function App() {
         setToastNotice({
           id: `toast_tut_bonus_${Date.now()}`,
           title: 'Training bonus +100 MARKS',
-          detail: `Sold all commodities for ${grandTotal} MARKS total revenue (including +100 MARKS training bonus). Safe harbor lifted! Pirates and Notice now apply; the training safe zone is off.`,
+          detail: `Sold all commodities for ${grandTotal} MARKS total revenue (including +100 MARKS training bonus). Next: open Skills [3]!`,
           type: 'money',
         });
         addFloatingText('+100 MARKS TRAINING BONUS!', playerRef.current.x, playerRef.current.y - 25, '#00f0ff');
@@ -14489,18 +14627,26 @@ export default function App() {
       let tutHint = '';
       switch (tutorialStep) {
         case 0:
+          tutGoal = 'Welcome to Harrow Frontier';
+          tutHint = 'Press [Enter] to hear Dock Officer Vance, or Undock [U].';
+          break;
+        case 1:
           tutGoal = 'Undock from Harrow Station';
           tutHint = 'Click Undock or press [U] to launch your ship into space.';
           break;
-        case 1:
+        case 2:
+          tutGoal = 'Flight & ship telemetry';
+          tutHint = 'Steer with [W][A][S][D] or right-click empty space.';
+          break;
+        case 3:
           tutGoal = 'Warp to Belt One';
           tutHint = 'Select Belt One in Overview, then click Warp or press [M].';
           break;
-        case 2:
+        case 4:
           tutGoal = 'Lock an asteroid';
-          tutHint = 'Select an asteroid in space and click Lock or press [L].';
+          tutHint = 'Select an asteroid [Tab], Lock [L], and hold range with [Q] / [O].';
           break;
-        case 3: {
+        case 5: {
           const targetRockId = lockedTargetIdRef.current || selectedTargetIdRef.current || playerRef.current.targetLockedId;
           const targetRock = targetRockId ? asteroidsRef.current.find((a) => a.id === targetRockId) : null;
           const isMismatched = Boolean(targetRock && targetRock.stabilityFreq !== laserFreqRef.current);
@@ -14508,20 +14654,36 @@ export default function App() {
           tutProgress = `(${Math.min(50, cargoFerrite)}/50)`;
           tutHint = isMismatched
             ? 'Tune Laser [ / ] to match rock FREQ (prevents rapid strain)'
-            : 'Cycle Mining Lasers [1] (Hold <= 1000m range)';
+            : 'Cycle Mining Lasers [1] (range <= 8.0 km)';
           break;
         }
-        case 4:
+        case 6:
           tutGoal = 'Warp back to Harrow Station';
           tutHint = 'Select Harrow Station Alpha in Overview, then click Warp [M].';
           break;
-        case 5:
+        case 7:
           tutGoal = 'Dock at Harrow Station';
           tutHint = 'Fly within 2.0 km of Harrow Station and press Dock [F].';
           break;
-        case 6:
+        case 8:
           tutGoal = 'Sell ore at Market';
-          tutHint = 'Visit Market tab and sell your Ferrite Ore to claim your bonus.';
+          tutHint = 'Open Market [1] and Sell All [S] to claim your +100 MARKS bonus.';
+          break;
+        case 9:
+          tutGoal = 'Queue skill training';
+          tutHint = 'Open Skills [3] and queue a Rank 1 skill.';
+          break;
+        case 10:
+          tutGoal = 'Inspect ship fitting';
+          tutHint = 'Open Fitting [2] to view Weapon, Miner & Utility slots.';
+          break;
+        case 11:
+          tutGoal = 'Meet Agent Osk';
+          tutHint = "Open Agent [4] and Accept Osk's first contract.";
+          break;
+        case 12:
+          tutGoal = 'Cleared for command';
+          tutHint = 'Press Finish [Enter] or Undock [U] to begin independent command.';
           break;
         default:
           tutGoal = 'Complete flight training';
@@ -16541,6 +16703,26 @@ export default function App() {
           return;
         }
 
+        // Complete Step 13 (Finish [Enter]) from any docked view or station terminal tab
+        if (
+          e.key === 'Enter' &&
+          !tutorialDoneRef.current &&
+          tutorialStepRef.current === 12 &&
+          !showUndockConfirmRef.current &&
+          !isControlsHelpOpen &&
+          !isGameMenuOpen &&
+          !isWarpMenuOpen &&
+          !isHowToPlayOpen &&
+          (e.target as HTMLElement)?.tagName !== 'INPUT' &&
+          (e.target as HTMLElement)?.tagName !== 'TEXTAREA'
+        ) {
+          if (e.repeat) return;
+          e.preventDefault();
+          e.stopPropagation();
+          handleCompleteTutorial();
+          return;
+        }
+
         // Tab switching keys
         if (dockedStationIdRef.current === 'outpost') {
           // Outpost interior: only valid outpost keys (B, 6, R, F, K)
@@ -17311,6 +17493,10 @@ export default function App() {
           if (e.key === 'Enter') {
             e.preventDefault();
             if (e.repeat) return;
+            if (!tutorialDoneRef.current && tutorialStepRef.current === 12) {
+              handleCompleteTutorial();
+              return;
+            }
             if (isCommsDismissed && dockedStationIdRef.current !== 'outpost') {
               setIsCommsDismissed(false);
               return;
@@ -17355,6 +17541,10 @@ export default function App() {
           return;
         } else if (e.key === 'Enter') {
           e.preventDefault();
+          if (!tutorialDoneRef.current && tutorialStepRef.current === 12) {
+            handleCompleteTutorial();
+            return;
+          }
           if (typedDialogueLen < currentDialogueFullTextRef.current.length) {
             finishTypewriterDialogue();
             return;
@@ -18834,10 +19024,10 @@ export default function App() {
 
             // Queue 03 Tutorial Warp Transitions
             if (!tutorialDoneRef.current) {
-              if ((tutorialStepRef.current === 1 || tutorialStepRef.current === 2 || tutorialStepRef.current === 3) && (reachedTarget?.id === 'belt_alpha' || Math.hypot(1300 - p.x, -800 - p.y) < 700)) {
-                if (tutorialStepRef.current === 1) {
-                  setTutorialStep(2);
-                  tutorialStepRef.current = 2;
+              if ((tutorialStepRef.current === 2 || tutorialStepRef.current === 3 || tutorialStepRef.current === 4) && (reachedTarget?.id === 'belt_alpha' || Math.hypot(1300 - p.x, -800 - p.y) < 700)) {
+                if (tutorialStepRef.current === 2 || tutorialStepRef.current === 3) {
+                  setTutorialStep(4);
+                  tutorialStepRef.current = 4;
                 }
                 // Auto-select nearest asteroid in Belt One & set stabilityFreq = 2
                 const nearbyAst = asteroidsRef.current.find((a) => a.oreReserve > 0 && Math.hypot(a.x - p.x, a.y - p.y) < 600);
@@ -18846,21 +19036,21 @@ export default function App() {
                   setSelectedTargetId(nearbyAst.id);
                   tutorialRockIdRef.current = nearbyAst.id;
                 }
-                if (tutorialStepRef.current === 2) {
+                if (tutorialStepRef.current === 4) {
                   setToastNotice({
-                    id: `toast_tut_step2_${Date.now()}`,
-                    title: 'STEP 3: APPROACH BELT',
-                    detail: 'Arrived at Belt One! Select an asteroid and click Lock [L] to establish sensor lock.',
+                    id: `toast_tut_step4_belt_${Date.now()}`,
+                    title: 'STEP 5: LOCK & ORBIT',
+                    detail: 'Arrived at Belt One! Select an asteroid [Tab], Lock [L], and hold range with Approach [Q] or Orbit [O].',
                     type: 'info',
                   });
                 }
-              } else if (tutorialStepRef.current === 4 && (reachedTarget?.id === 'station' || Math.hypot(p.x, p.y) < 700)) {
-                setTutorialStep(5);
-                tutorialStepRef.current = 5;
+              } else if (tutorialStepRef.current === 6 && (reachedTarget?.id === 'station' || Math.hypot(p.x, p.y) < 700)) {
+                setTutorialStep(7);
+                tutorialStepRef.current = 7;
                 setSelectedTargetId('station');
                 setToastNotice({
-                  id: `toast_tut_step5_${Date.now()}`,
-                  title: 'STEP 6: DOCK AT STATION',
+                  id: `toast_tut_step7_dock_${Date.now()}`,
+                  title: 'STEP 8: DOCK AT STATION',
                   detail: 'Arrived at Harrow Station! Approach docking perimeter (<= 2.0 km) and press Dock [F].',
                   type: 'info',
                 });
@@ -19007,8 +19197,25 @@ export default function App() {
       }
     }
 
-    // Tutorial Step 2/3 lock check: advance immediately whenever ANY lock is established
-    if (!tutorialDoneRef.current && tutorialStepRef.current === 2 && (p.targetLockedId || lockedTargetId)) {
+    // Tutorial Step 2 flight check: advance to Step 3 once pilot steers/thrusts or sets autopilot
+    if (
+      !tutorialDoneRef.current &&
+      tutorialStepRef.current === 2 &&
+      (Math.hypot(p.vx, p.vy) >= 52 || Boolean(p.waypoint) || Boolean(p.approachTargetId) || Boolean(p.orbitTargetId))
+    ) {
+      setTutorialStep(3);
+      tutorialStepRef.current = 3;
+      setSelectedTargetId('belt_alpha');
+      setToastNotice({
+        id: `toast_tut_step3_warp_${Date.now()}`,
+        title: 'STEP 4: WARP TO BELT ONE',
+        detail: "Thrusters verified! Select 'Belt One' in Overview, then press Warp [M] and Enter.",
+        type: 'info',
+      });
+    }
+
+    // Tutorial Step 4 lock check: advance immediately whenever ANY lock is established
+    if (!tutorialDoneRef.current && tutorialStepRef.current === 4 && (p.targetLockedId || lockedTargetId)) {
       onLockEstablished(p.targetLockedId || lockedTargetId || '');
     }
 
@@ -19431,14 +19638,14 @@ export default function App() {
                     }
                   }
 
-                  // Queue 03 Tutorial: Advance Step 3 -> Step 4 when cargo >= 50 ore
-                  if (!tutorialDoneRef.current && tutorialStepRef.current === 3 && cargoFerriteRef.current >= 50) {
-                    setTutorialStep(4);
-                    tutorialStepRef.current = 4;
+                  // Queue 03 Tutorial: Advance Step 5 -> Step 6 when cargo >= 50 ore
+                  if (!tutorialDoneRef.current && tutorialStepRef.current === 5 && cargoFerriteRef.current >= 50) {
+                    setTutorialStep(6);
+                    tutorialStepRef.current = 6;
                     setSelectedTargetId('station');
                     setToastNotice({
-                      id: `toast_tut_step4_${Date.now()}`,
-                      title: 'STEP 5: RETURN TO STATION',
+                      id: `toast_tut_step6_ret_${Date.now()}`,
+                      title: 'STEP 7: RETURN TO STATION',
                       detail: "Ore quota reached (>= 50 Ferrite Ore)! Target 'Harrow Station Alpha' and click Warp [M] or press M.",
                       type: 'info',
                     });
@@ -25439,19 +25646,31 @@ export default function App() {
           // Determine callout label
           let calloutLabel = 'PRESS HERE';
           if (tutorialStep === 0) {
-            calloutLabel = 'UNDOCK [U]';
+            calloutLabel = isCommsDismissed ? 'UNDOCK [U]' : 'TALK [ENTER]';
           } else if (tutorialStep === 1) {
-            calloutLabel = selectedTargetId === 'belt_alpha' ? 'WARP [M]' : 'SELECT BELT ONE';
+            calloutLabel = 'UNDOCK [U]';
           } else if (tutorialStep === 2) {
-            calloutLabel = 'LOCK [L]';
+            calloutLabel = 'STEER [WASD]';
           } else if (tutorialStep === 3) {
-            calloutLabel = 'MINE [1]';
+            calloutLabel = selectedTargetId === 'belt_alpha' ? 'WARP [M]' : 'SELECT BELT ONE';
           } else if (tutorialStep === 4) {
-            calloutLabel = selectedTargetId === 'station' ? 'WARP [M]' : 'SELECT STATION';
+            calloutLabel = 'LOCK [L]';
           } else if (tutorialStep === 5) {
-            calloutLabel = 'DOCK [F]';
+            calloutLabel = 'MINE [1]';
           } else if (tutorialStep === 6) {
-            calloutLabel = stationTab === 'MARKET' ? 'SELL ALL' : 'MARKET [1]';
+            calloutLabel = selectedTargetId === 'station' ? 'WARP [M]' : 'SELECT STATION';
+          } else if (tutorialStep === 7) {
+            calloutLabel = 'DOCK [F]';
+          } else if (tutorialStep === 8) {
+            calloutLabel = stationTab === 'MARKET' ? 'SELL ALL [S]' : 'MARKET [1]';
+          } else if (tutorialStep === 9) {
+            calloutLabel = stationTab === 'SKILLS' ? 'TRAIN SKILL' : 'SKILLS [3]';
+          } else if (tutorialStep === 10) {
+            calloutLabel = 'FITTING [2]';
+          } else if (tutorialStep === 11) {
+            calloutLabel = stationTab === 'AGENT' ? 'ACCEPT [ENTER]' : 'AGENT [4]';
+          } else if (tutorialStep === 12) {
+            calloutLabel = 'FINISH [ENTER]';
           }
 
           // Compute Callout Pill Position
@@ -26627,6 +26846,7 @@ export default function App() {
                     isDocked={false}
                     voiceEnabled={dialogueEnabled}
                     onSkip={handleSkipTutorial}
+                    onFinish={handleCompleteTutorial}
                   />
                 )}
 
@@ -27576,8 +27796,8 @@ export default function App() {
                     : calcDistanceKm(p.x, p.y, poi.x, poi.y);
                   const isTutorial =
                     !tutorialDone &&
-                    ((tutorialStep === 1 && poi.id === 'belt_alpha') ||
-                     (tutorialStep === 4 && poi.id === 'station'));
+                    ((tutorialStep === 3 && poi.id === 'belt_alpha') ||
+                     (tutorialStep === 6 && poi.id === 'station'));
                   return {
                     id: poi.id,
                     name: poi.name,
@@ -27774,7 +27994,7 @@ export default function App() {
                       const distKm = calcSurfaceDistanceKm(p.x, p.y, a);
                       const isTutorial =
                         !tutorialDone &&
-                        tutorialStep === 2 &&
+                        tutorialStep === 4 &&
                         !lockedTargetId &&
                         (selectedTargetId === a.id || (!selectedTargetId?.startsWith('ferrite_a') && astIdx === 0));
                       return {
@@ -28497,6 +28717,7 @@ export default function App() {
                 {dockedStationId !== 'outpost' && !isAnyPanelOpen && (
                   <button
                     type="button"
+                    data-tut-target="talk-npc"
                     aria-label={'Talk to ' + speakerName}
                     aria-expanded={!isCommsDismissed}
                     onClick={(e) => {
@@ -28548,6 +28769,7 @@ export default function App() {
                     stationTab={stationTab}
                     voiceEnabled={dialogueEnabled}
                     onSkip={handleSkipTutorial}
+                    onFinish={handleCompleteTutorial}
                   />
                 )}
 
@@ -28854,7 +29076,17 @@ export default function App() {
                       return (
                         <button
                           key={tab.id}
-                          data-tut-target={tab.id === 'MARKET' ? 'market-tab' : undefined}
+                          data-tut-target={
+                            tab.id === 'MARKET'
+                              ? 'market-tab'
+                              : tab.id === 'FITTING'
+                                ? 'fitting-tab'
+                                : tab.id === 'SKILLS'
+                                  ? 'skills-tab'
+                                  : tab.id === 'AGENT'
+                                    ? 'agent-tab'
+                                    : undefined
+                          }
                           onClick={() => {
                             switchStationTab(tab.id);
                           }}
@@ -29557,7 +29789,7 @@ export default function App() {
                               fontSize: '11px',
                               fontWeight: 800,
                               color: '#AEB6CA',
-                              padding: '0 8px',
+                              padding: '0 14px',
                               letterSpacing: '0.5px',
                               alignItems: 'center',
                             }}>
@@ -29576,7 +29808,7 @@ export default function App() {
                               gap: '5px',
                               flex: 1,
                               overflowY: 'auto',
-                              paddingRight: '2px',
+                              padding: '5px 6px',
                             }}>
                             {commodityItems.map((item, idx) => {
                               const rowValue = item.held * item.price;
@@ -29894,7 +30126,7 @@ export default function App() {
                             flex: 1,
                             gap: '12px',
                             overflowY: 'auto',
-                            paddingRight: '2px',
+                            padding: '5px 6px',
                           }}>
                           {/* SECTION 1: BUY MODULES */}
                           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
@@ -36471,7 +36703,7 @@ export default function App() {
                         </div>
 
                         {/* Skills by category: a header per category that has a skill (design/content-tree.md 4.5) */}
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-1.5">
                           {SKILL_CATEGORY_ORDER.filter((cat) => SKILL_DEFINITIONS.some((d) => SKILLS[d.id].category === cat)).map((cat) => (
                           <div key={cat} data-testid={`skill-category-${cat}`} className="flex flex-col gap-2">
                           <div className="font-inter text-[11px] font-extrabold tracking-[1.5px] text-[#4CC9F0]">{cat.toUpperCase()}</div>
@@ -36607,6 +36839,7 @@ export default function App() {
                                     </button>
                                   ) : (
                                     <button
+                                      data-tut-target={def.id === 'mining' ? 'skill-train-mining' : undefined}
                                       onClick={() => handleAddToQueue(def.id)}
                                       className="cartoon-btn cartoon-btn-primary w-full text-xs py-1.5 flex items-center justify-center gap-1.5">
                                       <span>{trainingQueue.length === 0 ? 'Train' : 'Queue'}</span>
@@ -36801,6 +37034,7 @@ export default function App() {
                                   {missionStatus === 'unaccepted' ? (
                                     <>
                                       <button
+                                        data-tut-target="agent-accept-btn"
                                         onClick={handleAcceptMission}
                                         className="cartoon-btn cartoon-btn-primary flex-1 py-2 text-xs flex items-center justify-center gap-1.5">
                                         <span>Accept</span>
@@ -37383,13 +37617,13 @@ export default function App() {
             : 'Contract: warp to Belt Two [M] and destroy the pirate';
 
         if (!tutorialDone) {
-          if (tutorialStep === 3) {
+          if (tutorialStep === 5) {
             const targetRockId = lockedTargetId || selectedTargetId || p.targetLockedId || p.miningTargetId;
             const targetRock = targetRockId ? asteroidsRef.current.find((a) => a.id === targetRockId) : null;
             if (targetRock && targetRock.stabilityFreq !== laserFreq) {
               currentHintText = "Tune Laser [ / ] to match rock FREQ (prevents rapid strain)";
             } else {
-              currentHintText = "Cycle Mining Lasers [1] (Hold <= 1000m range)";
+              currentHintText = "Cycle Mining Lasers [1] (range <= 8.0 km)";
             }
           } else {
             currentHintText = TUTORIAL_STEPS_CONFIG[tutorialStep]?.instruction ?? "Follow guided tutorial pointers";
@@ -37479,8 +37713,8 @@ export default function App() {
         // 3. Warp To [M]
         const isWarpTutorialTarget =
           !tutorialDone &&
-          ((tutorialStep === 1 && selectedTargetId === 'belt_alpha') ||
-           (tutorialStep === 4 && selectedTargetId === 'station'));
+          ((tutorialStep === 3 && selectedTargetId === 'belt_alpha') ||
+           (tutorialStep === 6 && selectedTargetId === 'station'));
 
         // 4. Dock [F] / Jump [J]
         const isGateSelected =
@@ -37494,11 +37728,11 @@ export default function App() {
 
         const stationDistKm = stationPoi ? calcDistanceKm(p.x, p.y, stationPoi.x, stationPoi.y) : 9999;
         const dockDisabled = edgeDistKm > 2.0;
-        const isDockTutorialTarget = !tutorialDone && tutorialStep === 5;
+        const isDockTutorialTarget = !tutorialDone && tutorialStep === 7;
 
         // 5. Targeting Actions: Lock [L]
         const hasAnyTarget = Boolean(selectedTargetId || lockedTargetId);
-        const isLockTutorialTarget = !tutorialDone && tutorialStep === 2 && !lockedTargetId;
+        const isLockTutorialTarget = !tutorialDone && tutorialStep === 4 && !lockedTargetId;
 
 
         const btnMainRowStyle: React.CSSProperties = {
@@ -37815,7 +38049,7 @@ export default function App() {
                   e.stopPropagation();
                   toggleMiningLaser();
                 }}
-                disabled={lockoutRemainingSec > 0 ? false : (mineDisabled && !moduleMiningActive && !isMineOutOfRange && !(tutorialStep === 3 && targetAst !== null))}
+                disabled={lockoutRemainingSec > 0 ? false : (mineDisabled && !moduleMiningActive && !isMineOutOfRange && !(tutorialStep === 5 && targetAst !== null))}
                 title={lockoutRemainingSec > 0 ? `Overheated - ${lockoutRemainingSec}s lockout` : (mineReason ?? "Mine [1] — Toggles/starts mining laser cycle")}
                 style={{
                   ...actionBtnBaseStyle,
@@ -37829,7 +38063,7 @@ export default function App() {
                       }
                     : {}),
                 }}
-                className={`cartoon-btn ${isMineOutOfRange && !moduleMiningActive ? 'cartoon-btn-amber' : ''} ${!tutorialDone && tutorialStep === 3 && targetAst !== null ? 'tutorial-glow-active' : ''}`}>
+                className={`cartoon-btn ${isMineOutOfRange && !moduleMiningActive ? 'cartoon-btn-amber' : ''} ${!tutorialDone && tutorialStep === 5 && targetAst !== null ? 'tutorial-glow-active' : ''}`}>
                 <div style={btnMainRowStyle}>
                   <img
                     src={assets['module_mining_laser_icon']?.src || "assets/images/module_mining_laser_icon.png"}
@@ -39206,10 +39440,26 @@ export default function App() {
                 <KeyChip label="Enter" size="sm" />
                 <span>confirm</span>
               </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+              <button
+                type="button"
+                onClick={() => {
+                  setIsWarpMenuOpen(false);
+                  isWarpMenuOpenRef.current = false;
+                }}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '4px',
+                  background: 'none',
+                  border: 'none',
+                  padding: 0,
+                  color: 'inherit',
+                  font: 'inherit',
+                  cursor: 'pointer',
+                }}>
                 <KeyChip label="Esc" size="sm" />
                 <span>cancel</span>
-              </div>
+              </button>
             </div>
           </div>
         );
@@ -39515,12 +39765,28 @@ export default function App() {
                 <KeyChip label="Enter" size="sm" />
                 <span>compress</span>
               </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowCompressModal(false);
+                  showCompressModalRef.current = false;
+                }}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '4px',
+                  background: 'none',
+                  border: 'none',
+                  padding: 0,
+                  color: 'inherit',
+                  font: 'inherit',
+                  cursor: 'pointer',
+                }}>
                 <KeyChip label="C" size="sm" />
                 <span>or</span>
                 <KeyChip label="Esc" size="sm" />
                 <span>close</span>
-              </div>
+              </button>
             </div>
           </div>
         );
@@ -41096,10 +41362,26 @@ export default function App() {
                 <KeyChip label="0" size="sm" />
                 <span>+10 min (Dev)</span>
               </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveColonyPlanetId(null);
+                  activeColonyPlanetIdRef.current = null;
+                }}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  background: 'none',
+                  border: 'none',
+                  padding: 0,
+                  color: 'inherit',
+                  font: 'inherit',
+                  cursor: 'pointer',
+                }}>
                 <KeyChip label="Esc / Y" size="sm" />
                 <span>Close colony screen</span>
-              </div>
+              </button>
             </div>
           </div>
         );
@@ -42991,7 +43273,23 @@ export default function App() {
           <div className="w-full max-w-md cartoon-panel flex flex-col font-inter">
             <div className="cartoon-title-band">
               <span className="font-fredoka font-bold">PILOT CONSOLE</span>
-              <KeyChip label="ESC" size="sm" />
+              <button
+                type="button"
+                data-testid="pilot-console-esc-btn"
+                aria-label="Close Pilot Console [ESC]"
+                title="Close Pilot Console [ESC]"
+                onClick={handleResume}
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  padding: 0,
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                }}
+                className="hover:opacity-85 active:translate-y-[1px] transition-transform">
+                <KeyChip label="ESC" size="sm" />
+              </button>
             </div>
 
             <div className="p-6 flex flex-col items-center">

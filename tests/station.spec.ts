@@ -317,3 +317,43 @@ test('market: each module card shows its catalog name, price and stat', async ({
   }
   expectClean(problems);
 });
+
+test('market: focused Ferrite Ore row keeps at least 4px inset so its teal focus outline is unclipped', async ({page}) => {
+  const problems = await docked(page, {...RICH, cargoFerrite: 150, milestoneIndustrialistClaimed: true});
+  await page.keyboard.press('1');
+  const row = page.getByTestId('market-row-ferrite');
+  await expect(row).toBeVisible();
+  const gaps = await row.evaluate((el) => {
+    const parent = el.parentElement!;
+    const r = el.getBoundingClientRect();
+    const pr = parent.getBoundingClientRect();
+    return {
+      top: r.top - pr.top,
+      left: r.left - pr.left,
+      right: pr.left + parent.clientWidth - r.right,
+    };
+  });
+  expect(gaps.top).toBeGreaterThanOrEqual(4);
+  expect(gaps.left).toBeGreaterThanOrEqual(4);
+  expect(gaps.right).toBeGreaterThanOrEqual(4);
+  expectClean(problems);
+});
+
+test('corridor: pressing E opens whichever terminal the pilot is standing next to', async ({page}) => {
+  const problems = await docked(page, {...RICH, milestoneIndustrialistClaimed: true});
+  // Fresh docked start stands at x = 640 beside the Skills terminal (x = 635).
+  await page.keyboard.press('e');
+  await expect(page.getByTestId('skill-card-mining')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('skill-card-mining')).toBeHidden();
+
+  // Walk left to the Market terminal (x = 295, stop spot x = 245) and press E.
+  await page.keyboard.down('a');
+  await expect
+    .poll(async () => (await page.evaluate(() => (window as any).__DEEP_BELT_PROBE__.corridor()?.captainX ?? 999)) <= 315, {timeout: 10_000})
+    .toBe(true);
+  await page.keyboard.up('a');
+  await page.keyboard.press('e');
+  await expect(page.getByText('Sell cargo')).toBeVisible();
+  expectClean(problems);
+});

@@ -8,6 +8,8 @@ const characterClips: Readonly<Record<string, DialogueClip>> = {
   "If your hold feels cramped, the market sells an Expanded Hold: +500 m³, fitted to Slot 2 as soon as you buy it.": 'vance-04',
   "The market has a Light Cannon for 600 MARKS. Destroying that Belt Two pirate will earn you a 250 MARK bounty!": 'vance-05',
   "Neural injectors are active in the station terminal. Check the SKILLS tab to queue training in real time while you fly.": 'vance-06',
+  "Authority locked down the Outer Jump Gate after pirate raids spiked in Vael. Run three contracts for Agent Osk in Bay Four and he'll stamp your Gate Access Permit.": 'vance-07',
+  "Long-range sensors keep picking up subspace tremors from the Cinder Rift south-west of here. Only a Rift-synchronized hull survives inside that horizon.": 'vance-08',
   "Welcome to Vael Station. Mind the dust. Or don't.": 'lin-01',
   "Refinery filters have been clogged for six months. Breathe shallow.": 'lin-02',
   "The pirate frigate in Vael Belt carries military-grade plating. Don't say I didn't warn you.": 'lin-03',
@@ -49,7 +51,19 @@ export function characterClip(text: string): DialogueClip | undefined {
 }
 
 const coachSteps: readonly DialogueClip[] = [
-  'coach-01', 'coach-02', 'coach-03', 'coach-04', 'coach-05', 'coach-06', 'coach-07',
+  'coach-14', // 0: Welcome to Harrow Frontier
+  'coach-01', // 1: Undock from Station
+  'coach-15', // 2: Flight & Ship Telemetry
+  'coach-02', // 3: Overview & Warp Drive
+  'coach-16', // 4: Target Lock & Orbit
+  'coach-04', // 5: Tune Frequency & Mine Ore
+  'coach-05', // 6: Return to Harrow Station
+  'coach-06', // 7: Approach & Dock
+  'coach-07', // 8: Sell Ore at the Market
+  'coach-17', // 9: Queue Real-Time Skill Training
+  'coach-18', // 10: Inspect Ship Fitting & Industry
+  'coach-19', // 11: Meet Agent Osk & Accept Contract 1
+  'coach-20', // 12: Cleared for Independent Command
 ];
 
 // Rows are the target frequency, columns the laser frequency. A match resumes mining.
@@ -60,7 +74,7 @@ const tuningClips: readonly (readonly DialogueClip[])[] = [
 ];
 
 export function coachClip(step: number, rockFrequency?: number, laserFrequency?: number) {
-  if (step === 3 && rockFrequency && laserFrequency) {
+  if (step === 5 && rockFrequency && laserFrequency) {
     return tuningClips[rockFrequency - 1]?.[laserFrequency - 1] ?? coachSteps[step];
   }
   return coachSteps[step];
