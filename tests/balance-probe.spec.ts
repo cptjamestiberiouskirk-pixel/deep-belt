@@ -1325,7 +1325,7 @@ for (const level of [0, 5]) {
     await flyTo(page, 'Belt One');
     await selectTarget(page, /Asteroid ·/);
     await tuneLaser(page);
-    await page.keyboard.press('d');
+    await page.keyboard.press('b');
     await expect(page.getByText('DRONE CONTROL BAY')).toBeVisible();
     await expect(async () => {
       await page.keyboard.press('Enter');

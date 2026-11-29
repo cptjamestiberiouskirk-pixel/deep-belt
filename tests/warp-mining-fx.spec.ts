@@ -82,25 +82,29 @@ test('mining: turret tracks rock, mistuned beam flags plasma arc, and yield trac
   await page.keyboard.press('l');
   await expect(page.getByText('Locked').first()).toBeVisible({timeout: 15_000});
 
-  // Deliberately set a mistuned laser frequency first to verify plasma mismatch state.
+  // Deliberately set a d = 1 mistuned laser frequency while the laser is off (avoiding d = 2's 5.1s shatter).
   const freqText = await page.innerText('body');
   const m = freqText.match(/FREQ\s+(\d)\s*\/\s*(\d)/);
   expect(m).not.toBeNull();
+  let curFreq = Number(m![1]);
   const rockFreq = Number(m![2]);
-  if (Number(m![1]) === rockFreq) {
-    await page.keyboard.press(']');
+  const mistunedFreq = rockFreq === 1 ? 2 : rockFreq - 1;
+  while (curFreq !== mistunedFreq) {
+    await page.keyboard.press(curFreq < mistunedFreq ? ']' : '[');
+    curFreq += curFreq < mistunedFreq ? 1 : -1;
   }
 
-  // Engage mining laser [1] (auto-approaches if past 7 km, then fires).
+  // Engage mining laser [1] (auto-approaches if past 7 km, then fires); poll tightly so strain stays < 3%.
   await page.keyboard.press('1');
   await expect
     .poll(async () => {
       const mv = await readMiningProbe(page);
       return mv.activeBeam && mv.lastMismatch;
-    }, {timeout: 25_000})
+    }, {timeout: 25_000, intervals: [100, 200]})
     .toBe(true);
 
-  // Tune laser to match rock frequency; mismatch clears while rhythmic pulses advance.
+  // Tune laser in one step to match rock frequency; mismatch clears while rhythmic pulses advance.
+  await page.keyboard.press(mistunedFreq < rockFreq ? ']' : '[');
   await tuneLaser(page);
   await expect
     .poll(async () => {

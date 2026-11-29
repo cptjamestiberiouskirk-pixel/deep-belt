@@ -357,3 +357,28 @@ test('corridor: pressing E opens whichever terminal the pilot is standing next t
   await expect(page.getByText('Sell cargo')).toBeVisible();
   expectClean(problems);
 });
+
+test('station terminals toggle open and close on pressing their hotkey twice, and Vance speech bubble clears terminal signs', async ({page}) => {
+  const problems = await docked(page, {...RICH, milestoneIndustrialistClaimed: true});
+
+  // Vance speech bubble bottom (including its 18px tail) stays strictly above the y = 422..456 terminal sign band.
+  const bubbleBottomStageY = await page.evaluate(() => {
+    const root = document.getElementById('game-root')!;
+    const bubble = Array.from(root.querySelectorAll('div')).find((el) =>
+      el.textContent?.startsWith('Officer Vance') && el.style.position === 'absolute',
+    )!;
+    const rr = root.getBoundingClientRect();
+    const br = bubble.getBoundingClientRect();
+    const scale = rr.width / 1280;
+    return (br.bottom - rr.top) / scale;
+  });
+  expect(bubbleBottomStageY).toBeLessThanOrEqual(402);
+
+  for (const [key, heading] of TERMINALS) {
+    await page.keyboard.press(key);
+    await expect(page.getByText(heading).first(), `open on ${key}`).toBeVisible();
+    await page.keyboard.press(key);
+    await expect(page.getByText(heading).first(), `close on second ${key}`).toBeHidden();
+  }
+  expectClean(problems);
+});

@@ -64,7 +64,7 @@ test('drones: an extraction drone deploys and mines on its own', async ({page}) 
   await flyTo(page, 'Belt One');
   // An extraction drone tethers to the selected asteroid.
   await selectTarget(page, /Asteroid ·/);
-  await page.keyboard.press('d');
+  await page.keyboard.press('b');
   await expect(page.getByText('DRONE CONTROL BAY')).toBeVisible();
   await expect(async () => {
     await page.keyboard.press('Enter');
@@ -74,7 +74,7 @@ test('drones: an extraction drone deploys and mines on its own', async ({page}) 
   await expect.poll(async () => (await readSave(page))!.inventory?.ferrite, {timeout: 60_000}).toBeGreaterThan(0);
   // The drone is still out: the bay shows it, and the save counts it as in the
   // hold so that closing the game while it works does not lose it.
-  await page.keyboard.press('d');
+  await page.keyboard.press('b');
   await expect(page.getByText('Bandwidth: 1 / 2')).toBeVisible();
   expect((await readSave(page))!.inventory.extractDrone).toBe(1);
   expectClean(problems);

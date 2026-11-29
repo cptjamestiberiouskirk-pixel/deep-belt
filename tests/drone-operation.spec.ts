@@ -81,7 +81,7 @@ test('skills screen: at Drone Operation V, the card shows 7.5 s and 1.5 s', asyn
 
 /** Deploys the drone at `row` of the Drone Control Bay (0 extraction, 1 defense, 2 salvage) and closes the bay. */
 async function deploy(page: Page, row: number) {
-  await page.keyboard.press('d');
+  await page.keyboard.press('b');
   await expect(page.getByText('DRONE CONTROL BAY')).toBeVisible();
   for (let i = 0; i < row; i++) await page.keyboard.press('ArrowDown');
   await expect(async () => {
@@ -175,7 +175,7 @@ for (const level of [0, 5]) {
 for (const [level, extraction, defense] of [[0, '10s cycle', '8 dmg / 2s'], [5, '7.5s cycle', '8 dmg / 1.5s']] as const) {
   test(`drone bay: at Drone Operation ${level}, the drone lines say ${extraction} and ${defense}`, async ({page}) => {
     const problems = await launch(page, {...SKILLS_AT(level), cargoExtractDrone: 1, cargoDefenseDrone: 1});
-    await page.keyboard.press('d');
+    await page.keyboard.press('b');
     await expect(page.getByText('DRONE CONTROL BAY')).toBeVisible();
     await expect(page.getByText(`Mining tether (8 km) · ${extraction}`)).toBeVisible();
     await expect(page.getByText(`Escort perimeter · ${defense}`)).toBeVisible();

@@ -1108,6 +1108,8 @@ export function calcSurfaceDistanceKm(px: number, py: number, ast: { x: number; 
 // Corridor Docked NPC Constants (Shared across canvas draw & speech bubble positioning)
 const CORRIDOR_FLOOR_Y = 688;
 const CORRIDOR_NPC_X = 890;
+const CORRIDOR_BENCH_X = 380;
+const CORRIDOR_DISPENSER_X = 1060;
 const CORRIDOR_NPC_HEIGHT = 200;
 
 // Corridor Interaction Stopping Spots (safely separated from NPC Vance/Lin at x=890 and leaving screens/prompts visible)
@@ -1673,13 +1675,13 @@ export const TUTORIAL_STEPS_CONFIG: TutorialStepConfig[] = [
   },
   {
     step: 3,
-    title: 'OVERVIEW & WARP DRIVE',
-    instruction: "Select 'Belt One' in your Overview, then press Warp [M]: a list opens with it picked. Press Enter to jump.",
+    title: 'WARP TO BELT ONE',
+    instruction: 'Press Warp [M] to open destinations, then click Belt One [2] (or [↑]/[↓] + [Enter]) to warp.',
   },
   {
     step: 4,
     title: 'TARGET LOCK & ORBIT',
-    instruction: 'Select an asteroid [Tab], Lock [L], and hold <= 8.0 km with Approach [Q] or Orbit [O].',
+    instruction: 'Select an asteroid [Tab], Lock [L], then hold <= 8.0 km with Approach [Q] or Orbit [O].',
   },
   {
     step: 5,
@@ -1689,7 +1691,7 @@ export const TUTORIAL_STEPS_CONFIG: TutorialStepConfig[] = [
   {
     step: 6,
     title: 'RETURN TO HARROW STATION',
-    instruction: "Select 'Harrow Station Alpha' in your Overview, then press Warp [M]: a list opens with it picked. Press Enter to jump.",
+    instruction: 'Press Warp [M] to open destinations, then click Harrow Station Alpha [1] (or [↑]/[↓] + [Enter]) to warp.',
   },
   {
     step: 7,
@@ -1708,18 +1710,28 @@ export const TUTORIAL_STEPS_CONFIG: TutorialStepConfig[] = [
   },
   {
     step: 10,
-    title: 'INSPECT SHIP FITTING & INDUSTRY',
-    instruction: 'Open Fitting [2] to inspect Weapon, Miner & Utility slots (Refinery [R], Fab [F]).',
+    title: 'INSPECT SHIP FITTING',
+    instruction: 'Open Fitting [2] to view Weapon, Miner & Utility slots and Ship stats, then press Next [Enter].',
   },
   {
     step: 11,
+    title: 'REPAIR BAY & FLEET HANGAR',
+    instruction: 'Visit Repair [5] (hull & armor bay) and Hangar [6] (fleet hulls & hardpoints [E]), then press Next [Enter].',
+  },
+  {
+    step: 12,
+    title: 'STATION INDUSTRY BAYS',
+    instruction: 'Visit Refinery [R], Fabricator [F] & Schematics [K] to tour Harrow industry, then press Next [Enter].',
+  },
+  {
+    step: 13,
     title: 'MEET AGENT OSK & ACCEPT CONTRACT',
     instruction: "Open Agent [4] and Accept Osk's first contract toward your Vael Gate Permit.",
   },
   {
-    step: 12,
+    step: 14,
     title: 'CLEARED FOR INDEPENDENT COMMAND',
-    instruction: 'Use Goal Tracker [G] & Handbook [H] anytime. Press Finish [Enter] or Undock [U]!',
+    instruction: 'Goal [G] checks contracts; Help [H] lists keys. Press Finish [Enter] or Undock [U]!',
   },
 ];
 
@@ -1743,11 +1755,11 @@ export const COACH_STEPS_DATA: CoachStepData[] = [
   },
   {
     title: 'Warp to Belt One',
-    lines: ['Select Belt One in Overview, then Warp [M].', 'In the list that opens, press Enter to jump.'],
+    lines: ['Press Warp [M] to open destinations.', 'Click Belt One [2] (or [↑]/[↓] + [Enter]) to warp.'],
   },
   {
     title: 'Target Lock & Orbit',
-    lines: ['Select an asteroid [Tab], then Lock [L].', 'Use Approach [Q] or Orbit [O] to hold range.'],
+    lines: ['Select an asteroid [Tab], then Lock [L].', 'Then press Approach [Q] or Orbit [O] to hold range.'],
   },
   {
     title: 'Mine Ferrite Ore',
@@ -1755,7 +1767,7 @@ export const COACH_STEPS_DATA: CoachStepData[] = [
   },
   {
     title: 'Return to Station',
-    lines: ['Select Harrow Station, then Warp [M].', 'In the list that opens, press Enter to jump.'],
+    lines: ['Press Warp [M] to open destinations.', 'Click Harrow Station [1] (or [↑]/[↓] + [Enter]) to warp.'],
   },
   {
     title: 'Dock at Station',
@@ -1770,8 +1782,16 @@ export const COACH_STEPS_DATA: CoachStepData[] = [
     lines: ['Open Skills [3] and Train a Rank 1 skill.', 'Skills train in real time while you fly.'],
   },
   {
-    title: 'Ship Fitting & Industry',
-    lines: ['Open Fitting [2] to view Weapon & Utility slots.', 'Later refine ore [R] & craft hulls [F].'],
+    title: 'Ship Fitting',
+    lines: ['Open Fitting [2] to view slots & Ship stats.', 'Press Next [Enter] when ready to continue.'],
+  },
+  {
+    title: 'Repair & Fleet Hangar',
+    lines: ['Visit Repair [5] and Fleet Hangar [6].', 'Inspect hulls, then press Next [Enter].'],
+  },
+  {
+    title: 'Station Industry',
+    lines: ['Visit Refinery [R], Fabricator [F] & Schematics [K].', 'Tour all 3 bays, then press Next [Enter].'],
   },
   {
     title: 'Meet Agent Osk',
@@ -1779,7 +1799,7 @@ export const COACH_STEPS_DATA: CoachStepData[] = [
   },
   {
     title: 'Cleared for Command',
-    lines: ['Track goals with [G] and Handbook with [H].', 'Press Finish [Enter] or Undock [U] to begin!'],
+    lines: ['Goal [G] checks contracts; Help [H] lists keys.', 'Press Finish [Enter] or Undock [U] to begin!'],
   },
 ];
 
@@ -1793,11 +1813,34 @@ export function KeyChip({label, size = 'sm'}: {label: string; size?: 'sm' | 'md'
   );
 }
 
-function useSpokenLine(clip: DialogueClip | undefined, channel: DialogueChannel) {
+function useSpokenLine(
+  clip: DialogueClip | undefined,
+  channel: DialogueChannel,
+  enabled = true,
+  epoch = 0,
+) {
+  const lastSpokenKeyRef = useRef<string | undefined>(undefined);
   useEffect(() => {
-    if (clip) gameAudio.sayDialogue(clip, channel);
+    if (!clip) {
+      lastSpokenKeyRef.current = undefined;
+      gameAudio.stopDialogue(channel);
+      return;
+    }
+    if (!enabled) {
+      gameAudio.stopDialogue(channel);
+      return;
+    }
+    const key = `${epoch}:${clip}`;
+    if (lastSpokenKeyRef.current === key) {
+      return;
+    }
+    lastSpokenKeyRef.current = key;
+    gameAudio.sayDialogue(clip, channel);
+  }, [clip, channel, enabled, epoch]);
+
+  useEffect(() => {
     return () => gameAudio.stopDialogue(channel);
-  }, [clip, channel]);
+  }, [channel]);
 }
 
 function MissionQuote({text, className, onPlay}: {text: string; className: string; onPlay?: () => void}) {
@@ -1829,6 +1872,8 @@ const TutorialCoachCard = React.memo(({
   isDocked,
   stationTab = 'DOCK',
   voiceEnabled,
+  canAdvanceStep = false,
+  onAdvanceStep,
   onSkip,
   onFinish,
 }: {
@@ -1842,6 +1887,8 @@ const TutorialCoachCard = React.memo(({
   isDocked: boolean;
   stationTab?: string;
   voiceEnabled: boolean;
+  canAdvanceStep?: boolean;
+  onAdvanceStep?: () => void;
   onSkip: () => void;
   onFinish?: () => void;
 }) => {
@@ -1869,7 +1916,7 @@ const TutorialCoachCard = React.memo(({
     }
   }
 
-  useSpokenLine(voiceEnabled ? spokenClip : undefined, 'coach');
+  useSpokenLine(spokenClip, 'coach', voiceEnabled);
 
   const renderInstructionLine = (text: string) => {
     const parts = text.split(/(\[[^\]]+\])/);
@@ -1921,9 +1968,8 @@ const TutorialCoachCard = React.memo(({
         left: isGutterMode ? '8px' : '16px',
         top: isDocked ? '56px' : '312px',
         width: isGutterMode ? '80px' : '260px',
-        height: isGutterMode ? 'auto' : '116px',
-        minHeight: isGutterMode ? '116px' : undefined,
-        maxHeight: isGutterMode ? '220px' : undefined,
+        height: 'auto',
+        minHeight: '116px',
         boxSizing: 'border-box',
         zIndex: isDocked ? 55 : 35,
         pointerEvents: 'auto',
@@ -1932,13 +1978,12 @@ const TutorialCoachCard = React.memo(({
         border: '3px solid #0A0E1A',
         borderRadius: isGutterMode ? '10px' : '12px',
         boxShadow: '4px 4px 0px rgba(10, 14, 26, 0.9)',
-        padding: isGutterMode ? '6px 5px' : '7px 10px',
+        padding: isGutterMode ? '6px 5px 7px' : '7px 10px',
         display: 'flex',
         flexDirection: 'column',
         justifyContent: 'space-between',
-        gap: isGutterMode ? '4px' : undefined,
+        gap: isGutterMode ? '5px' : '4px',
         userSelect: 'none',
-        overflow: isGutterMode ? 'hidden' : undefined,
       }}>
       {/* Header: Title text + 7 progress pips */}
       <div style={{
@@ -2042,15 +2087,44 @@ const TutorialCoachCard = React.memo(({
         ))}
       </div>
 
-      {/* Footer / Finish or Skip action */}
+      {/* Footer / Next, Finish, or Skip action */}
       <div style={{
         display: 'flex',
-        alignItems: 'center',
-        justifyContent: isGutterMode ? 'center' : (tutorialStep === totalSteps - 1 ? 'space-between' : 'flex-end'),
+        flexDirection: isGutterMode ? 'column' : 'row',
+        alignItems: isGutterMode ? 'stretch' : 'center',
+        justifyContent: isGutterMode ? 'center' : ((tutorialStep === totalSteps - 1 || canAdvanceStep) ? 'space-between' : 'flex-end'),
         marginTop: 'auto',
-        paddingTop: isGutterMode ? '2px' : 0,
+        paddingTop: '2px',
         gap: '4px',
       }}>
+        {canAdvanceStep && tutorialStep < totalSteps - 1 && (
+          <button
+            type="button"
+            data-tut-target="next-tut-btn"
+            onClick={(e) => {
+              e.stopPropagation();
+              onAdvanceStep?.();
+            }}
+            style={{
+              background: '#2EC4B6',
+              color: '#0A0E1A',
+              border: '1.5px solid #0A0E1A',
+              borderRadius: '5px',
+              padding: isGutterMode ? '2px 4px' : '1px 7px',
+              cursor: 'pointer',
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '3px',
+              fontFamily: "'Fredoka', cursive, sans-serif",
+              fontSize: isGutterMode ? '9.5px' : '11px',
+              fontWeight: 700,
+              boxShadow: '1px 1px 0 #0A0E1A',
+            }}>
+            <span>Next</span>
+            {!isGutterMode && <KeyChip label="Enter" size="sm" />}
+          </button>
+        )}
         {tutorialStep === totalSteps - 1 && (
           <button
             type="button"
@@ -2064,13 +2138,14 @@ const TutorialCoachCard = React.memo(({
               color: '#0A0E1A',
               border: '1.5px solid #0A0E1A',
               borderRadius: '5px',
-              padding: isGutterMode ? '1px 4px' : '1px 7px',
+              padding: isGutterMode ? '3px 4px' : '1px 7px',
               cursor: 'pointer',
               display: 'inline-flex',
               alignItems: 'center',
+              justifyContent: 'center',
               gap: '3px',
               fontFamily: "'Fredoka', cursive, sans-serif",
-              fontSize: isGutterMode ? '9.5px' : '11px',
+              fontSize: isGutterMode ? '10px' : '11px',
               fontWeight: 700,
               boxShadow: '1px 1px 0 #0A0E1A',
             }}>
@@ -2078,6 +2153,7 @@ const TutorialCoachCard = React.memo(({
             {!isGutterMode && <KeyChip label="Enter" size="sm" />}
           </button>
         )}
+        {tutorialStep < totalSteps - 1 && (
         <button
           type="button"
           onClick={(e) => {
@@ -2092,6 +2168,7 @@ const TutorialCoachCard = React.memo(({
             padding: 0,
             display: 'inline-flex',
             alignItems: 'center',
+            justifyContent: 'center',
             gap: isGutterMode ? '3px' : '4px',
             fontFamily: "'Inter', sans-serif",
             fontSize: isGutterMode ? '9.5px' : '11px',
@@ -2115,6 +2192,7 @@ const TutorialCoachCard = React.memo(({
             T
           </span>
         </button>
+        )}
       </div>
     </div>
   );
@@ -2341,6 +2419,8 @@ const ASSETS_MANIFEST: Record<string, string> = {
   // preloaded: nothing draws them (the _idle and _teal sheets are drawn), and
   // the title screen waits for every image here to load and decode.
   dock_officer_idle: 'assets/images/dock_officer_idle.png',
+  dock_officer_walk: 'assets/images/dock_officer_walk.png',
+  dock_officer_seated: 'assets/images/dock_officer_seated.png',
   dock_officer_teal: 'assets/images/dock_officer_teal.png',
   player_captain_idle: 'assets/images/player_captain_idle.png',
   player_captain_walk: 'assets/images/player_captain_walk.png',
@@ -2419,7 +2499,7 @@ const StationTabSwitcher = React.memo(({
   isOutpost = false,
 }: {
   currentTab: string;
-  onSelectTab: (tab: 'DOCK' | 'MARKET' | 'FITTING' | 'SKILLS' | 'AGENT' | 'REPAIR' | 'HANGAR' | 'REFINERY' | 'FABRICATOR' | 'BUILD' | 'SCHEMATICS') => void;
+  onSelectTab: (tab: 'DOCK' | 'MARKET' | 'FITTING' | 'SKILLS' | 'AGENT' | 'REPAIR' | 'HANGAR' | 'REFINERY' | 'FABRICATOR' | 'BUILD' | 'SCHEMATICS', toggleIfActive?: boolean) => void;
   isOutpost?: boolean;
 }) => {
   const tabs = isOutpost
@@ -2466,13 +2546,23 @@ const StationTabSwitcher = React.memo(({
                     ? 'skills-tab'
                     : t.id === 'AGENT'
                       ? 'agent-tab'
-                      : undefined
+                      : t.id === 'REPAIR'
+                        ? 'repair-tab'
+                        : t.id === 'HANGAR'
+                          ? 'hangar-tab'
+                          : t.id === 'REFINERY'
+                            ? 'refinery-tab'
+                            : t.id === 'FABRICATOR'
+                              ? 'fabricator-tab'
+                              : t.id === 'SCHEMATICS'
+                                ? 'schematics-tab'
+                                : undefined
             }
             onClick={(e) => {
               e.stopPropagation();
-              onSelectTab(t.id);
+              onSelectTab(t.id, true);
             }}
-            title={`Switch directly to ${t.label} [${t.key}]`}
+            title={isCur ? `Close ${t.label} [${t.key}]` : `Switch directly to ${t.label} [${t.key}]`}
             style={{
               background: isCur ? '#0A0E1A' : 'rgba(10, 14, 26, 0.25)',
               color: isCur ? activeColor : '#0A0E1A',
@@ -4655,9 +4745,36 @@ export default function App() {
   const tutorialDoneRef = useRef(false);
   tutorialDoneRef.current = tutorialDone;
 
-  const [tutorialStep, setTutorialStep] = useState(0); // 0 to 6
+  const [tutorialStep, setTutorialStep] = useState(0); // 0 to 14 (15 steps)
   const tutorialStepRef = useRef(0);
   tutorialStepRef.current = tutorialStep;
+
+  const emptyTutVisited = {
+    fitting: false,
+    repair: false,
+    hangar: false,
+    refinery: false,
+    fabricator: false,
+    schematics: false,
+  };
+  const [tutVisitedTabs, setTutVisitedTabs] = useState(emptyTutVisited);
+  const tutVisitedTabsRef = useRef(emptyTutVisited);
+  tutVisitedTabsRef.current = tutVisitedTabs;
+
+  useEffect(() => {
+    if (tutorialStep === 0) {
+      const fresh = {
+        fitting: false,
+        repair: false,
+        hangar: false,
+        refinery: false,
+        fabricator: false,
+        schematics: false,
+      };
+      tutVisitedTabsRef.current = fresh;
+      setTutVisitedTabs(fresh);
+    }
+  }, [tutorialStep, tutorialDone]);
 
   // Track one-time training bonus per save
   const [tutorialBonusClaimed, setTutorialBonusClaimed] = useState(false);
@@ -4745,13 +4862,13 @@ export default function App() {
       } else if (tutorialStep === 2) {
         targetKey = 'ship-hud-card';
       } else if (tutorialStep === 3) {
-        targetKey = selectedTargetId === 'belt_alpha' ? 'warp-btn' : 'overview-belt-alpha';
+        targetKey = isWarpMenuOpen ? 'warp-row-belt_alpha' : 'warp-btn';
       } else if (tutorialStep === 4) {
-        targetKey = 'lock-btn';
+        targetKey = lockedTargetId ? 'orbit-btn' : 'lock-btn';
       } else if (tutorialStep === 5) {
         targetKey = 'mine-btn';
       } else if (tutorialStep === 6) {
-        targetKey = selectedTargetId === 'station' ? 'warp-btn' : 'overview-station';
+        targetKey = isWarpMenuOpen ? 'warp-row-station' : 'warp-btn';
       } else if (tutorialStep === 7) {
         targetKey = 'dock-btn';
       } else if (tutorialStep === 8) {
@@ -4759,10 +4876,24 @@ export default function App() {
       } else if (tutorialStep === 9) {
         targetKey = stationTab === 'SKILLS' ? 'skill-train-mining' : 'skills-tab';
       } else if (tutorialStep === 10) {
-        targetKey = 'fitting-tab';
+        targetKey = tutVisitedTabs.fitting ? 'next-tut-btn' : 'fitting-tab';
       } else if (tutorialStep === 11) {
-        targetKey = stationTab === 'AGENT' ? 'agent-accept-btn' : 'agent-tab';
+        targetKey = !tutVisitedTabs.repair
+          ? 'repair-tab'
+          : !tutVisitedTabs.hangar
+            ? 'hangar-tab'
+            : 'next-tut-btn';
       } else if (tutorialStep === 12) {
+        targetKey = !tutVisitedTabs.refinery
+          ? 'refinery-tab'
+          : !tutVisitedTabs.fabricator
+            ? 'fabricator-tab'
+            : !tutVisitedTabs.schematics
+              ? 'schematics-tab'
+              : 'next-tut-btn';
+      } else if (tutorialStep === 13) {
+        targetKey = stationTab === 'AGENT' ? 'agent-accept-btn' : 'agent-tab';
+      } else if (tutorialStep === 14) {
         targetKey = 'finish-tut-btn';
       }
 
@@ -5868,9 +5999,14 @@ export default function App() {
     return true;
   }, []);
 
-    // Tutorial Step 4 -> 5 transition helper on any successful lock
+    // Tutorial Step 4 -> 5 transition helper: requires BOTH target lock AND Approach [Q] / Orbit [O]
     const onLockEstablished = useCallback((_targetId: string) => {
-      if (!tutorialDoneRef.current && tutorialStepRef.current === 4) {
+      const p = playerRef.current;
+      if (
+        !tutorialDoneRef.current &&
+        tutorialStepRef.current === 4 &&
+        Boolean(p.approachTargetId || p.orbitTargetId)
+      ) {
         setTutorialStep(5);
         tutorialStepRef.current = 5;
         setToastNotice({
@@ -6293,6 +6429,7 @@ export default function App() {
     vy: 0,
     heading: 0, // radians, 0 is right
     thrust: false,
+    retroThrust: false,
     orbitTargetId: null as string | null,
     approachTargetId: null as string | null,
     waypoint: null as {x: number; y: number} | null,
@@ -6414,6 +6551,11 @@ export default function App() {
         idleTime: corridorIdleTimeRef.current,
         captainIdleTime: captainIdleTimeRef.current,
       }),
+      dialoguePlayCount: () => gameAudio.getDialoguePlayCount(),
+      fastForwardVance: (sec: number) => {
+        vanceRoutineRef.current.fatigue = Math.min(100, vanceRoutineRef.current.fatigue + sec * 2.8);
+        vanceRoutineRef.current.timer = 0;
+      },
       warpVisuals: () => ({...warpFxRef.current}),
       miningVisuals: () => ({
         turretAngle: miningFxRef.current.turretAngle,
@@ -7516,6 +7658,22 @@ export default function App() {
   // Corridor idle time accumulated for grounded upper-body breathing & gestures
   const corridorIdleTimeRef = useRef<number>(0);
   const captainIdleTimeRef = useRef<number>(0);
+  const vanceRoutineRef = useRef({
+    x: CORRIDOR_NPC_X,
+    targetX: CORRIDOR_NPC_X as number | null,
+    facing: 'right' as 'left' | 'right',
+    phase: 'post' as 'post' | 'walking' | 'inspecting' | 'drinking' | 'eating' | 'yawning' | 'sitting',
+    nextPhaseAfterWalk: 'inspecting' as 'post' | 'inspecting' | 'drinking' | 'eating' | 'yawning' | 'sitting',
+    timer: 6.0,
+    stepIdx: 0,
+    fatigue: 0,
+    walkFrame: 0,
+    walkTimer: 0,
+  });
+  const [vanceUiPos, setVanceUiPos] = useState<{x: number; seated: boolean}>({
+    x: CORRIDOR_NPC_X,
+    seated: false,
+  });
   const lastRenderedCorridorRef = useRef({
     captainFrame: 0,
     npcFrame: 0,
@@ -7523,6 +7681,8 @@ export default function App() {
     floorY: CORRIDOR_FLOOR_Y,
     captainX: 640,
     vanceX: CORRIDOR_NPC_X,
+    vancePhase: 'post',
+    vanceSeated: false,
     isWalking: false,
   });
 
@@ -7531,6 +7691,10 @@ export default function App() {
     // Eagerly preload sprite sheets to eliminate load-in flashes
     const preloadVance = new Image();
     preloadVance.src = 'assets/images/dock_officer_idle.png';
+    const preloadVanceWalk = new Image();
+    preloadVanceWalk.src = 'assets/images/dock_officer_walk.png';
+    const preloadVanceSeated = new Image();
+    preloadVanceSeated.src = 'assets/images/dock_officer_seated.png';
     const preloadOsk = new Image();
     preloadOsk.src = 'assets/images/mission_agent_osk_idle.png';
     const preloadCaptainIdle = new Image();
@@ -8854,6 +9018,7 @@ export default function App() {
         vy: 0,
         heading: 0,
         thrust: false,
+        retroThrust: false,
         orbitTargetId: null,
         approachTargetId: null,
         waypoint: null,
@@ -9758,7 +9923,7 @@ export default function App() {
       });
     }
 
-    // Advance Tutorial Step 0/1 -> Step 2 (Flight & HUD), or finish at Step 12
+    // Advance Tutorial Step 0/1 -> Step 2 (Flight & HUD), or finish at Step 14
     if (!tutorialDoneRef.current && (tutorialStepRef.current === 0 || tutorialStepRef.current === 1)) {
       setTutorialStep(2);
       tutorialStepRef.current = 2;
@@ -9770,7 +9935,7 @@ export default function App() {
         detail: 'Test thrusters with [W][A][S][D] or right-click space to steer.',
         type: 'info',
       });
-    } else if (!tutorialDoneRef.current && tutorialStepRef.current === 12) {
+    } else if (!tutorialDoneRef.current && tutorialStepRef.current === 14) {
       handleCompleteTutorial();
     }
   };
@@ -9800,13 +9965,23 @@ export default function App() {
     }
   };
 
-  const switchStationTab = (tab: 'DOCK' | 'MARKET' | 'FITTING' | 'SKILLS' | 'AGENT' | 'REPAIR' | 'HANGAR' | 'REFINERY' | 'FABRICATOR' | 'BUILD' | 'SCHEMATICS' | string) => {
+  const switchStationTab = (
+    tab: 'DOCK' | 'MARKET' | 'FITTING' | 'SKILLS' | 'AGENT' | 'REPAIR' | 'HANGAR' | 'REFINERY' | 'FABRICATOR' | 'BUILD' | 'SCHEMATICS' | string,
+    toggleIfActive = false,
+  ) => {
     dismissFeatureTip();
     setIsHangarEditMode(false);
     isHangarEditModeRef.current = false;
 
     const targetTab = tab.toUpperCase() as 'DOCK' | 'MARKET' | 'FITTING' | 'SKILLS' | 'AGENT' | 'REPAIR' | 'HANGAR' | 'REFINERY' | 'FABRICATOR' | 'BUILD' | 'SCHEMATICS';
     if (!isDockedRef.current) return;
+
+    if (stationTabRef.current === targetTab) {
+      if (toggleIfActive && targetTab !== 'DOCK') {
+        switchStationTab('DOCK', false);
+      }
+      return;
+    }
 
     if (dockedStationIdRef.current === 'outpost') {
       if (targetTab === 'REFINERY' && !outpostModulesRef.current.refinery_annex) {
@@ -9919,22 +10094,34 @@ export default function App() {
       }
       if (!tutorialDoneRef.current) {
         if (
+          targetTab === 'FITTING' ||
+          targetTab === 'REPAIR' ||
+          targetTab === 'HANGAR' ||
+          targetTab === 'REFINERY' ||
+          targetTab === 'FABRICATOR' ||
+          targetTab === 'SCHEMATICS'
+        ) {
+          const visitKey = targetTab.toLowerCase() as keyof typeof emptyTutVisited;
+          if (!tutVisitedTabsRef.current[visitKey]) {
+            const updatedVisited = {...tutVisitedTabsRef.current, [visitKey]: true};
+            tutVisitedTabsRef.current = updatedVisited;
+            setTutVisitedTabs(updatedVisited);
+          }
+        }
+        if (
           tutorialStepRef.current === 9 &&
           targetTab === 'SKILLS' &&
           (trainingQueueRef.current.length > 0 || marksRef.current < 100)
         ) {
           setTutorialStep(10);
           tutorialStepRef.current = 10;
-        } else if (tutorialStepRef.current === 10 && targetTab === 'FITTING') {
-          setTutorialStep(11);
-          tutorialStepRef.current = 11;
         } else if (
-          tutorialStepRef.current === 11 &&
+          tutorialStepRef.current === 13 &&
           targetTab === 'AGENT' &&
           missionStatusRef.current !== 'unaccepted'
         ) {
-          setTutorialStep(12);
-          tutorialStepRef.current = 12;
+          setTutorialStep(14);
+          tutorialStepRef.current = 14;
         }
       }
   };
@@ -10141,9 +10328,9 @@ export default function App() {
       type: 'info',
     });
     addFloatingText(`MISSION ACCEPTED: ${cur.title.toUpperCase()}`, playerRef.current.x, playerRef.current.y - 40, '#00f0ff');
-    if (!tutorialDoneRef.current && tutorialStepRef.current === 11) {
-      setTutorialStep(12);
-      tutorialStepRef.current = 12;
+    if (!tutorialDoneRef.current && tutorialStepRef.current === 13) {
+      setTutorialStep(14);
+      tutorialStepRef.current = 14;
     }
   };
 
@@ -14640,11 +14827,11 @@ export default function App() {
           break;
         case 3:
           tutGoal = 'Warp to Belt One';
-          tutHint = 'Select Belt One in Overview, then click Warp or press [M].';
+          tutHint = 'Press Warp [M], then click Belt One [2] (or [↑]/[↓] + [Enter]) to warp.';
           break;
         case 4:
-          tutGoal = 'Lock an asteroid';
-          tutHint = 'Select an asteroid [Tab], Lock [L], and hold range with [Q] / [O].';
+          tutGoal = lockedTargetId ? 'Hold range with Approach or Orbit' : 'Lock an asteroid';
+          tutHint = 'Select an asteroid [Tab], Lock [L], then press Approach [Q] or Orbit [O].';
           break;
         case 5: {
           const targetRockId = lockedTargetIdRef.current || selectedTargetIdRef.current || playerRef.current.targetLockedId;
@@ -14659,7 +14846,7 @@ export default function App() {
         }
         case 6:
           tutGoal = 'Warp back to Harrow Station';
-          tutHint = 'Select Harrow Station Alpha in Overview, then click Warp [M].';
+          tutHint = 'Press Warp [M], then click Harrow Station Alpha [1] (or [↑]/[↓] + [Enter]).';
           break;
         case 7:
           tutGoal = 'Dock at Harrow Station';
@@ -14675,13 +14862,21 @@ export default function App() {
           break;
         case 10:
           tutGoal = 'Inspect ship fitting';
-          tutHint = 'Open Fitting [2] to view Weapon, Miner & Utility slots.';
+          tutHint = 'Open Fitting [2] to view Weapon, Miner & Utility slots, then press Next [Enter].';
           break;
         case 11:
+          tutGoal = 'Visit Repair & Hangar';
+          tutHint = 'Open Repair [5] and Fleet Hangar [6], then press Next [Enter].';
+          break;
+        case 12:
+          tutGoal = 'Tour Station Industry';
+          tutHint = 'Open Refinery [R], Fabricator [F] & Schematics [K], then press Next [Enter].';
+          break;
+        case 13:
           tutGoal = 'Meet Agent Osk';
           tutHint = "Open Agent [4] and Accept Osk's first contract.";
           break;
-        case 12:
+        case 14:
           tutGoal = 'Cleared for command';
           tutHint = 'Press Finish [Enter] or Undock [U] to begin independent command.';
           break;
@@ -15892,13 +16087,14 @@ export default function App() {
       // RIFT MODALS KEYBOARD ROUTING
       if (showRiftEntryModalRef.current) {
         if (e.repeat) return;
+        const rk = e.key.toLowerCase();
         if (e.key === 'Enter') {
           e.preventDefault();
           e.stopPropagation();
           handleStartRiftRun();
           return;
         }
-        if (e.key === 'Escape') {
+        if (e.key === 'Escape' || rk === 'z') {
           e.preventDefault();
           e.stopPropagation();
           setShowRiftEntryModal(false);
@@ -15911,6 +16107,7 @@ export default function App() {
 
       if (showConduitModalRef.current) {
         if (e.repeat) return;
+        const rk = e.key.toLowerCase();
         if (e.key === 'Enter') {
           e.preventDefault();
           e.stopPropagation();
@@ -15923,7 +16120,7 @@ export default function App() {
           handleRiftExtract(false);
           return;
         }
-        if (e.key === 'Escape') {
+        if (e.key === 'Escape' || rk === 'j') {
           e.preventDefault();
           e.stopPropagation();
           setShowConduitModal(false);
@@ -15936,6 +16133,7 @@ export default function App() {
 
       if (showGateModalRef.current) {
         if (e.repeat) return;
+        const rk = e.key.toLowerCase();
         if (e.key === 'Enter') {
           e.preventDefault();
           e.stopPropagation();
@@ -15953,7 +16151,7 @@ export default function App() {
           }
           return;
         }
-        if (e.key === 'Escape') {
+        if (e.key === 'Escape' || rk === 'j') {
           e.preventDefault();
           e.stopPropagation();
           setShowGateModal(false);
@@ -15983,9 +16181,24 @@ export default function App() {
         return;
       }
 
+      // Core Probe Scan modal toggle-close on [P]
+      if (isScanMinigameOpen && e.key.toLowerCase() === 'p') {
+        if (e.repeat) return;
+        e.preventDefault();
+        e.stopPropagation();
+        setIsScanMinigameOpen(false);
+        return;
+      }
+
       // Jettison confirm keyboard navigation (prevents ship steering while modal is open)
       if (isJettisonModalOpenRef.current) {
         if (e.repeat) return;
+        const jk = e.key.toLowerCase();
+        if (jk === 'x' || e.key === 'Escape') {
+          e.preventDefault();
+          setIsJettisonModalOpen(false);
+          return;
+        }
         const options = getJettisonOptions();
         const count = options.length;
         if (count > 0) {
@@ -16024,7 +16237,7 @@ export default function App() {
       if (showDronesModalRef.current) {
         if (e.repeat) return;
         const k = e.key.toLowerCase();
-        if (k === 'd' || e.key === 'Escape') {
+        if (k === 'b' || e.key === 'Escape') {
           e.preventDefault();
           setShowDronesModal(false);
           showDronesModalRef.current = false;
@@ -16204,14 +16417,19 @@ export default function App() {
         }
       }
 
-      // Goal Tracker [G]: opens Agent tab when docked, shows hint toast in space
+      // Goal Tracker [G]: toggles Agent tab when docked, shows hint toast in space
       if (e.key.toLowerCase() === 'g' || e.code === 'KeyG') {
         const targetTag = (e.target as HTMLElement)?.tagName;
         const isInputFocused = targetTag === 'INPUT' || targetTag === 'TEXTAREA';
         const isAnyModalOpen = isControlsHelpOpen || isHowToPlayOpen || isGameMenuOpen || isScanMinigameOpen || isHaulDeliveryModalOpen || isJettisonModalOpenRef.current || showCompressModalRef.current || showDronesModalRef.current;
         if (!isInputFocused && !isAnyModalOpen) {
+          if (e.repeat) return;
           e.preventDefault();
-          handleGoalAction();
+          if (isDocked && stationTab === 'AGENT') {
+            switchStationTab('DOCK');
+          } else {
+            handleGoalAction();
+          }
           return;
         }
       }
@@ -16623,9 +16841,8 @@ export default function App() {
           }
         }
 
-        // HOTKEY F: WHEN DOCKED BUT NOT ON FABRICATOR TAB, OPEN FABRICATOR TAB
+        // HOTKEY F: WHEN DOCKED, TOGGLE FABRICATOR TAB OPEN / CLOSED
         if (
-          stationTab !== 'FABRICATOR' &&
           k === 'f' &&
           !isControlsHelpOpen &&
           !isGameMenuOpen &&
@@ -16637,13 +16854,12 @@ export default function App() {
           if (e.repeat) return;
           e.preventDefault();
           e.stopPropagation();
-          switchStationTab('FABRICATOR');
+          switchStationTab('FABRICATOR', true);
           return;
         }
 
-        // HOTKEY K: WHEN DOCKED BUT NOT ON SCHEMATICS TAB, OPEN SCHEMATICS TAB
+        // HOTKEY K: WHEN DOCKED, TOGGLE SCHEMATICS TAB OPEN / CLOSED
         if (
-          stationTab !== 'SCHEMATICS' &&
           k === 'k' &&
           !isControlsHelpOpen &&
           !isGameMenuOpen &&
@@ -16655,13 +16871,12 @@ export default function App() {
           if (e.repeat) return;
           e.preventDefault();
           e.stopPropagation();
-          switchStationTab('SCHEMATICS');
+          switchStationTab('SCHEMATICS', true);
           return;
         }
 
-        // HOTKEY R: WHEN DOCKED BUT NOT ON REFINERY TAB, OPEN REFINERY TAB
+        // HOTKEY R: WHEN DOCKED, TOGGLE REFINERY TAB OPEN / CLOSED
         if (
-          stationTab !== 'REFINERY' &&
           k === 'r' &&
           !isControlsHelpOpen &&
           !isGameMenuOpen &&
@@ -16673,7 +16888,7 @@ export default function App() {
           if (e.repeat) return;
           e.preventDefault();
           e.stopPropagation();
-          switchStationTab('REFINERY');
+          switchStationTab('REFINERY', true);
           return;
         }
 
@@ -16703,11 +16918,10 @@ export default function App() {
           return;
         }
 
-        // Complete Step 13 (Finish [Enter]) from any docked view or station terminal tab
+        // Advance station tour steps (10, 11, 12) once visited, or complete Step 15 (14) on [Enter]
         if (
           e.key === 'Enter' &&
           !tutorialDoneRef.current &&
-          tutorialStepRef.current === 12 &&
           !showUndockConfirmRef.current &&
           !isControlsHelpOpen &&
           !isGameMenuOpen &&
@@ -16716,20 +16930,37 @@ export default function App() {
           (e.target as HTMLElement)?.tagName !== 'INPUT' &&
           (e.target as HTMLElement)?.tagName !== 'TEXTAREA'
         ) {
-          if (e.repeat) return;
-          e.preventDefault();
-          e.stopPropagation();
-          handleCompleteTutorial();
-          return;
+          const curTutStep = tutorialStepRef.current;
+          const vTabs = tutVisitedTabsRef.current;
+          const canAdvanceStationStep =
+            (curTutStep === 10 && vTabs.fitting) ||
+            (curTutStep === 11 && vTabs.repair && vTabs.hangar) ||
+            (curTutStep === 12 && vTabs.refinery && vTabs.fabricator && vTabs.schematics);
+          if (canAdvanceStationStep) {
+            if (e.repeat) return;
+            e.preventDefault();
+            e.stopPropagation();
+            gameAudio.playConfirmSelect();
+            setTutorialStep(curTutStep + 1);
+            tutorialStepRef.current = curTutStep + 1;
+            return;
+          }
+          if (curTutStep === 14) {
+            if (e.repeat) return;
+            e.preventDefault();
+            e.stopPropagation();
+            handleCompleteTutorial();
+            return;
+          }
         }
 
-        // Tab switching keys
+        // Tab switching keys (press once to open, press again to close back to corridor)
         if (dockedStationIdRef.current === 'outpost') {
           // Outpost interior: only valid outpost keys (B, 6, R, F, K)
           if (k === '6') {
             if (e.repeat) return;
             e.preventDefault();
-            switchStationTab('HANGAR');
+            switchStationTab('HANGAR', true);
             return;
           }
         } else {
@@ -16737,32 +16968,32 @@ export default function App() {
           if (k === '1') {
             if (e.repeat) return;
             e.preventDefault();
-            switchStationTab('MARKET');
+            switchStationTab('MARKET', true);
             return;
           } else if (k === '2') {
             if (e.repeat) return;
             e.preventDefault();
-            switchStationTab('FITTING');
+            switchStationTab('FITTING', true);
             return;
           } else if (k === '3') {
             if (e.repeat) return;
             e.preventDefault();
-            switchStationTab('SKILLS');
+            switchStationTab('SKILLS', true);
             return;
           } else if (k === '4') {
             if (e.repeat) return;
             e.preventDefault();
-            switchStationTab('AGENT');
+            switchStationTab('AGENT', true);
             return;
           } else if (k === '5') {
             if (e.repeat) return;
             e.preventDefault();
-            switchStationTab('REPAIR');
+            switchStationTab('REPAIR', true);
             return;
           } else if (k === '6') {
             if (e.repeat) return;
             e.preventDefault();
-            switchStationTab('HANGAR');
+            switchStationTab('HANGAR', true);
             return;
           }
         }
@@ -16864,40 +17095,6 @@ export default function App() {
             const curRecipeId = fabricatorRecipeOrder[fabricatorFocusIndexRef.current];
             if (curRecipeId) {
               startFabrication(curRecipeId);
-            }
-            return;
-          }
-          if (k === 'f') {
-            e.preventDefault();
-            e.stopPropagation();
-            if (e.repeat) return;
-            const curRecipeId = fabricatorRecipeOrder[fabricatorFocusIndexRef.current];
-
-            const canAffordRecipe = (rKey: string) => {
-              const rec = FABRICATOR_RECIPES[rKey];
-              if (!rec) return false;
-              if (missingRecipeSkill(skillsRef.current, rKey)) return false;
-              if (rKey === 'lattice_tender' && ownedHullsRef.current.includes('lattice')) return false;
-              if (rKey === 'gantry_command' && ownedHullsRef.current.includes('gantry')) return false;
-              if (rKey === 'gantry_refit' && (!ownedHullsRef.current.includes('gantry') || gantryRefitRef.current)) return false;
-              const meLvl = schematicLevelsRef.current[rKey]?.me ?? 0;
-              for (const [ingKey, baseReq] of Object.entries(rec.inputs)) {
-                if (typeof baseReq === 'number' && baseReq > 0) {
-                  if (getCargoItemQty(ingKey) < meQty(baseReq, meLvl)) return false;
-                }
-              }
-              return true;
-            };
-
-            if (canAffordRecipe(curRecipeId)) {
-              startFabrication(curRecipeId);
-            } else {
-              const firstAffordable = fabricatorRecipeOrder.find((rk) => canAffordRecipe(rk));
-              if (firstAffordable) {
-                startFabrication(firstAffordable);
-              } else {
-                startFabrication(curRecipeId);
-              }
             }
             return;
           }
@@ -17007,30 +17204,6 @@ export default function App() {
             }
             const oreTypes: Array<'ferrite' | 'aurite' | 'chromite' | 'pyrox'> = ['ferrite', 'aurite', 'chromite', 'pyrox'];
             startRefining(oreTypes[refineryFocusIndexRef.current]);
-            return;
-          }
-          if (k === 'r') {
-            e.preventDefault();
-            e.stopPropagation();
-            if (e.repeat) return;
-            const oreTypes: Array<'ferrite' | 'aurite' | 'chromite' | 'pyrox'> = ['ferrite', 'aurite', 'chromite', 'pyrox'];
-            const curType = oreTypes[refineryFocusIndexRef.current];
-            const heldAmounts: Record<'ferrite' | 'aurite' | 'chromite' | 'pyrox', number> = {
-              ferrite: cargoFerriteRef.current,
-              aurite: cargoAuriteRef.current,
-              chromite: cargoChromiteRef.current,
-              pyrox: cargoPyroxRef.current,
-            };
-            if (heldAmounts[curType] >= 50) {
-              startRefining(curType);
-            } else {
-              const firstValid = oreTypes.find((t) => heldAmounts[t] >= 50);
-              if (firstValid) {
-                startRefining(firstValid);
-              } else {
-                startRefining(curType);
-              }
-            }
             return;
           }
         }
@@ -17493,7 +17666,7 @@ export default function App() {
           if (e.key === 'Enter') {
             e.preventDefault();
             if (e.repeat) return;
-            if (!tutorialDoneRef.current && tutorialStepRef.current === 12) {
+            if (!tutorialDoneRef.current && tutorialStepRef.current === 14) {
               handleCompleteTutorial();
               return;
             }
@@ -17541,7 +17714,7 @@ export default function App() {
           return;
         } else if (e.key === 'Enter') {
           e.preventDefault();
-          if (!tutorialDoneRef.current && tutorialStepRef.current === 12) {
+          if (!tutorialDoneRef.current && tutorialStepRef.current === 14) {
             handleCompleteTutorial();
             return;
           }
@@ -17853,7 +18026,7 @@ export default function App() {
           });
           return;
         }
-      } else if (key === 'd') {
+      } else if (key === 'b') {
         if (!isDocked && gameStateRef.current.status === 'PLAYING') {
           if (e.repeat) return;
           e.preventDefault();
@@ -18553,6 +18726,94 @@ export default function App() {
         captainIdleTimeRef.current += animDt;
       }
 
+      // Autonomous Harrow corridor routine for Dock Officer Vance (walking, inspecting, drinking, eating, tired yawn & bench rest)
+      if (dockedStationIdRef.current !== 'outpost' && currentSystemRef.current === 'Harrow' && stationTab === 'DOCK') {
+        const vr = vanceRoutineRef.current;
+        if (vr.phase !== 'sitting') {
+          vr.fatigue = Math.min(100, vr.fatigue + animDt * 2.8);
+        } else {
+          vr.fatigue = Math.max(0, vr.fatigue - animDt * 9.5);
+        }
+
+        if (vr.phase === 'walking' && vr.targetX !== null) {
+          const vDiff = vr.targetX - vr.x;
+          const vanceWalkSpeed = 112; // relaxed station patrol speed (px/s)
+          if (Math.abs(vDiff) > 4) {
+            vr.x += Math.sign(vDiff) * Math.min(Math.abs(vDiff), vanceWalkSpeed * dt);
+            vr.facing = vDiff < 0 ? 'left' : 'right';
+            vr.walkTimer += animDt;
+            if (vr.walkTimer >= 1 / 7) {
+              vr.walkTimer %= 1 / 7;
+              vr.walkFrame = (vr.walkFrame + 1) % 4;
+            }
+          } else {
+            vr.x = vr.targetX;
+            vr.targetX = null;
+            vr.phase = vr.nextPhaseAfterWalk;
+            vr.walkFrame = 0;
+            vr.walkTimer = 0;
+            if (vr.phase === 'sitting') {
+              vr.facing = 'right';
+              vr.timer = 9.0;
+            } else if (vr.phase === 'drinking') {
+              vr.facing = 'left';
+              vr.timer = 4.2;
+            } else if (vr.phase === 'eating') {
+              vr.facing = 'right';
+              vr.timer = 4.4;
+            } else if (vr.phase === 'yawning') {
+              vr.facing = 'right';
+              vr.timer = 3.2;
+            } else if (vr.phase === 'inspecting') {
+              vr.facing = vr.x < CORRIDOR_NPC_X ? 'right' : 'left';
+              vr.timer = 4.5;
+            } else {
+              vr.facing = officerCorridorXRef.current < vr.x ? 'left' : 'right';
+              vr.timer = 5.2;
+            }
+          }
+        } else {
+          vr.timer -= animDt;
+          if (vr.timer <= 0) {
+            // If Vance has been standing/walking on screen for a while, yawn and go sit on the crew bench!
+            if (vr.fatigue >= 42 && vr.phase !== 'yawning' && vr.phase !== 'sitting') {
+              vr.phase = 'yawning';
+              vr.timer = 2.8;
+            } else if (vr.phase === 'yawning') {
+              vr.phase = 'walking';
+              vr.targetX = CORRIDOR_BENCH_X;
+              vr.nextPhaseAfterWalk = 'sitting';
+            } else {
+              const schedule: Array<{destX: number; act: 'inspecting' | 'drinking' | 'eating' | 'post'}> = [
+                {destX: 720, act: 'inspecting'},
+                {destX: CORRIDOR_DISPENSER_X - 38, act: 'drinking'},
+                {destX: CORRIDOR_NPC_X, act: 'post'},
+                {destX: 550, act: 'eating'},
+                {destX: CORRIDOR_BENCH_X, act: 'sitting' as any},
+                {destX: CORRIDOR_NPC_X, act: 'post'},
+              ];
+              const pick = schedule[vr.stepIdx % schedule.length];
+              vr.stepIdx = (vr.stepIdx + 1) % schedule.length;
+              if (Math.abs(vr.x - pick.destX) <= 6) {
+                vr.phase = pick.act as any;
+                vr.timer = pick.act === ('sitting' as any) ? 8.5 : 4.5;
+              } else {
+                vr.phase = 'walking';
+                vr.targetX = pick.destX;
+                vr.nextPhaseAfterWalk = pick.act as any;
+              }
+            }
+          }
+        }
+
+        const isSeatedNow = vr.phase === 'sitting';
+        setVanceUiPos((prev) =>
+          Math.abs(prev.x - vr.x) >= 4 || prev.seated !== isSeatedNow
+            ? {x: Math.round(vr.x), seated: isSeatedNow}
+            : prev,
+        );
+      }
+
       // Throttled training elapsed state for SKILLS modal (<= 10 Hz)
       if (stationTab === 'SKILLS' && trainingQueueRef.current.length > 0) {
         trainingThrottleTimerRef.current += dt;
@@ -19209,13 +19470,18 @@ export default function App() {
       setToastNotice({
         id: `toast_tut_step3_warp_${Date.now()}`,
         title: 'STEP 4: WARP TO BELT ONE',
-        detail: "Thrusters verified! Select 'Belt One' in Overview, then press Warp [M] and Enter.",
+        detail: 'Thrusters verified! Press Warp [M], then click Belt One [2] (or [↑]/[↓] + [Enter]) to warp.',
         type: 'info',
       });
     }
 
-    // Tutorial Step 4 lock check: advance immediately whenever ANY lock is established
-    if (!tutorialDoneRef.current && tutorialStepRef.current === 4 && (p.targetLockedId || lockedTargetId)) {
+    // Tutorial Step 4 lock + approach/orbit check: advance only once BOTH are active
+    if (
+      !tutorialDoneRef.current &&
+      tutorialStepRef.current === 4 &&
+      (p.targetLockedId || lockedTargetId) &&
+      (p.approachTargetId || p.orbitTargetId)
+    ) {
       onLockEstablished(p.targetLockedId || lockedTargetId || '');
     }
 
@@ -19333,15 +19599,24 @@ export default function App() {
       }
     }
 
-    // Active brake (Arrow Down or [S]): decelerates velocity toward 0 (slower with heavier cargo)
+    // Active brake & reverse retro-thrusters (Arrow Down or [S]):
+    // Decelerates forward velocity to 0 first, then applies smooth reverse thrust (~42% maxSpeed)
+    const cosH = Math.cos(p.heading);
+    const sinH = Math.sin(p.heading);
+    const fwdSpeed = p.vx * cosH + p.vy * sinH;
+    let retroThrusting = false;
     if (manualBrake) {
-      const brakeFactor = 0.40 + 0.25 * loadFrac;
-      p.vx *= Math.pow(brakeFactor, dt * 60);
-      p.vy *= Math.pow(brakeFactor, dt * 60);
       thrusting = false;
+      retroThrusting = true;
+      if (fwdSpeed > 6) {
+        const brakeFactor = 0.40 + 0.25 * loadFrac;
+        p.vx *= Math.pow(brakeFactor, dt * 60);
+        p.vy *= Math.pow(brakeFactor, dt * 60);
+      }
     }
 
     p.thrust = thrusting;
+    p.retroThrust = retroThrusting;
 
     const baseThrust = getConfig('playerThrust') as number;
     const baseMaxSpeed = getConfig('playerMaxSpeed') as number;
@@ -19354,6 +19629,19 @@ export default function App() {
     const thrustPower = limits.thrust * decaySpeedMult;
     const maxSpeed = limits.cap * decaySpeedMult;
     const plumeScale = (1.0 - FULL_HOLD_THRUST_CUT * loadFrac) * decaySpeedMult;
+
+    if (retroThrusting && fwdSpeed <= 6) {
+      const revThrust = thrustPower * 0.52;
+      const revMax = maxSpeed * 0.42;
+      p.vx -= cosH * revThrust * dt;
+      p.vy -= sinH * revThrust * dt;
+      const revAlong = -(p.vx * cosH + p.vy * sinH);
+      if (revAlong > revMax) {
+        const scaleBack = revMax / revAlong;
+        p.vx *= scaleBack;
+        p.vy *= scaleBack;
+      }
+    }
 
     if (thrusting) {
       p.vx += Math.cos(p.heading) * thrustPower * dt;
@@ -23062,6 +23350,23 @@ export default function App() {
       ctx.arc(-shipW * 0.48 - flameLen * 0.3, 0, 2 * screenFactor * plumeScale, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
+    } else if (p.retroThrust) {
+      ctx.save();
+      ctx.fillStyle = '#4CC9F0';
+      ctx.strokeStyle = '#0A0E1A';
+      ctx.lineWidth = 2 * screenFactor;
+      const puffLen = (9 + Math.sin(Date.now() * 0.05) * 2.5) * screenFactor * plumeScale;
+      for (const side of [-1, 1]) {
+        const ny = side * shipH * 0.26;
+        ctx.beginPath();
+        ctx.moveTo(shipW * 0.36, ny - 2.5 * screenFactor);
+        ctx.lineTo(shipW * 0.36 + puffLen, ny + side * 2 * screenFactor);
+        ctx.lineTo(shipW * 0.36, ny + 2.5 * screenFactor);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.restore();
     }
 
     drawShipWarpEnvelope(
@@ -24508,6 +24813,54 @@ export default function App() {
       cCtx.fillRect(bay.cx - 20, 642, 40, 3);
     }
 
+    // Harrow Station Corridor Crew Props: Bolted Deck Bench (x = 380) & Hydration/Ration Dispenser (x = 1060)
+    if (!isOutpost && !isVael) {
+      // 1. Bolted Industrial Crew Bench between Market (295) and Fitting (465)
+      const bx = CORRIDOR_BENCH_X;
+      cCtx.fillStyle = 'rgba(10, 14, 26, 0.5)';
+      cCtx.fillRect(bx - 36, 618, 76, 70);
+      // Backrest mounted on bulkhead
+      cCtx.fillStyle = '#1E293B';
+      cCtx.strokeStyle = '#0A0E1A';
+      cCtx.lineWidth = 2.5;
+      cCtx.fillRect(bx - 34, 612, 68, 24);
+      cCtx.strokeRect(bx - 34, 612, 68, 24);
+      cCtx.fillStyle = '#FFB547';
+      cCtx.fillRect(bx - 30, 616, 60, 3);
+      // Bench legs bolted to floorY = 688
+      cCtx.fillStyle = '#334155';
+      cCtx.fillRect(bx - 28, 650, 8, 38);
+      cCtx.strokeRect(bx - 28, 650, 8, 38);
+      cCtx.fillRect(bx + 20, 650, 8, 38);
+      cCtx.strokeRect(bx + 20, 650, 8, 38);
+      // Cushioned deck seat
+      cCtx.fillStyle = '#252F47';
+      cCtx.fillRect(bx - 38, 640, 76, 12);
+      cCtx.strokeRect(bx - 38, 640, 76, 12);
+
+      // 2. Wall Hydration & Frontier Ration Dispenser between Repair (975) and Hangar (1145)
+      const dx = CORRIDOR_DISPENSER_X;
+      cCtx.fillStyle = 'rgba(10, 14, 26, 0.5)';
+      cCtx.fillRect(dx - 22, 548, 50, 140);
+      cCtx.fillStyle = '#1A2133';
+      cCtx.strokeStyle = '#0A0E1A';
+      cCtx.lineWidth = 2.5;
+      cCtx.fillRect(dx - 24, 544, 48, 144);
+      cCtx.strokeRect(dx - 24, 544, 48, 144);
+      // Illuminated water chiller bay
+      cCtx.fillStyle = '#0F172A';
+      cCtx.fillRect(dx - 16, 556, 32, 34);
+      cCtx.strokeRect(dx - 16, 556, 32, 34);
+      cCtx.fillStyle = 'rgba(76, 201, 240, 0.45)';
+      cCtx.fillRect(dx - 13, 568, 26, 19);
+      // Ration bar dispenser slot
+      cCtx.fillStyle = '#FFB547';
+      cCtx.fillRect(dx - 16, 600, 32, 8);
+      cCtx.strokeRect(dx - 16, 600, 32, 8);
+      cCtx.fillStyle = '#0A0E1A';
+      cCtx.fillRect(dx - 14, 616, 28, 18);
+    }
+
     cCtx.restore();
   };
 
@@ -24594,8 +24947,11 @@ export default function App() {
     const renderedNpcActor = isOutpost ? 'outpost' : isVael ? 'lin' : stationTab === 'AGENT' ? 'osk' : 'vance';
 
     // Do NOT draw Harrow props (Market, Fitting, Skills, Agent, Repair) or Officer Vance / Officer Lin when at player outpost
+    const vr = vanceRoutineRef.current;
+    const liveVanceX = !isOutpost && !isVael && stationTab === 'DOCK' ? vr.x : CORRIDOR_NPC_X;
+    const isVanceSeated = !isOutpost && !isVael && stationTab === 'DOCK' && vr.phase === 'sitting';
     if (!isOutpost) {
-      const vanceX = CORRIDOR_NPC_X;
+      const vanceX = liveVanceX;
 
       // Grounding shadow beneath boots on the walk strip anchored at floorY = 688
       ctx.save();
@@ -24644,7 +25000,7 @@ export default function App() {
           renderedNpcFrame = drawCorridorCharacter(
             ctx,
             oskImg,
-            vanceX,
+            CORRIDOR_NPC_X,
             floorY,
             0,
             false,
@@ -24653,9 +25009,50 @@ export default function App() {
             {actorId: 'osk', isSpeaking: isNpcSpeaking},
           );
         }
+      } else if (vr.phase === 'walking') {
+        const vanceWalkImg = assets['dock_officer_walk'] || assets['dock_officer_idle'];
+        if (vanceWalkImg && vanceWalkImg.complete && vanceWalkImg.naturalWidth > 0) {
+          renderedNpcFrame = drawCorridorCharacter(
+            ctx,
+            vanceWalkImg,
+            vanceX,
+            floorY,
+            vr.walkFrame,
+            true,
+            vr.facing,
+            idleTime,
+            {actorId: 'vance'},
+          );
+        }
+      } else if (isVanceSeated) {
+        const vanceSeatedImg = assets['dock_officer_seated'] || assets['dock_officer_idle'];
+        if (vanceSeatedImg && vanceSeatedImg.complete && vanceSeatedImg.naturalWidth > 0) {
+          const seatedBlink = (idleTime % 5.4) >= 4.95 && (idleTime % 5.4) < 5.10 ? 1 : 0;
+          renderedNpcFrame = drawCorridorCharacter(
+            ctx,
+            vanceSeatedImg,
+            vanceX,
+            floorY,
+            seatedBlink,
+            false,
+            'right',
+            idleTime,
+            {actorId: 'vance', isSpeaking: isNpcSpeaking, forcedFrame: seatedBlink},
+          );
+        }
       } else {
         const vanceImg = assets['dock_officer_idle'];
         if (vanceImg && vanceImg.complete && vanceImg.naturalWidth > 0) {
+          const forcedPose =
+            vr.phase === 'yawning'
+              ? 7
+              : vr.phase === 'drinking'
+                ? 8
+                : vr.phase === 'eating'
+                  ? 9
+                  : vr.phase === 'inspecting'
+                    ? 4
+                    : undefined;
           renderedNpcFrame = drawCorridorCharacter(
             ctx,
             vanceImg,
@@ -24663,9 +25060,9 @@ export default function App() {
             floorY,
             0,
             false,
-            'right',
+            vr.facing,
             idleTime,
-            {actorId: 'vance', isSpeaking: isNpcSpeaking},
+            {actorId: 'vance', isSpeaking: isNpcSpeaking, forcedFrame: forcedPose},
           );
         }
       }
@@ -24714,7 +25111,9 @@ export default function App() {
       npcActor: renderedNpcActor,
       floorY,
       captainX: curOfficerX,
-      vanceX: CORRIDOR_NPC_X,
+      vanceX: liveVanceX,
+      vancePhase: !isOutpost && !isVael && stationTab === 'DOCK' ? vr.phase : 'post',
+      vanceSeated: isVanceSeated,
       isWalking: isPlayerWalking,
     };
   };
@@ -24773,9 +25172,13 @@ export default function App() {
     const dialogueEnabled = gameState.status === 'PLAYING' && voiceVolume > 0 && !isGameMenuOpen &&
       !isHowToPlayOpen && !isControlsHelpOpen && !isHaulDeliveryModalOpen;
     const corridorSpeechVisible = dockedStationId !== 'outpost' && !isCommsDismissed;
-    const characterSpeaking = dialogueEnabled && isDocked &&
-      (stationTab !== 'DOCK' || isOutpostBuildOpen || corridorSpeechVisible);
-    useSpokenLine(characterSpeaking ? characterClip(currentCorridorSpeechText) : undefined, 'character');
+    const activeCharacterClip =
+      gameState.status === 'PLAYING' &&
+      isDocked &&
+      (stationTab !== 'DOCK' || isOutpostBuildOpen || corridorSpeechVisible)
+        ? characterClip(currentCorridorSpeechText)
+        : undefined;
+    useSpokenLine(activeCharacterClip, 'character', dialogueEnabled);
 
     const stationAmbience = gameState.status === 'PLAYING' && isDocked && sfxVolume > 0 && !isSfxMuted;
     useEffect(() => {
@@ -25652,13 +26055,13 @@ export default function App() {
           } else if (tutorialStep === 2) {
             calloutLabel = 'STEER [WASD]';
           } else if (tutorialStep === 3) {
-            calloutLabel = selectedTargetId === 'belt_alpha' ? 'WARP [M]' : 'SELECT BELT ONE';
+            calloutLabel = isWarpMenuOpen ? 'CLICK BELT ONE [2]' : 'WARP [M]';
           } else if (tutorialStep === 4) {
-            calloutLabel = 'LOCK [L]';
+            calloutLabel = lockedTargetId ? 'ORBIT [O] / [Q]' : 'LOCK [L]';
           } else if (tutorialStep === 5) {
             calloutLabel = 'MINE [1]';
           } else if (tutorialStep === 6) {
-            calloutLabel = selectedTargetId === 'station' ? 'WARP [M]' : 'SELECT STATION';
+            calloutLabel = isWarpMenuOpen ? 'CLICK STATION [1]' : 'WARP [M]';
           } else if (tutorialStep === 7) {
             calloutLabel = 'DOCK [F]';
           } else if (tutorialStep === 8) {
@@ -25666,10 +26069,24 @@ export default function App() {
           } else if (tutorialStep === 9) {
             calloutLabel = stationTab === 'SKILLS' ? 'TRAIN SKILL' : 'SKILLS [3]';
           } else if (tutorialStep === 10) {
-            calloutLabel = 'FITTING [2]';
+            calloutLabel = tutVisitedTabs.fitting ? 'NEXT [ENTER]' : 'FITTING [2]';
           } else if (tutorialStep === 11) {
-            calloutLabel = stationTab === 'AGENT' ? 'ACCEPT [ENTER]' : 'AGENT [4]';
+            calloutLabel = !tutVisitedTabs.repair
+              ? 'REPAIR [5]'
+              : !tutVisitedTabs.hangar
+                ? 'HANGAR [6]'
+                : 'NEXT [ENTER]';
           } else if (tutorialStep === 12) {
+            calloutLabel = !tutVisitedTabs.refinery
+              ? 'REFINERY [R]'
+              : !tutVisitedTabs.fabricator
+                ? 'FABRICATOR [F]'
+                : !tutVisitedTabs.schematics
+                  ? 'SCHEMATICS [K]'
+                  : 'NEXT [ENTER]';
+          } else if (tutorialStep === 13) {
+            calloutLabel = stationTab === 'AGENT' ? 'ACCEPT [ENTER]' : 'AGENT [4]';
+          } else if (tutorialStep === 14) {
             calloutLabel = 'FINISH [ENTER]';
           }
 
@@ -25930,9 +26347,12 @@ export default function App() {
                   );
                   if (clickedTerminal) {
                     targetX = isOutpost ? clickedTerminal.x : (TERMINAL_INTERACTION_X[clickedTerminal.tab] ?? clickedTerminal.x);
-                  } else if (!isOutpost && Math.abs(screenX - CORRIDOR_NPC_X) <= 65) {
-                    // Clicked on or near NPC Vance/Lin (x=890): offset player to the side of Vance / Lin
-                    targetX = screenX < CORRIDOR_NPC_X ? (CORRIDOR_NPC_X - 85) : (CORRIDOR_NPC_X + 85);
+                  } else if (!isOutpost) {
+                    const npcX = currentSystemRef.current === 'Harrow' ? vanceRoutineRef.current.x : CORRIDOR_NPC_X;
+                    if (Math.abs(screenX - npcX) <= 65) {
+                      // Clicked on or near NPC Vance/Lin: offset player cleanly to the side
+                      targetX = Math.max(120, Math.min(canvasWidth - 120, screenX < npcX ? (npcX - 85) : (npcX + 85)));
+                    }
                   }
 
                   officerTargetXRef.current = targetX;
@@ -28714,7 +29134,10 @@ export default function App() {
                   />
                 ))}
 
-                {dockedStationId !== 'outpost' && !isAnyPanelOpen && (
+                {dockedStationId !== 'outpost' && !isAnyPanelOpen && (() => {
+                  const npcBtnX = currentSystem === 'Harrow' ? vanceUiPos.x : CORRIDOR_NPC_X;
+                  const npcBtnH = currentSystem === 'Harrow' && vanceUiPos.seated ? 172 : CORRIDOR_NPC_HEIGHT;
+                  return (
                   <button
                     type="button"
                     data-tut-target="talk-npc"
@@ -28730,10 +29153,10 @@ export default function App() {
                     }}
                     style={{
                       position: 'absolute',
-                      left: (CORRIDOR_NPC_X - 40) + "px",
-                      top: (CORRIDOR_FLOOR_Y - CORRIDOR_NPC_HEIGHT - 28) + "px",
+                      left: (npcBtnX - 40) + "px",
+                      top: (CORRIDOR_FLOOR_Y - npcBtnH - 28) + "px",
                       width: '80px',
-                      height: (CORRIDOR_NPC_HEIGHT + 28) + "px",
+                      height: (npcBtnH + 28) + "px",
                       display: 'flex',
                       justifyContent: 'center',
                       alignItems: 'flex-start',
@@ -28753,25 +29176,39 @@ export default function App() {
                       </span>
                     )}
                   </button>
-                )}
+                  );
+                })()}
 
                 {/* COMPACT TUTORIAL COACH CARD (LEFT COLUMN - DOCKED CORRIDOR & ALL TABS) */}
-                {!tutorialDone && (
-                  <TutorialCoachCard
-                    tutorialStep={tutorialStep}
-                    cargoFerrite={cargoFerrite}
-                    laserFreq={laserFreq}
-                    lockedTargetId={lockedTargetId}
-                    selectedTargetId={selectedTargetId}
-                    asteroidsRef={asteroidsRef}
-                    playerRef={playerRef}
-                    isDocked={true}
-                    stationTab={stationTab}
-                    voiceEnabled={dialogueEnabled}
-                    onSkip={handleSkipTutorial}
-                    onFinish={handleCompleteTutorial}
-                  />
-                )}
+                {!tutorialDone && (() => {
+                  const canAdv =
+                    (tutorialStep === 10 && tutVisitedTabs.fitting) ||
+                    (tutorialStep === 11 && tutVisitedTabs.repair && tutVisitedTabs.hangar) ||
+                    (tutorialStep === 12 && tutVisitedTabs.refinery && tutVisitedTabs.fabricator && tutVisitedTabs.schematics);
+                  return (
+                    <TutorialCoachCard
+                      tutorialStep={tutorialStep}
+                      cargoFerrite={cargoFerrite}
+                      laserFreq={laserFreq}
+                      lockedTargetId={lockedTargetId}
+                      selectedTargetId={selectedTargetId}
+                      asteroidsRef={asteroidsRef}
+                      playerRef={playerRef}
+                      isDocked={true}
+                      stationTab={stationTab}
+                      voiceEnabled={dialogueEnabled}
+                      canAdvanceStep={canAdv}
+                      onAdvanceStep={() => {
+                        gameAudio.playConfirmSelect();
+                        const next = tutorialStep + 1;
+                        setTutorialStep(next);
+                        tutorialStepRef.current = next;
+                      }}
+                      onSkip={handleSkipTutorial}
+                      onFinish={handleCompleteTutorial}
+                    />
+                  );
+                })()}
 
                 {/* 2. PLAYER CHARACTER OVERHEAD BADGE (DECOUPLED 60FPS DOM DIRECT POSITIONING) */}
                 <OfficerOverheadBadge
@@ -28781,22 +29218,24 @@ export default function App() {
                   terminals={dockedStationId === 'outpost' ? OUTPOST_TERMINALS : STATION_TERMINALS}
                 />
 
-                {/* 3. UNIFIED CORRIDOR NPC SPEECH BUBBLE (DYNAMIC HEAD-ANCHORED WITH BOTTOM DOWNWARD TAIL & TYPEWRITER TEXT) */}
+                {/* 3. UNIFIED CORRIDOR NPC SPEECH BUBBLE (STRICTLY ABOVE TERMINAL SIGN BAND y=422..456, TRACKING VANCE LIVE X) */}
                 {dockedStationId !== 'outpost' && !isCommsDismissed && !isAnyPanelOpen && (() => {
-                  const headX = CORRIDOR_NPC_X; // 890
-                  const headTopY = CORRIDOR_FLOOR_Y - CORRIDOR_NPC_HEIGHT; // 468
+                  const headX = currentSystem === 'Harrow' ? vanceUiPos.x : CORRIDOR_NPC_X;
+                  const npcH = currentSystem === 'Harrow' && vanceUiPos.seated ? 172 : CORRIDOR_NPC_HEIGHT;
+                  const headTopY = CORRIDOR_FLOOR_Y - npcH;
 
                   const bWidth = speechBubbleSize.width;
                   const bHeight = speechBubbleSize.height;
 
-                  // Horizontally centered on headX; bottom edge sits 26px (12px + 14px tail) above headTopY
+                  // Keep bottom edge of bubble + 18px tail strictly above the y = 422..456 terminal sign band!
+                  const maxSignClearBottom = 398;
                   const desiredLeft = headX - bWidth / 2;
-                  const desiredTop = headTopY - 26 - bHeight;
+                  const desiredTop = Math.min(headTopY - 26 - bHeight, maxSignClearBottom - bHeight);
 
-                  // Clamp bubble inside 16px of 1280x800 game root on all sides, never overlapping bottom corridor bar (y=712)
-                  const maxBottom = 700;
-                  const bubbleLeft = Math.max(16, Math.min(1264 - bWidth, desiredLeft));
-                  const bubbleTop = Math.max(16, Math.min(maxBottom - bHeight, desiredTop));
+                  // Keep clear of TutorialCoachCard on the left (16..276) while tutorial is active
+                  const minLeft = !tutorialDone ? 292 : 16;
+                  const bubbleLeft = Math.max(minLeft, Math.min(1264 - bWidth, desiredLeft));
+                  const bubbleTop = Math.max(54, Math.min(maxSignClearBottom - bHeight, desiredTop));
 
                   // Downward tail on bottom edge: 14px tall, 16px wide, tip points at headX
                   // Clamp tail to stay at least 20px away from the rounded corners (tail width 16px -> center >= 28px)
@@ -29085,10 +29524,20 @@ export default function App() {
                                   ? 'skills-tab'
                                   : tab.id === 'AGENT'
                                     ? 'agent-tab'
-                                    : undefined
+                                    : tab.id === 'REPAIR'
+                                      ? 'repair-tab'
+                                      : tab.id === 'HANGAR'
+                                        ? 'hangar-tab'
+                                        : tab.id === 'REFINERY'
+                                          ? 'refinery-tab'
+                                          : tab.id === 'FABRICATOR'
+                                            ? 'fabricator-tab'
+                                            : tab.id === 'SCHEMATICS'
+                                              ? 'schematics-tab'
+                                              : undefined
                           }
                           onClick={() => {
-                            switchStationTab(tab.id);
+                            switchStationTab(tab.id, true);
                           }}
                           title={tab.title || `Switch to ${tab.label} [${tab.key}]`}
                           style={{
@@ -37901,6 +38350,7 @@ export default function App() {
               {/* GROUP 1: NAVIGATION ACTIONS */}
               {/* 1. Approach [Q] */}
               <button
+                data-tut-target="approach-btn"
                 onClick={handleApproach}
                 disabled={!hasAnyTarget}
                 title={!hasAnyTarget ? "no target" : "Approach [Q] — Engages thrusters toward target"}
@@ -37917,6 +38367,7 @@ export default function App() {
 
               {/* 2. Orbit [O] */}
               <button
+                data-tut-target="orbit-btn"
                 onClick={handleOrbit}
                 disabled={!hasAnyTarget}
                 title={!hasAnyTarget ? "no target" : "Orbit [O] — Orbits target at optimal standoff radius"}
@@ -38468,7 +38919,7 @@ export default function App() {
                 </div>
               </button>
 
-              {/* 13. Drones [D] Button */}
+              {/* 13. Drones [B] Button */}
               <button
                 onClick={(e) => {
                   e.stopPropagation();
@@ -38480,12 +38931,12 @@ export default function App() {
                     return next;
                   });
                 }}
-                title="Drones [D] — Drone Control Bay"
+                title="Drones [B] — Drone Control Bay"
                 style={actionBtnBaseStyle}
                 className="cartoon-btn">
                 <div style={btnMainRowStyle}>
                   <span>Drones</span>
-                  <KeyChip label="D" size="sm" />
+                  <KeyChip label="B" size="sm" />
                 </div>
                 <div style={btnSubLabelStyle}>
                   command
@@ -39079,6 +39530,7 @@ export default function App() {
                     key={poi.id}
                     ref={isSelected ? selectedWarpRowRef : undefined}
                     data-testid={"warp-row-" + poi.id}
+                    data-tut-target={"warp-row-" + poi.id}
                     data-selected={isSelected}
                     onClick={() => {
                       setWarpMenuIndex(idx);
@@ -39914,7 +40366,7 @@ export default function App() {
                   setShowDronesModal(false);
                   showDronesModalRef.current = false;
                 }}
-                title="Close [Esc] or [D]"
+                title="Close [Esc] or [B]"
                 style={{
                   background: '#F6EED8',
                   border: '1.5px solid #0A0E1A',
@@ -43155,7 +43607,7 @@ export default function App() {
                       Lenses in Fitting: Silicate (+40% Ferrite/Pyrox), Metallic (+40% Aurite/Chromite), Exotic (+50% Exotics/rare), 25 cycles.
                     </div>
                     <div style={{color: '#2EC4B6', fontSize: '11px'}}>
-                      Drones [D]: Deploy [Enter], Recall All [R], bandwidth 1 (Shade/Skirmisher), 2 (Ferrier/Tern/Lattice), 5 (Gantry).
+                      Drones [B]: Deploy [Enter], Recall All [R], bandwidth 1 (Shade/Skirmisher), 2 (Ferrier/Tern/Lattice), 5 (Gantry).
                     </div>
                     <div style={{color: '#FFD166', fontSize: '11px'}}>
                       Gantry Command (Fabricator HULL ASSEMBLY): 2 Quantum Core, 2 Integrity Seal, 1 Thermal Grid, 2 Packed Prismite, 1 Packed Radflux. 2,000 m³ hold.
@@ -43533,8 +43985,8 @@ export default function App() {
               </div>
 
               <div>
-                <span className="font-bold text-[#2EC4B6] font-fredoka block text-sm">18. AUTONOMOUS DRONES [D]</span>
-                Drones [D]: Deploy [Enter], Recall All [R], bandwidth 1 (Shade/Skirmisher), 2 (Ferrier/Tern/Lattice), 5 (Gantry).
+                <span className="font-bold text-[#2EC4B6] font-fredoka block text-sm">18. AUTONOMOUS DRONES [B]</span>
+                Drones [B]: Deploy [Enter], Recall All [R], bandwidth 1 (Shade/Skirmisher), 2 (Ferrier/Tern/Lattice), 5 (Gantry).
               </div>
 
               <div>

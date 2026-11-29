@@ -12,6 +12,7 @@ test('corridor idle scheduler covers blinks, glances and cel-shaded gestures per
   };
 
   expect(sample('vance', 7, 23)).toEqual([0, 1, 2, 3, 4, 5, 6]);
+  expect(sample('vance', 10, 35)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
   expect(sample('captain', 4, 20)).toEqual([0, 1, 2, 3]);
   expect(sample('osk', 3, 13)).toEqual([0, 1, 2]);
   expect(sample('lin', 3, 15)).toEqual([0, 1, 2]);
@@ -61,8 +62,8 @@ test('docked corridor characters keep their boots planted while upper bodies bre
       const torsoSet = new Set<number>();
       let bootAlphaAtFloor = 0;
 
-      // Sweep 230 instants across 23 seconds of breathing + blinks + gestures
-      for (let step = 0; step < 230; step++) {
+      // Sweep 350 instants across 35 seconds of breathing + blinks + gestures (covering all 10 Vance frames)
+      for (let step = 0; step < 350; step++) {
         const t = step * 0.1;
         ctx.clearRect(0, 0, c.width, c.height);
         (window as any).__DEEP_BELT_PROBE__.drawCorridorPreview(ctx, img, centerX, floorY, actor, t);
@@ -124,7 +125,18 @@ test('docked corridor characters keep their boots planted while upper bodies bre
   const afterWalk = await page.evaluate(() => (window as any).__DEEP_BELT_PROBE__.corridor());
   expect(afterWalk.captainFrame).toBe(0);
 
-  // 3. Verify Agent Osk and Vael Officer Lin render cleanly at 1280x800 and 800x600.
+  // 3. Verify Vance walks autonomously when fatigued, yawns, and sits down on the crew bench (x = 380).
+  await page.evaluate(() => (window as any).__DEEP_BELT_PROBE__.fastForwardVance(20));
+  await expect.poll(async () => (await page.evaluate(() => (window as any).__DEEP_BELT_PROBE__.corridor())).vancePhase).toBe('yawning');
+  await page.evaluate(() => (window as any).__DEEP_BELT_PROBE__.fastForwardVance(5));
+  await expect.poll(async () => (await page.evaluate(() => (window as any).__DEEP_BELT_PROBE__.corridor())).vancePhase).toBe('walking');
+  await expect
+    .poll(async () => (await page.evaluate(() => (window as any).__DEEP_BELT_PROBE__.corridor())).vanceSeated, {timeout: 15_000})
+    .toBe(true);
+  const seatedState = await page.evaluate(() => (window as any).__DEEP_BELT_PROBE__.corridor());
+  expect(seatedState.vanceX).toBe(380);
+
+  // 4. Verify Agent Osk and Vael Officer Lin render cleanly at 1280x800 and 800x600.
   await page.keyboard.press('4');
   await expect(page.getByText('OPERATIONS (OSK)')).toBeVisible();
   await expect.poll(async () => (await page.evaluate(() => (window as any).__DEEP_BELT_PROBE__.corridor())).npcActor).toBe('osk');

@@ -495,7 +495,7 @@ test('Ash Drift: the permit opens it and its pyrox can be mined', async ({page})
 
 /** Opens the drone bay and deploys the drone on the given row (0 extraction, 1 defense, 2 salvage). */
 async function deployDrone(page: Page, row: 0 | 1 | 2, name: string) {
-  await pressUntil(page, 'd', async () => {
+  await pressUntil(page, 'b', async () => {
     await expect(page.getByText('DRONE CONTROL BAY')).toBeVisible({timeout: 2000});
   });
   for (let i = 0; i < row; i++) await page.keyboard.press('ArrowDown');
@@ -513,7 +513,7 @@ test('drones: a defense drone destroys a pirate and a salvage drone loots the wr
   await deployDrone(page, 1, 'Defense Drone');
   await deployDrone(page, 2, 'Salvage Drone');
   const bandwidth = async (text: string) => {
-    await pressUntil(page, 'd', async () => {
+    await pressUntil(page, 'b', async () => {
       await expect(page.getByText('DRONE CONTROL BAY')).toBeVisible({timeout: 2000});
     });
     await expect(page.getByText(text)).toBeVisible();

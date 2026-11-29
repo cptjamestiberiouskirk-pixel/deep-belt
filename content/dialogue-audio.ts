@@ -54,16 +54,18 @@ const coachSteps: readonly DialogueClip[] = [
   'coach-14', // 0: Welcome to Harrow Frontier
   'coach-01', // 1: Undock from Station
   'coach-15', // 2: Flight & Ship Telemetry
-  'coach-02', // 3: Overview & Warp Drive
+  'coach-21', // 3: Warp to Belt One (Press M first, then click Belt One or [2])
   'coach-16', // 4: Target Lock & Orbit
   'coach-04', // 5: Tune Frequency & Mine Ore
-  'coach-05', // 6: Return to Harrow Station
+  'coach-22', // 6: Return to Harrow Station (Press M first, then click Harrow Station or [1])
   'coach-06', // 7: Approach & Dock
   'coach-07', // 8: Sell Ore at the Market
   'coach-17', // 9: Queue Real-Time Skill Training
-  'coach-18', // 10: Inspect Ship Fitting & Industry
-  'coach-19', // 11: Meet Agent Osk & Accept Contract 1
-  'coach-20', // 12: Cleared for Independent Command
+  'coach-23', // 10: Inspect Ship Fitting [2] + Next [Enter]
+  'coach-24', // 11: Inspect Repair [5] & Fleet Hangar [6] + Next [Enter]
+  'coach-25', // 12: Inspect Refinery [R], Fabricator [F] & Schematics [K] + Next [Enter]
+  'coach-19', // 13: Meet Agent Osk & Accept Contract 1
+  'coach-20', // 14: Cleared for Independent Command
 ];
 
 // Rows are the target frequency, columns the laser frequency. A match resumes mining.

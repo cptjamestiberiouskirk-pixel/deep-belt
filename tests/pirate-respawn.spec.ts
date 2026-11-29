@@ -14,7 +14,7 @@ const vael = (page: Page) => page.evaluate(() => (window as any).__DEEP_BELT_PRO
 
 /** Deploys the drone at `row` of the Drone Control Bay (1 is defense) and closes the bay. */
 async function deploy(page: Page, row: number) {
-  await page.keyboard.press('d');
+  await page.keyboard.press('b');
   await expect(page.getByText('DRONE CONTROL BAY')).toBeVisible();
   for (let i = 0; i < row; i++) await page.keyboard.press('ArrowDown');
   await expect(async () => {

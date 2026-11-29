@@ -59,7 +59,7 @@ test('quitting training at step one and continuing still allows an undock', asyn
   await page.keyboard.press('Enter');
   await expect(page.getByText('Docked · safe')).toBeVisible();
   await undock(page);
-  await expect(page.getByText('TRAINING STEP 3 OF 13')).toBeVisible();
+  await expect(page.getByText('TRAINING STEP 3 OF 15')).toBeVisible();
   expectClean(problems);
 });
 
@@ -87,7 +87,24 @@ test('new game asks before erasing a save', async ({page}) => {
   await page.getByTestId('confirm-new-game-btn').click();
   await expect(page.getByText('Docked · safe')).toBeVisible();
   await expect.poll(async () => (await readSave(page))?.marks).toBe(0);
-  await expect(page.getByText('TRAINING STEP 1 OF 13')).toBeVisible();
+  await expect(page.getByText('TRAINING STEP 1 OF 15')).toBeVisible();
+  expectClean(problems);
+});
+
+test('opening and closing Pilot Console with Esc does not replay already-spoken voice lines', async ({page}) => {
+  const problems = watch(page);
+  await openFresh(page);
+  await enterGame(page);
+  await expect(page.getByText('TRAINING STEP 1 OF 15')).toBeVisible();
+  await expect.poll(() => page.evaluate(() => (window as any).__DEEP_BELT_PROBE__.dialoguePlayCount())).toBe(2);
+
+  await page.keyboard.press('Escape');
+  await expect(page.getByText('PILOT CONSOLE')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByText('PILOT CONSOLE')).toBeHidden();
+
+  // Neither coach-14 nor vance-01 re-triggers when exiting Pilot Console.
+  expect(await page.evaluate(() => (window as any).__DEEP_BELT_PROBE__.dialoguePlayCount())).toBe(2);
   expectClean(problems);
 });
 
@@ -153,7 +170,7 @@ test('restart from the game menu asks first, then starts a clean new game', asyn
 
   await page.getByTestId('new-game-btn').click();
   await page.getByTestId('confirm-new-game-btn').click();
-  await expect(page.getByText('TRAINING STEP 1 OF 13')).toBeVisible();
+  await expect(page.getByText('TRAINING STEP 1 OF 15')).toBeVisible();
   await expect(page.getByText('Docked · safe')).toBeVisible();
   const save = (await readSave(page))!;
   expect(save.marks).toBe(0);

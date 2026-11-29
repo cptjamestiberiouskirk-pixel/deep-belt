@@ -170,23 +170,54 @@ test('rift: a synchronizer opens the rift, and a reload mid-run recovers safely'
   expectClean(problems);
 });
 
-test('in-space panels open and close, and compression packs ore', async ({page}) => {
+test('in-space panels open and close on their own hotkeys, and compression packs ore', async ({page}) => {
   const problems = await launch(page, {cargoPrismite: 40, cargoExtractDrone: 1, cargoFerrite: 50});
   const panels: Array<[string, string]> = [
     ['c', 'EXOTIC ORE COMPRESSION'],
-    ['d', 'DRONE CONTROL BAY'],
+    ['b', 'DRONE CONTROL BAY'],
     ['x', 'JETTISON CARGO [X]'],
+    ['m', 'Warp to…'],
+    ['h', 'Controls & Help'],
   ];
   for (const [key, heading] of panels) {
     await page.keyboard.press(key);
     await expect(page.getByText(heading), `panel on ${key}`).toBeVisible();
-    await page.keyboard.press('Escape');
-    await expect(page.getByText(heading), `panel on ${key} after Esc`).toBeHidden();
+    await page.keyboard.press(key);
+    await expect(page.getByText(heading), `panel on second ${key} closes`).toBeHidden();
   }
   await page.keyboard.press('c');
   await page.keyboard.press('Enter');
   await expect.poll(async () => (await readSave(page))!.inventory?.packedPrismite).toBe(1);
   expect((await readSave(page))!.inventory?.prismite).toBe(30);
+  expectClean(problems);
+});
+
+test('WASD flight: D turns clockwise without opening Drones, and S reverses from a standstill', async ({page}) => {
+  const problems = await launch(page, {cargoExtractDrone: 1});
+  const h0 = await page.evaluate(() => (window as any).__DEEP_BELT_PROBE__.player().heading as number);
+
+  await page.keyboard.down('d');
+  await expect
+    .poll(async () => (await page.evaluate(() => (window as any).__DEEP_BELT_PROBE__.player().heading as number)) - h0, {timeout: 5000})
+    .toBeGreaterThan(0.25);
+  await page.keyboard.up('d');
+  expect(await page.getByText('DRONE CONTROL BAY').count()).toBe(0);
+
+  // S from rest engages reverse retro-thrusters along -heading.
+  const start = await page.evaluate(() => (window as any).__DEEP_BELT_PROBE__.player());
+  await page.keyboard.down('s');
+  await expect
+    .poll(
+      async () => {
+        const cur = await page.evaluate(() => (window as any).__DEEP_BELT_PROBE__.player());
+        const dx = cur.x - start.x;
+        const dy = cur.y - start.y;
+        return -(dx * Math.cos(start.heading) + dy * Math.sin(start.heading));
+      },
+      {timeout: 5000},
+    )
+    .toBeGreaterThan(12);
+  await page.keyboard.up('s');
   expectClean(problems);
 });
 

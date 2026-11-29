@@ -16,7 +16,7 @@ The game plays with keyboard and mouse, or touch, in landscape orientation.
 
 | Input | Action |
 | --- | --- |
-| `W` `A` `S` `D` or arrow keys | Thrust, turn and brake |
+| `W` `A` `S` `D` or arrow keys | Thrust, turn, brake and reverse |
 | Left-click empty space | Fly to that point |
 | Left-click an object, or `Tab` | Select a target; `Tab` cycles the nearest ones |
 | `L` | Lock the selected target |
@@ -27,7 +27,7 @@ The game plays with keyboard and mouse, or touch, in landscape orientation.
 | `F` | Dock when in range |
 | `J` | Use a jump gate, or open the Rift at the anomaly with `Z` |
 | `E` | Salvage the nearest wreck |
-| `C` / `D` / `X` / `V` | Compress exotic ore / drones / jettison cargo / deploy an outpost |
+| `C` / `B` / `X` / `V` | Compress exotic ore / drones / jettison cargo / deploy an outpost |
 | `H` | Help |
 | `Esc` | Close the top menu, or open the game menu |
 

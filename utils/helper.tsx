@@ -557,29 +557,16 @@ interface Beat {
 
 interface MiningLaserSession {
   masterGain: GainNode;
-  tremoloGain: GainNode;
-  hpFilter: BiquadFilterNode;
+  swellGain: GainNode;
+  swellLfo: OscillatorNode;
+  swellLfoGain: GainNode;
   lpFilter: BiquadFilterNode;
-  startupOsc?: OscillatorNode;
-  startupGain?: GainNode;
   subOsc: OscillatorNode;
   subGain: GainNode;
-  sawOsc: OscillatorNode;
-  sqrOsc: OscillatorNode;
-  coreFilter: BiquadFilterNode;
-  coreGain: GainNode;
-  pulseFilterDepth: GainNode;
-  shimmerOsc: OscillatorNode;
-  shimmerLfo: OscillatorNode;
-  shimmerLfoGain: GainNode;
-  shimmerGain: GainNode;
-  sputterLfo: OscillatorNode;
-  sputterGain: GainNode;
-  crackleSource: AudioBufferSourceNode;
-  crackleFilter: BiquadFilterNode;
-  crackleGain: GainNode;
-  tremoloLfo: OscillatorNode;
-  tremoloLfoGain: GainNode;
+  fifthOsc: OscillatorNode;
+  fifthGain: GainNode;
+  rumbleLfo: OscillatorNode;
+  rumbleGain: GainNode;
   lastFreq: number;
   lastMismatch: boolean;
   isStopping: boolean;
@@ -780,7 +767,14 @@ class GameAudio {
     this.effects.speak(ctx, this.shipVoiceInput, line);
   }
 
+  private dialoguePlayCount = 0;
+
+  getDialoguePlayCount() {
+    return this.dialoguePlayCount;
+  }
+
   sayDialogue(clip: DialogueClip, channel: DialogueChannel) {
+    this.dialoguePlayCount++;
     const ctx = this.ensure();
     if (!ctx || !this.voiceGain || this.voiceVolume === 0) return;
     if (ctx.state === 'suspended') void ctx.resume().catch(() => {});
@@ -1838,13 +1832,21 @@ class GameAudio {
 
   // --- HYBRID RHYTHMIC PULSING MINING LASER AUDIO PIPELINE ---
   private getLaserBaseHz(laserFreq: number): number {
-    return laserFreq === 1 ? 82.41 : laserFreq === 3 ? 116.54 : 98.0;
+    // Deep warm EVE-style sub-harmonic roots (A1 / C2 / D2) so nothing buzzes in the mid/high band
+    return laserFreq === 1 ? 55.0 : laserFreq === 3 ? 73.42 : 65.41;
   }
 
   startMiningLaserHum(laserFreq = 2, rockFreq = 2) {
     const isPlaying = this.effects.has('mining');
-    this.playEffect('laser-loop', {channel: 'mining', loop: true, volume: 0.14});
-    if (!isPlaying) this.playEffect('laser-start', {channel: 'mining-start', volume: 0.42});
+    this.playEffect('laser-loop', {
+      channel: 'mining',
+      loop: true,
+      volume: 0.42,
+      delay: isPlaying ? 0 : 0.12,
+    });
+    if (!isPlaying) {
+      this.playEffect('laser-start', {channel: 'mining-start', volume: 0.46});
+    }
 
     const ctx = this.ensure();
     if (!ctx || this.sfxMuted || this.sfxVolume === 0) return;
@@ -1864,7 +1866,7 @@ class GameAudio {
           Math.max(0.001, this.miningSession.masterGain.gain.value),
           now,
         );
-        this.miningSession.masterGain.gain.linearRampToValueAtTime(1.0, now + 0.1);
+        this.miningSession.masterGain.gain.linearRampToValueAtTime(1.0, now + 0.18);
       }
       this.updateMiningLaserProgress(0, laserFreq, rockFreq);
       return;
@@ -1873,177 +1875,80 @@ class GameAudio {
     const baseHz = this.getLaserBaseHz(laserFreq);
     const isMismatch = laserFreq !== rockFreq;
 
-    // Warm industrial bandpass/lowpass sculpting (keeps 55 Hz+ sub-thrum intact!)
-    const hpFilter = ctx.createBiquadFilter();
-    hpFilter.type = 'highpass';
-    hpFilter.frequency.setValueAtTime(52, now);
-
+    // Gentle warm low-pass ceiling (280 Hz, Q = 0.7) — zero harsh resonance or mid/high whine
     const lpFilter = ctx.createBiquadFilter();
     lpFilter.type = 'lowpass';
-    lpFilter.frequency.setValueAtTime(3800, now);
-
-    hpFilter.connect(lpFilter);
+    lpFilter.frequency.setValueAtTime(isMismatch ? 330 : 260, now);
+    lpFilter.Q.setValueAtTime(0.7, now);
     lpFilter.connect(miningOut);
 
-    // Rhythmic 1.25 Hz industrial pulse VCA (deep surging electromagnetic cadence)
-    const tremoloGain = ctx.createGain();
-    tremoloGain.gain.setValueAtTime(0.56, now);
-    tremoloGain.connect(hpFilter);
+    // Slow, soothing EVE-style ~0.38 Hz (~2.6s period) electromagnetic breathing swell
+    const swellGain = ctx.createGain();
+    swellGain.gain.setValueAtTime(0.78, now);
+    swellGain.connect(lpFilter);
 
-    const tremoloLfo = ctx.createOscillator();
-    tremoloLfo.type = 'sine';
-    tremoloLfo.frequency.setValueAtTime(1.25, now);
-    // Start LFO at -PI/4 phase equivalent via slight initial rise
-    const tremoloLfoGain = ctx.createGain();
-    tremoloLfoGain.gain.setValueAtTime(0.36, now);
-    tremoloLfo.connect(tremoloLfoGain);
-    tremoloLfoGain.connect(tremoloGain.gain);
+    const swellLfo = ctx.createOscillator();
+    swellLfo.type = 'sine';
+    swellLfo.frequency.setValueAtTime(0.38, now);
 
-    // Mistuned plasma-arc sputter modulator (9.5 Hz)
-    const sputterLfo = ctx.createOscillator();
-    sputterLfo.type = 'sawtooth';
-    sputterLfo.frequency.setValueAtTime(9.5, now);
+    const swellLfoGain = ctx.createGain();
+    swellLfoGain.gain.setValueAtTime(0.16, now);
+    swellLfo.connect(swellLfoGain);
+    swellLfoGain.connect(swellGain.gain);
 
-    const sputterGain = ctx.createGain();
-    sputterGain.gain.setValueAtTime(isMismatch ? 0.16 : 0.0, now);
-    sputterLfo.connect(sputterGain);
-    sputterGain.connect(tremoloGain.gain);
+    // Low-frequency magnetic flutter ONLY when frequency is mistuned (5.2 Hz subtle rumble, never shrill)
+    const rumbleLfo = ctx.createOscillator();
+    rumbleLfo.type = 'sine';
+    rumbleLfo.frequency.setValueAtTime(5.2, now);
 
-    // Master laser envelope
+    const rumbleGain = ctx.createGain();
+    rumbleGain.gain.setValueAtTime(isMismatch ? 0.10 : 0.0, now);
+    rumbleLfo.connect(rumbleGain);
+    rumbleGain.connect(swellGain.gain);
+
+    // Smooth master fade-in (0.28s) so turret ignition blooms naturally without clicking
     const masterGain = ctx.createGain();
     masterGain.gain.setValueAtTime(0.001, now);
-    masterGain.gain.exponentialRampToValueAtTime(1.0, now + 0.08);
-    masterGain.connect(tremoloGain);
+    masterGain.gain.linearRampToValueAtTime(1.0, now + 0.28);
+    masterGain.connect(swellGain);
 
-    // 1. Ignition capacitor charge sweep (220 Hz -> 680 Hz over 0.24s)
-    const startupOsc = ctx.createOscillator();
-    startupOsc.type = 'sine';
-    startupOsc.frequency.setValueAtTime(220, now);
-    startupOsc.frequency.exponentialRampToValueAtTime(680, now + 0.24);
-
-    const startupGain = ctx.createGain();
-    startupGain.gain.setValueAtTime(0.16, now);
-    startupGain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
-    startupOsc.connect(startupGain);
-    startupGain.connect(masterGain);
-    startupOsc.start(now);
-    startupOsc.stop(now + 0.25);
-
-    // 2. Deep industrial sub-bass thrum
+    // Warm sub-bass fundamental (sine)
     const subOsc = ctx.createOscillator();
     subOsc.type = 'sine';
     subOsc.frequency.setValueAtTime(baseHz, now);
 
     const subGain = ctx.createGain();
-    subGain.gain.setValueAtTime(0.22, now);
+    subGain.gain.setValueAtTime(0.095, now);
     subOsc.connect(subGain);
     subGain.connect(masterGain);
+
+    // Soft fifth harmonic warmth (triangle, gently rolled off by the 260 Hz lowpass)
+    const fifthOsc = ctx.createOscillator();
+    fifthOsc.type = 'triangle';
+    fifthOsc.frequency.setValueAtTime(baseHz * 1.498, now);
+
+    const fifthGain = ctx.createGain();
+    fifthGain.gain.setValueAtTime(0.052, now);
+    fifthOsc.connect(fifthGain);
+    fifthGain.connect(masterGain);
+
     subOsc.start(now);
-
-    // 3. Dual harmonic laser resonators swept by the 1.25 Hz pulse LFO
-    const sawOsc = ctx.createOscillator();
-    sawOsc.type = 'sawtooth';
-    sawOsc.frequency.setValueAtTime(baseHz * 2, now);
-
-    const sqrOsc = ctx.createOscillator();
-    sqrOsc.type = 'triangle';
-    sqrOsc.frequency.setValueAtTime(baseHz * 3, now);
-
-    const coreFilter = ctx.createBiquadFilter();
-    coreFilter.type = 'lowpass';
-    coreFilter.frequency.setValueAtTime(560, now);
-    coreFilter.Q.setValueAtTime(3.2, now);
-
-    const pulseFilterDepth = ctx.createGain();
-    pulseFilterDepth.gain.setValueAtTime(420, now);
-    tremoloLfo.connect(pulseFilterDepth);
-    pulseFilterDepth.connect(coreFilter.frequency);
-
-    const coreGain = ctx.createGain();
-    coreGain.gain.setValueAtTime(0.20, now);
-
-    sawOsc.connect(coreFilter);
-    sqrOsc.connect(coreFilter);
-    coreFilter.connect(coreGain);
-    coreGain.connect(masterGain);
-
-    sawOsc.start(now);
-    sqrOsc.start(now);
-
-    // 4. Focused beam harmonic shimmer
-    const shimmerOsc = ctx.createOscillator();
-    shimmerOsc.type = 'sine';
-    shimmerOsc.frequency.setValueAtTime(baseHz * 6, now);
-
-    const shimmerLfo = ctx.createOscillator();
-    shimmerLfo.type = 'sine';
-    shimmerLfo.frequency.setValueAtTime(4.8, now);
-
-    const shimmerLfoGain = ctx.createGain();
-    shimmerLfoGain.gain.setValueAtTime(14.0, now);
-    shimmerLfo.connect(shimmerLfoGain);
-    shimmerLfoGain.connect(shimmerOsc.frequency);
-
-    const shimmerGain = ctx.createGain();
-    shimmerGain.gain.setValueAtTime(0.035, now);
-
-    shimmerOsc.connect(shimmerGain);
-    shimmerGain.connect(masterGain);
-
-    // 5. Thermal rock-cutting sizzle (brighter & rougher if mistuned)
-    const bufLen = Math.floor(ctx.sampleRate * 2.0);
-    const noiseBuffer = ctx.createBuffer(1, bufLen, ctx.sampleRate);
-    const data = noiseBuffer.getChannelData(0);
-    for (let i = 0; i < bufLen; i++) {
-      data[i] = Math.random() * 2 - 1;
-    }
-    const crackleSource = ctx.createBufferSource();
-    crackleSource.buffer = noiseBuffer;
-    crackleSource.loop = true;
-
-    const crackleFilter = ctx.createBiquadFilter();
-    crackleFilter.type = 'bandpass';
-    crackleFilter.frequency.setValueAtTime(isMismatch ? 2900 : 1850, now);
-    crackleFilter.Q.setValueAtTime(isMismatch ? 1.4 : 2.2, now);
-
-    const crackleGain = ctx.createGain();
-    crackleGain.gain.setValueAtTime(isMismatch ? 0.085 : 0.038, now);
-
-    crackleSource.connect(crackleFilter);
-    crackleFilter.connect(crackleGain);
-    crackleGain.connect(masterGain);
-
-    tremoloLfo.start(now);
-    sputterLfo.start(now);
-    shimmerLfo.start(now);
-    shimmerOsc.start(now);
-    crackleSource.start(now);
+    fifthOsc.start(now);
+    swellLfo.start(now);
+    rumbleLfo.start(now);
 
     this.miningSession = {
       masterGain,
-      tremoloGain,
-      hpFilter,
+      swellGain,
+      swellLfo,
+      swellLfoGain,
       lpFilter,
-      startupOsc,
-      startupGain,
       subOsc,
       subGain,
-      sawOsc,
-      sqrOsc,
-      coreFilter,
-      coreGain,
-      pulseFilterDepth,
-      shimmerOsc,
-      shimmerLfo,
-      shimmerLfoGain,
-      shimmerGain,
-      sputterLfo,
-      sputterGain,
-      crackleSource,
-      crackleFilter,
-      crackleGain,
-      tremoloLfo,
-      tremoloLfoGain,
+      fifthOsc,
+      fifthGain,
+      rumbleLfo,
+      rumbleGain,
       lastFreq: laserFreq,
       lastMismatch: isMismatch,
       isStopping: false,
@@ -2052,41 +1957,33 @@ class GameAudio {
 
   updateMiningLaserProgress(progress: number, laserFreq = 2, rockFreq = 2, cycleSec = 10) {
     const p = Math.max(0, Math.min(1.0, progress));
-    this.effects.setVolume('mining', 0.13 + p * 0.10);
+    this.effects.setVolume('mining', 0.38 + p * 0.10);
     if (!this.miningSession || this.miningSession.isStopping || !this.ctx) return;
     const now = this.ctx.currentTime;
     const session = this.miningSession;
 
-    // Match LFO pulse rate to the visual beam's pulse clock
-    const rateScale = Math.max(1.0, Math.min(1.32, 10 / Math.max(5, cycleSec)));
-    session.tremoloLfo.frequency.setTargetAtTime(1.25 * rateScale, now, 0.08);
+    const rateScale = Math.max(0.9, Math.min(1.2, 10 / Math.max(5, cycleSec)));
+    session.swellLfo.frequency.setTargetAtTime(0.38 * rateScale, now, 0.12);
 
-    // Retune harmonic resonators smoothly when player switches Frequency 1 / 2 / 3
     if (session.lastFreq !== laserFreq) {
       session.lastFreq = laserFreq;
       const baseHz = this.getLaserBaseHz(laserFreq);
-      session.subOsc.frequency.setTargetAtTime(baseHz, now, 0.06);
-      session.sawOsc.frequency.setTargetAtTime(baseHz * 2, now, 0.06);
-      session.sqrOsc.frequency.setTargetAtTime(baseHz * 3, now, 0.06);
-      session.shimmerOsc.frequency.setTargetAtTime(baseHz * 6, now, 0.06);
+      session.subOsc.frequency.setTargetAtTime(baseHz, now, 0.12);
+      session.fifthOsc.frequency.setTargetAtTime(baseHz * 1.498, now, 0.12);
     }
 
     const isMismatch = laserFreq !== rockFreq;
     if (session.lastMismatch !== isMismatch) {
       session.lastMismatch = isMismatch;
-      session.sputterGain.gain.setTargetAtTime(isMismatch ? 0.16 : 0.0, now, 0.06);
-      session.crackleFilter.frequency.setTargetAtTime(isMismatch ? 2900 : 1850, now, 0.08);
+      session.rumbleGain.gain.setTargetAtTime(isMismatch ? 0.10 : 0.0, now, 0.10);
     }
 
-    // Subtle harmonic crescendo & rock-cutting sizzle across the cycle
-    session.coreFilter.frequency.setTargetAtTime(540 + p * 220, now, 0.10);
-    const crackleBase = isMismatch ? 0.08 : 0.035;
-    session.crackleGain.gain.setTargetAtTime(crackleBase + p * 0.045, now, 0.08);
+    session.lpFilter.frequency.setTargetAtTime((isMismatch ? 320 : 250) + p * 45, now, 0.15);
   }
 
   stopMiningLaserHum() {
     this.effects.stop('mining-start');
-    this.effects.stop('mining', 0.24);
+    this.effects.stop('mining', 0.36);
     if (!this.miningSession || !this.ctx) return;
     if (this.miningSession.isStopping) return;
 
@@ -2094,80 +1991,50 @@ class GameAudio {
     session.isStopping = true;
     const now = this.ctx.currentTime;
 
-    // Pitch multipliers ramp down by x0.78 over 0.25s, gain fades to 0 over 0.25s
     session.masterGain.gain.cancelScheduledValues(now);
     const curGain = Math.max(0.001, session.masterGain.gain.value);
     session.masterGain.gain.setValueAtTime(curGain, now);
-    session.masterGain.gain.linearRampToValueAtTime(0.0001, now + 0.25);
+    session.masterGain.gain.linearRampToValueAtTime(0.0001, now + 0.34);
 
     try {
       session.subOsc.frequency.cancelScheduledValues(now);
       session.subOsc.frequency.setValueAtTime(session.subOsc.frequency.value, now);
       session.subOsc.frequency.exponentialRampToValueAtTime(
-        Math.max(20, session.subOsc.frequency.value * 0.78),
-        now + 0.25,
+        Math.max(24, session.subOsc.frequency.value * 0.82),
+        now + 0.34,
       );
 
-      session.sawOsc.frequency.cancelScheduledValues(now);
-      session.sawOsc.frequency.setValueAtTime(session.sawOsc.frequency.value, now);
-      session.sawOsc.frequency.exponentialRampToValueAtTime(
-        Math.max(20, session.sawOsc.frequency.value * 0.78),
-        now + 0.25,
-      );
-
-      session.sqrOsc.frequency.cancelScheduledValues(now);
-      session.sqrOsc.frequency.setValueAtTime(session.sqrOsc.frequency.value, now);
-      session.sqrOsc.frequency.exponentialRampToValueAtTime(
-        Math.max(20, session.sqrOsc.frequency.value * 0.78),
-        now + 0.25,
-      );
-
-      session.shimmerOsc.frequency.cancelScheduledValues(now);
-      session.shimmerOsc.frequency.setValueAtTime(session.shimmerOsc.frequency.value, now);
-      session.shimmerOsc.frequency.exponentialRampToValueAtTime(
-        Math.max(20, session.shimmerOsc.frequency.value * 0.78),
-        now + 0.25,
+      session.fifthOsc.frequency.cancelScheduledValues(now);
+      session.fifthOsc.frequency.setValueAtTime(session.fifthOsc.frequency.value, now);
+      session.fifthOsc.frequency.exponentialRampToValueAtTime(
+        Math.max(30, session.fifthOsc.frequency.value * 0.82),
+        now + 0.34,
       );
     } catch (_) {}
 
     session.stopTimeout = setTimeout(() => {
       try {
         session.subOsc.stop();
-        session.sawOsc.stop();
-        session.sqrOsc.stop();
-        session.shimmerOsc.stop();
-        session.shimmerLfo.stop();
-        session.tremoloLfo.stop();
-        session.sputterLfo.stop();
-        session.crackleSource.stop();
+        session.fifthOsc.stop();
+        session.swellLfo.stop();
+        session.rumbleLfo.stop();
 
         session.subOsc.disconnect();
         session.subGain.disconnect();
-        session.sawOsc.disconnect();
-        session.sqrOsc.disconnect();
-        session.coreFilter.disconnect();
-        session.coreGain.disconnect();
-        session.pulseFilterDepth.disconnect();
-        session.shimmerOsc.disconnect();
-        session.shimmerLfo.disconnect();
-        session.shimmerLfoGain.disconnect();
-        session.shimmerGain.disconnect();
-        session.sputterLfo.disconnect();
-        session.sputterGain.disconnect();
-        session.crackleSource.disconnect();
-        session.crackleFilter.disconnect();
-        session.crackleGain.disconnect();
+        session.fifthOsc.disconnect();
+        session.fifthGain.disconnect();
+        session.rumbleLfo.disconnect();
+        session.rumbleGain.disconnect();
+        session.swellLfo.disconnect();
+        session.swellLfoGain.disconnect();
+        session.swellGain.disconnect();
         session.masterGain.disconnect();
-        session.tremoloGain.disconnect();
-        session.tremoloLfo.disconnect();
-        session.tremoloLfoGain.disconnect();
-        session.hpFilter.disconnect();
         session.lpFilter.disconnect();
       } catch (_) {}
       if (this.miningSession === session) {
         this.miningSession = null;
       }
-    }, 260);
+    }, 360);
   }
 
   playMiningCycleComplete() {

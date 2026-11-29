@@ -18,6 +18,7 @@ export type CorridorActorId = 'captain' | 'vance' | 'osk' | 'lin';
 export interface CorridorCharacterOptions {
   actorId?: CorridorActorId;
   isSpeaking?: boolean;
+  forcedFrame?: number;
 }
 
 export class SpriteRenderer {
@@ -177,6 +178,43 @@ export function selectCorridorIdleFrame(
   if (totalFrames <= 1) return 0;
   const t = Math.max(0, idleTime);
 
+  if (actorId === 'vance' && totalFrames >= 10) {
+    // 0: neutral, 1: glance right, 2: smirk+glance, 3: relaxed smirk, 4: datapad,
+    // 5: folded arms, 6: blink, 7: tired yawn, 8: thirsty drink, 9: hungry snack
+    const c = t % 34.0;
+    if (
+      isInWindows(c, [
+        [1.85, 1.98],
+        [4.38, 4.50],
+        [7.80, 7.92],
+        [9.80, 9.92],
+        [10.06, 10.18],
+        [14.08, 14.20],
+        [17.80, 17.92],
+        [20.90, 21.03],
+        [25.10, 25.23],
+        [29.40, 29.53],
+        [32.80, 32.93],
+      ])
+    ) {
+      return 6;
+    }
+    if (c >= 4.50 && c < 7.80) return 4; // Check station manifest datapad
+    if (c >= 14.20 && c < 17.80) return 5; // Fold arms with raised eyebrow
+    if (c >= 21.20 && c < 24.40) return 8; // Take a drink from station thermos
+    if (c >= 25.50 && c < 28.80) return 9; // Bite of frontier ration bar
+    if (c >= 29.70 && c < 32.60) return 7; // Tired shift yawn & back stretch
+    if (isSpeaking) {
+      const talkSlot = Math.floor(t * 1.15) % 4;
+      return talkSlot === 1 ? 2 : talkSlot === 3 ? 3 : 0;
+    }
+    if (c >= 2.20 && c < 3.70) return 1;
+    if (c >= 10.60 && c < 12.30) return 2;
+    if (c >= 12.30 && c < 13.80) return 3;
+    if (c >= 18.40 && c < 20.10) return 1;
+    return 0;
+  }
+
   if (actorId === 'vance' && totalFrames >= 7) {
     // 0: neutral, 1: glance right, 2: smirk+glance, 3: relaxed smirk, 4: datapad, 5: folded arms, 6: blink
     const c = t % 22.0;
@@ -295,9 +333,11 @@ export function drawCorridorCharacter(
   const totalFrames = is512Cell ? Math.max(1, Math.floor(img.naturalWidth / 512)) : 1;
   const actorId = options?.actorId;
   const activeFrame =
-    !isWalking && actorId
-      ? selectCorridorIdleFrame(actorId, idleTime, totalFrames, Boolean(options?.isSpeaking))
-      : frameIndexClamp(frameIndex, totalFrames);
+    options?.forcedFrame !== undefined
+      ? frameIndexClamp(options.forcedFrame, totalFrames)
+      : !isWalking && actorId
+        ? selectCorridorIdleFrame(actorId, idleTime, totalFrames, Boolean(options?.isSpeaking))
+        : frameIndexClamp(frameIndex, totalFrames);
 
   const sx = is512Cell ? activeFrame * 512 : 0;
   const sy = 0;
