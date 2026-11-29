@@ -13,6 +13,48 @@ Format, checked by `node dev/lessons.mjs --check`. A field's text may go on over
 - Status: open | promoted to PLAYBOOK "<section>" | closed: <why the rule no longer holds>
 ```
 
+## 2026-11-28: Leaving a mistuned mining test at d=2 shattered the asteroid in 5.1s under 1000ms poll backoff
+- What went wrong: tests/warp-mining-fx.spec.ts:71 failed once under full 4-worker load with "Asteroid shattered" when the nearest rock rolled FREQ 3 while the laser started at FREQ 1 (d=2).
+- Why: App.tsx:18857 accumulates strain at 16*(1+heat/100)/s at d=2 (~5.1s to 100%), while expect.poll backed off to 1000ms intervals during auto-approach and tuneLaser took two 250ms+ IPC steps while firing.
+- Rule going forward: when testing mistuned mining visuals or heat on a non-protected rock, pre-set the laser to d=1 (|laser-rock| === 1) while off and pass short poll intervals ([100, 200]) before tuning back to d=0.
+- Evidence: task-1567 test-failed-1.png ("Asteroid shattered", FREQ 3/3) vs App.tsx:18854-18858.
+- Status: open
+
+## 2026-11-28: Grepping only keyboard.press('d') when moving the Drones hotkey missed pressUntil(page, 'd') in lategame.spec.ts
+- What went wrong: four drone tests in tests/lategame.spec.ts failed on the full suite run because deployDrone and bandwidth still called pressUntil(page, 'd', ...) after Drones moved from [D] to [B].
+- Why: the pre-test grep searched for keyboard.press('d') instead of grepping for the panel's rendered heading ('DRONE CONTROL BAY') across tests/.
+- Rule going forward: when changing a screen or panel's hotkey, grep tests/ for that panel's rendered heading as well as keyboard.press('<oldKey>') so wrapper helpers like pressUntil are updated too.
+- Evidence: task-1539 failures at tests/lategame.spec.ts:498 and 516 vs Select-String -Path 'tests/*' -Pattern 'DRONE CONTROL BAY'.
+- Status: open
+
+## 2026-11-28: Guessing 'WARP DESTINATIONS' instead of reading warpTo() failed the space panel toggle test
+- What went wrong: tests/space.spec.ts failed at panel on m expecting getByText('WARP DESTINATIONS') whereas the warp modal heading is 'Warp to…'.
+- Why: the warp panel heading was written from memory instead of checking warpTo() in tests/helpers.ts:121 (PLAYBOOK "Text assertions").
+- Rule going forward: check existing helpers or rendered text in tests/helpers.ts before writing any panel heading assertion.
+- Evidence: task-1492 failure at tests/space.spec.ts:184 vs tests/helpers.ts:121.
+- Status: open
+
+## 2026-11-28: Cancelling npm run lint at 30 seconds mistook a 43-second Windows scan for a hang
+- What went wrong: three npm run lint tasks were cancelled after 20 to 32 seconds assuming oxlint had hung on stdin or sandbox threads, whereas an earlier completed run in task-105 showed oxlint takes 43 seconds on this workspace on Windows.
+- Why: TESTING.md's "under a second" parenthetical was taken literally instead of checking prior task timing in transcript.jsonl before killing a running linter.
+- Rule going forward: give npm run lint at least 90 seconds to complete on Windows before suspecting a hang, and check prior run durations in the transcript before cancelling.
+- Evidence: transcript.jsonl step 120 task-105 ("Finished in 43.0s on 80 files with 121 rules using 16 threads").
+- Status: open
+
+## 2026-11-28: Overwriting a spec with write_file turned its line endings from CRLF to LF
+- What went wrong: rewriting tests/tutorial.spec.ts with write_file changed its working-tree line endings from w/crlf to w/lf.
+- Why: write_file writes the literal string's LF newlines instead of preserving the existing file's CRLF convention.
+- Rule going forward: after overwriting a tracked .ts, .tsx or .md file with write_file, normalize it back to CRLF and confirm with git ls-files --eol before running tests or committing.
+- Evidence: git ls-files --eol tests/tutorial.spec.ts reported i/lf w/lf after write_file.
+- Status: open
+
+## 2026-11-28: Adding retroThrust to playerRef missed the full object reset in handleRestartRun
+- What went wrong: adding retroThrust: false to playerRef's initial literal failed tsc at App.tsx:9009 where playerRef.current is reassigned to a fresh object literal on run reset.
+- Why: only const playerRef = useRef({ was searched before editing, missing playerRef.current = { reassignments.
+- Rule going forward: when adding a field to a ref object in App.tsx, grep for <refName>.current = as well as const <refName> = before editing.
+- Evidence: step 1280 typecheck error TS2741 at App.tsx(9009,7).
+- Status: open
+
 ## 2026-11-28: Corridor E-key test polled corridor().captain.x instead of corridor().captainX
 - What went wrong: tests/station.spec.ts and scratch/capture-bugs-tutorial.mjs timed out polling window.__DEEP_BELT_PROBE__.corridor()?.captain?.x <= 315 because corridor() spreads lastRenderedCorridorRef.current with flat numeric field captainX, not a nested captain object.
 - Why: the probe property name was guessed from player() instead of reading lastRenderedCorridorRef in App.tsx before writing the assertion.
