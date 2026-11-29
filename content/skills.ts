@@ -2,7 +2,8 @@
 // and prerequisites. Training time is the level's time × rank, so the four
 // existing skills, all rank 1, keep their times. A new skill is a new entry here.
 //
-// The bonus each level gives stays in App.tsx's SKILL_DEFINITIONS for now.
+// The newer skills' bonus formulas are below; each skill's card text, which shows the bonus at a
+// level, is in content/skill-cards.ts (step 54).
 
 export type SkillId = 'mining' | 'laserTuning' | 'lowProfile' | 'gunnery' | 'chargeControl' | 'shieldOp' | 'boosterEfficiency' | 'armorLayering' | 'armorMending' | 'navigation' | 'cargoTrim' | 'haulerPiloting' | 'industrialPiloting' | 'commandPiloting' | 'refining' | 'droneOperation' | 'exoticPacking' | 'signalAnalysis' | 'signalRecovery';
 export type SkillCategory = 'Extraction' | 'Gunnery' | 'Defense' | 'Navigation' | 'Industry' | 'Science';
