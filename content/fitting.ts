@@ -94,6 +94,21 @@ export function fittedWith(fitted: Slots, stat: StatId): ModuleDef | null {
   return null;
 }
 
+/** A fitted weapon and the slot it sits in. */
+export interface FittedWeapon {
+  slot: number;
+  def: ModuleDef;
+}
+
+/**
+ * Every fitted weapon, in slot order (design/content-tree.md 4.6.1: a Gunship fits two).
+ * A weapon is a module with a damage stat, as for `fittedWith(fitted, 'damage')`, which
+ * is always the first of these.
+ */
+export function fittedWeapons(fitted: Slots): FittedWeapon[] {
+  return fitted.flatMap((id, slot) => (id && MODULES[id].stats.damage !== undefined ? [{slot, def: MODULES[id]}] : []));
+}
+
 /** A stat added up over the fitted modules, such as the hold space they give. */
 export function fittedTotal(fitted: Slots, stat: StatId): number {
   return fitted.reduce((sum, id) => sum + (id ? (MODULES[id].stats[stat] ?? 0) : 0), 0);
