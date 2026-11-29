@@ -13,6 +13,20 @@ Format, checked by `node dev/lessons.mjs --check`. A field's text may go on over
 - Status: open | promoted to PLAYBOOK "<section>" | closed: <why the rule no longer holds>
 ```
 
+## 2026-11-29: The lessons gate never saw long Lessons checked lines and let the first of two calls through
+- What went wrong: in one session no "Lessons checked:" line reached the transcript, so the gate could not see it, while a Write of .github/CODEOWNERS before any such line got past the gate unchecked.
+- Why: Claude Code left out of the session .jsonl every mid-turn text block longer than about 200 characters (the longest kept was 180, the shortest dropped about 230; text that ends a turn is kept at any length). And the first tool call of a message holding several calls runs its PreToolUse hook before that call's record is on disk, so lessons-gate.mjs (0.4.0) waits its 300 ms (POLL_FOR), finds no record and lets the call through at line 1618.
+- Rule going forward: write each "Lessons checked:" line as its own short text block under 150 characters, one or two titles per line, repeating the line as needed; send each edit, commit or push the gate covers as the only tool call in its message.
+- Evidence: hooks/lessons-gate.mjs lines 41 (POLL_FOR) and 1618 in cptjamestiberiouskirk-pixel/lessons-learned at ef7c97d (v0.4.0); a git commit with nothing staged was denied when sent alone and passed as the first of two calls; both gaps reported to Claude Code through /bug on 2026-11-29.
+- Status: open
+
+## 2026-11-29: A gate probe used git commit --dry-run, which the gate exempts
+- What went wrong: to test whether the lessons gate runs, a git commit --dry-run was sent; it passed, and the pass was first read as the gate not running.
+- Why: the probe was chosen before reading walk() in lessons-gate.mjs, which skips --dry-run, -h and --help on purpose (line 990).
+- Rule going forward: before probing a hook or gate, read the code that classifies the probe's input, and pick an input it treats as the real case but that changes nothing (a git commit with nothing staged).
+- Evidence: hooks/lessons-gate.mjs line 990 in cptjamestiberiouskirk-pixel/lessons-learned at ef7c97d (v0.4.0); the dry-run passed and a plain git commit with nothing staged was denied.
+- Status: open
+
 ## 2026-11-28: Replacing the in-flight hardpoint icon loop left drawModuleCanvasGlyph unused and failed oxlint
 - What went wrong: npm run lint reported Function 'drawModuleCanvasGlyph' is declared but never used at App.tsx:2926 after replacing the 13px hardpoint badge loop with drawShipFittedUtilityModules.
 - Why: only the call site inside drawSpaceScene was removed without grepping App.tsx for other references to drawModuleCanvasGlyph.
