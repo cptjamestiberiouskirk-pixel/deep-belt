@@ -1,0 +1,7 @@
+# Files that set how agents work in this repo. GitHub asks the owner below to review
+# any pull request that changes them. Neither the "protect main" ruleset nor the main
+# branch protection requires code-owner review, so a direct push to main is not blocked.
+/AGENTS.md @cptjamestiberiouskirk-pixel
+/CLAUDE.md @cptjamestiberiouskirk-pixel
+/LESSONS.md @cptjamestiberiouskirk-pixel
+/PLAYBOOK.md @cptjamestiberiouskirk-pixel
