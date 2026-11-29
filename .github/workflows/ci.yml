@@ -36,14 +36,16 @@ jobs:
           path: dist
 
   test:
-    name: Play-test in a browser (shard ${{ matrix.shard }} of 3)
+    name: Play-test in a browser (shard ${{ matrix.shard }} of 5)
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    # The suite took 23-27 minutes in one job; three shards run it in about a third of that.
+    # Playwright splits shards by test count in file order, not by duration, so
+    # the slow specs bunch up: on 3 shards one took 27 of its 30 minutes
+    # (run 46230809349, the others 11 and 15). Five shards keep each well under.
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4, 5]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -53,7 +55,7 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       # Builds the game, serves the build, and plays it with Playwright.
-      - run: npm test -- --shard=${{ matrix.shard }}/3
+      - run: npm test -- --shard=${{ matrix.shard }}/5
       - if: failure()
         uses: actions/upload-artifact@v7
         with:
