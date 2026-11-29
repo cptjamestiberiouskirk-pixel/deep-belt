@@ -549,6 +549,8 @@ export const useInput = (
  * gameAudio.toggleMute().
  */
 
+export type MiningLensAudioId = 'silicateLens' | 'metallicLens' | 'exoticLens' | null;
+
 interface Beat {
   ctx: AudioContext;
   out: GainNode;
@@ -618,6 +620,37 @@ class GameAudio {
 
   // Continuous sound references
   private miningSession: MiningLaserSession | null = null;
+  private miningAudioState: {
+    active: boolean;
+    minerTier: 1 | 2 | 3;
+    fittedLens: MiningLensAudioId;
+    laserFreq: number;
+    rockFreq: number;
+    mismatch: boolean;
+    droneActive: boolean;
+    loopCue: EffectCue | null;
+    startCue: EffectCue | null;
+    lensCue: EffectCue | null;
+    mismatchCue: EffectCue | null;
+    droneCue: EffectCue | null;
+    lastStopCue: EffectCue | null;
+    stopCount: number;
+  } = {
+    active: false,
+    minerTier: 1,
+    fittedLens: null,
+    laserFreq: 2,
+    rockFreq: 2,
+    mismatch: false,
+    droneActive: false,
+    loopCue: null,
+    startCue: null,
+    lensCue: null,
+    mismatchCue: null,
+    droneCue: null,
+    lastStopCue: null,
+    stopCount: 0,
+  };
 
   private hullHumGain: GainNode | null = null;
   private hullHumOsc: OscillatorNode | null = null;
@@ -1836,17 +1869,149 @@ class GameAudio {
     return laserFreq === 1 ? 55.0 : laserFreq === 3 ? 73.42 : 65.41;
   }
 
-  startMiningLaserHum(laserFreq = 2, rockFreq = 2) {
-    const isPlaying = this.effects.has('mining');
-    this.playEffect('laser-loop', {
+  private getLaserFreqRate(laserFreq: number): number {
+    return laserFreq === 1 ? 0.95 : laserFreq === 3 ? 1.06 : 1.0;
+  }
+
+  private resolveMinerTierCues(minerTier: number): {
+    tier: 1 | 2 | 3;
+    startCue: EffectCue;
+    loopCue: EffectCue;
+    baseVolume: number;
+  } {
+    if (minerTier >= 3) {
+      return {
+        tier: 3,
+        startCue: 'laser-start-mk3',
+        loopCue: 'laser-loop-mk3',
+        baseVolume: 0.44,
+      };
+    }
+    if (minerTier === 2) {
+      return {
+        tier: 2,
+        startCue: 'laser-start-mk2',
+        loopCue: 'laser-loop-mk2',
+        baseVolume: 0.42,
+      };
+    }
+    return {
+      tier: 1,
+      startCue: 'laser-start',
+      loopCue: 'laser-loop',
+      baseVolume: 0.40,
+    };
+  }
+
+  private syncMiningLayers(
+    laserFreq: number,
+    rockFreq: number,
+    fittedLens: MiningLensAudioId,
+    isFreshStart: boolean,
+  ) {
+    const freqRate = this.getLaserFreqRate(laserFreq);
+    const isMismatch = laserFreq !== rockFreq;
+
+    if (fittedLens === 'exoticLens') {
+      this.miningAudioState.lensCue = 'laser-exotic-loop';
+      this.playEffect('laser-exotic-loop', {
+        channel: 'mining-lens',
+        loop: true,
+        volume: 0.24,
+        delay: isFreshStart ? 0.14 : 0,
+        playbackRate: freqRate,
+      });
+      this.effects.setRate('mining-lens', freqRate);
+    } else if (fittedLens === 'silicateLens' || fittedLens === 'metallicLens') {
+      const lensRate = (fittedLens === 'silicateLens' ? 1.04 : 0.94) * freqRate;
+      this.miningAudioState.lensCue = 'laser-lens-loop';
+      this.playEffect('laser-lens-loop', {
+        channel: 'mining-lens',
+        loop: true,
+        volume: fittedLens === 'silicateLens' ? 0.19 : 0.21,
+        delay: isFreshStart ? 0.14 : 0,
+        playbackRate: lensRate,
+      });
+      this.effects.setRate('mining-lens', lensRate);
+    } else {
+      this.miningAudioState.lensCue = null;
+      this.effects.stop('mining-lens', 0.16);
+    }
+
+    if (isMismatch) {
+      this.miningAudioState.mismatchCue = 'laser-mismatch-loop';
+      this.playEffect('laser-mismatch-loop', {
+        channel: 'mining-mismatch',
+        loop: true,
+        volume: 0.28,
+        delay: isFreshStart ? 0.08 : 0,
+        playbackRate: freqRate,
+      });
+      this.effects.setRate('mining-mismatch', freqRate);
+    } else {
+      this.miningAudioState.mismatchCue = null;
+      this.effects.stop('mining-mismatch', 0.16);
+    }
+  }
+
+  getMiningAudioState() {
+    return {...this.miningAudioState};
+  }
+
+  setExtractionDroneActive(active: boolean) {
+    if (this.miningAudioState.droneActive === active) return;
+    this.miningAudioState.droneActive = active;
+    if (active) {
+      this.miningAudioState.droneCue = 'laser-lens-loop';
+      this.playEffect('laser-lens-loop', {
+        channel: 'mining-drone',
+        loop: true,
+        volume: 0.16,
+        playbackRate: 1.12,
+      });
+    } else {
+      this.miningAudioState.droneCue = null;
+      this.effects.stop('mining-drone', 0.22);
+    }
+  }
+
+  startMiningLaserHum(
+    laserFreq = 2,
+    rockFreq = 2,
+    minerTier = 1,
+    fittedLens: MiningLensAudioId = null,
+  ) {
+    const {tier, startCue, loopCue, baseVolume} = this.resolveMinerTierCues(minerTier);
+    const freqRate = this.getLaserFreqRate(laserFreq);
+    const isMismatch = laserFreq !== rockFreq;
+    const wasActive = this.miningAudioState.active && this.effects.getCue('mining') === loopCue;
+
+    this.miningAudioState.active = true;
+    this.miningAudioState.minerTier = tier;
+    this.miningAudioState.fittedLens = fittedLens;
+    this.miningAudioState.laserFreq = laserFreq;
+    this.miningAudioState.rockFreq = rockFreq;
+    this.miningAudioState.mismatch = isMismatch;
+    this.miningAudioState.loopCue = loopCue;
+    this.miningAudioState.startCue = startCue;
+
+    this.effects.stop('mining-stop', 0.04);
+    this.playEffect(loopCue, {
       channel: 'mining',
       loop: true,
-      volume: 0.42,
-      delay: isPlaying ? 0 : 0.12,
+      volume: baseVolume,
+      delay: wasActive ? 0 : 0.12,
+      playbackRate: freqRate,
     });
-    if (!isPlaying) {
-      this.playEffect('laser-start', {channel: 'mining-start', volume: 0.46});
+    this.effects.setRate('mining', freqRate);
+    if (!wasActive) {
+      this.playEffect(startCue, {
+        channel: 'mining-start',
+        volume: 0.46,
+        playbackRate: freqRate,
+      });
     }
+    this.syncMiningLayers(laserFreq, rockFreq, fittedLens, !wasActive);
 
     const ctx = this.ensure();
     if (!ctx || this.sfxMuted || this.sfxVolume === 0) return;
@@ -1868,12 +2033,11 @@ class GameAudio {
         );
         this.miningSession.masterGain.gain.linearRampToValueAtTime(1.0, now + 0.18);
       }
-      this.updateMiningLaserProgress(0, laserFreq, rockFreq);
+      this.updateMiningLaserProgress(0, laserFreq, rockFreq, 10, minerTier, fittedLens);
       return;
     }
 
     const baseHz = this.getLaserBaseHz(laserFreq);
-    const isMismatch = laserFreq !== rockFreq;
 
     // Gentle warm low-pass ceiling (280 Hz, Q = 0.7) — zero harsh resonance or mid/high whine
     const lpFilter = ctx.createBiquadFilter();
@@ -1955,9 +2119,49 @@ class GameAudio {
     };
   }
 
-  updateMiningLaserProgress(progress: number, laserFreq = 2, rockFreq = 2, cycleSec = 10) {
+  updateMiningLaserProgress(
+    progress: number,
+    laserFreq = 2,
+    rockFreq = 2,
+    cycleSec = 10,
+    minerTier?: number,
+    fittedLens?: MiningLensAudioId,
+  ) {
     const p = Math.max(0, Math.min(1.0, progress));
-    this.effects.setVolume('mining', 0.38 + p * 0.10);
+    const effectiveTier = minerTier !== undefined ? minerTier : this.miningAudioState.minerTier;
+    const effectiveLens = fittedLens !== undefined ? fittedLens : this.miningAudioState.fittedLens;
+    const {tier, loopCue, startCue, baseVolume} = this.resolveMinerTierCues(effectiveTier);
+    const freqRate = this.getLaserFreqRate(laserFreq);
+    const isMismatch = laserFreq !== rockFreq;
+
+    if (this.miningAudioState.active) {
+      if (this.miningAudioState.minerTier !== tier) {
+        this.miningAudioState.minerTier = tier;
+        this.miningAudioState.loopCue = loopCue;
+        this.miningAudioState.startCue = startCue;
+        this.playEffect(loopCue, {
+          channel: 'mining',
+          loop: true,
+          volume: baseVolume + p * 0.10,
+          playbackRate: freqRate,
+        });
+      }
+      if (
+        this.miningAudioState.laserFreq !== laserFreq ||
+        this.miningAudioState.rockFreq !== rockFreq ||
+        this.miningAudioState.fittedLens !== effectiveLens ||
+        this.miningAudioState.mismatch !== isMismatch
+      ) {
+        this.miningAudioState.laserFreq = laserFreq;
+        this.miningAudioState.rockFreq = rockFreq;
+        this.miningAudioState.fittedLens = effectiveLens;
+        this.miningAudioState.mismatch = isMismatch;
+        this.effects.setRate('mining', freqRate);
+        this.syncMiningLayers(laserFreq, rockFreq, effectiveLens, false);
+      }
+    }
+
+    this.effects.setVolume('mining', baseVolume - 0.02 + p * 0.10);
     if (!this.miningSession || this.miningSession.isStopping || !this.ctx) return;
     const now = this.ctx.currentTime;
     const session = this.miningSession;
@@ -1972,7 +2176,6 @@ class GameAudio {
       session.fifthOsc.frequency.setTargetAtTime(baseHz * 1.498, now, 0.12);
     }
 
-    const isMismatch = laserFreq !== rockFreq;
     if (session.lastMismatch !== isMismatch) {
       session.lastMismatch = isMismatch;
       session.rumbleGain.gain.setTargetAtTime(isMismatch ? 0.10 : 0.0, now, 0.10);
@@ -1981,9 +2184,28 @@ class GameAudio {
     session.lpFilter.frequency.setTargetAtTime((isMismatch ? 320 : 250) + p * 45, now, 0.15);
   }
 
-  stopMiningLaserHum() {
+  stopMiningLaserHum(playStopVent = true) {
+    const wasActive = this.miningAudioState.active;
+    this.miningAudioState.active = false;
+    this.miningAudioState.mismatch = false;
+    this.miningAudioState.loopCue = null;
+    this.miningAudioState.lensCue = null;
+    this.miningAudioState.mismatchCue = null;
+
     this.effects.stop('mining-start');
-    this.effects.stop('mining', 0.36);
+    this.effects.stop('mining', 0.32);
+    this.effects.stop('mining-lens', 0.24);
+    this.effects.stop('mining-mismatch', 0.18);
+
+    if (wasActive && playStopVent) {
+      this.miningAudioState.lastStopCue = 'laser-stop';
+      this.miningAudioState.stopCount += 1;
+      this.playEffect('laser-stop', {
+        channel: 'mining-stop',
+        volume: 0.34,
+        playbackRate: this.getLaserFreqRate(this.miningAudioState.laserFreq),
+      });
+    }
     if (!this.miningSession || !this.ctx) return;
     if (this.miningSession.isStopping) return;
 

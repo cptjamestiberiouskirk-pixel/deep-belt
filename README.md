@@ -17,6 +17,7 @@ The game plays with keyboard and mouse, or touch, in landscape orientation.
 | Input | Action |
 | --- | --- |
 | `W` `A` `S` `D` or arrow keys | Thrust, turn, brake and reverse |
+| Mouse wheel | Zoom camera in and out (`0.45x`–`6.0x`); middle-click or click `ZOOM` pill to reset |
 | Left-click empty space | Fly to that point |
 | Left-click an object, or `Tab` | Select a target; `Tab` cycles the nearest ones |
 | `L` | Lock the selected target |

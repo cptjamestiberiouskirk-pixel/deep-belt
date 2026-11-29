@@ -114,6 +114,24 @@ import {
   spawnYieldOreChunks,
   updateMiningVisuals,
 } from './utils/mining-visuals';
+import {
+  HULL_MOUNT_PROFILES,
+  SPACE_ZOOM_DEFAULT,
+  clampSpaceZoom,
+  createShipVisuals,
+  drawShipFittedUtilityModules,
+  drawShipPropulsion,
+  drawShipShieldEnvelope,
+  drawShipWeaponTurret,
+  drawTacticalZoomPip,
+  getFittedUtilityIds,
+  getFittedWeaponId,
+  getWeaponTurretWorldPos,
+  screenToWorldPoint,
+  spawnShieldImpactRipple,
+  triggerWeaponFireFx,
+  updateShipVisuals,
+} from './utils/ship-visuals';
 import {ARMOR_LAYERING_PCT, ARMOR_MENDING_HP_PER_SEC, armorMendRateAt, BASE_REFINE_OUTPUT, BOOSTER_EFFICIENCY_CUT, boosterCapAt, CARGO_TRIM_CUT, CHARGE_CONTROL_CUT, DRONE_OPERATION_CUT, droneCycleAt, PACKING_SALE_PCT, packedSalePriceAt, effectiveLoad, FERRITE_PER_TRITANIUM, freeFerriteAt, LASER_TUNING_CUT, LOW_PROFILE_FREE_FERRITE, LOW_PROFILE_MINING_CUT, maxArmorAt, minerCycleAt, miningNoticePerSec, noticeFerrite, prerequisiteText, REFINING_BONUS_PER_LEVEL, refineOutputAt, saleNotice, SCAN_BANDS, SCAN_SUCCESS_COOLDOWN_SEC, SCAN_SWEEP_RAD_PER_SEC, scanBandAt, scanLockoutSecAt, scanWindowSec, SIGNAL_ANALYSIS_WIDEN, SIGNAL_RECOVERY_CUT_SEC, SKILL_CATEGORY_ORDER, skillLevels, SKILLS, unmetPrerequisites, weaponCycleAt} from './content/skills';
 import {formatSpeed, FULL_HOLD_THRUST_CUT, flightLimits, PIXELS_PER_KM, topSpeed} from './content/flight';
 import type {ModuleDef} from './content/types';
@@ -2905,63 +2923,6 @@ const HullThumbnail = React.memo(({
   );
 });
 
-// Canvas procedural glyph fallback for installed hull modules (used when image is loading)
-function drawModuleCanvasGlyph(
-  ctx: CanvasRenderingContext2D,
-  hpId: string,
-  cx: number,
-  cy: number,
-  size: number,
-) {
-  ctx.save();
-  ctx.translate(cx, cy);
-  const hs = size / 2;
-  ctx.strokeStyle = '#0A0E1A';
-  ctx.lineWidth = Math.max(1, size * 0.12);
-  ctx.lineJoin = 'round';
-
-  if (hpId === 'armor_plate' || hpId === 'armor') {
-    ctx.fillStyle = '#F4A259';
-    ctx.beginPath();
-    ctx.moveTo(0, -hs);
-    ctx.lineTo(hs * 0.8, -hs * 0.5);
-    ctx.lineTo(hs * 0.8, hs * 0.2);
-    ctx.lineTo(0, hs);
-    ctx.lineTo(-hs * 0.8, hs * 0.2);
-    ctx.lineTo(-hs * 0.8, -hs * 0.5);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-  } else if (hpId === 'cargo_pod' || hpId === 'cargo') {
-    ctx.fillStyle = '#FFB547';
-    ctx.fillRect(-hs * 0.8, -hs * 0.6, size * 0.8, size * 0.6);
-    ctx.strokeRect(-hs * 0.8, -hs * 0.6, size * 0.8, size * 0.6);
-    ctx.fillStyle = '#0A0E1A';
-    ctx.fillRect(-hs * 0.1, -hs * 0.6, size * 0.1, size * 0.6);
-  } else if (hpId === 'thruster') {
-    ctx.fillStyle = '#2EC4B6';
-    ctx.beginPath();
-    ctx.moveTo(-hs * 0.7, -hs * 0.5);
-    ctx.lineTo(hs * 0.7, -hs * 0.8);
-    ctx.lineTo(hs * 0.7, hs * 0.8);
-    ctx.lineTo(-hs * 0.7, hs * 0.5);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-  } else {
-    // sensor
-    ctx.fillStyle = '#2EC4B6';
-    ctx.beginPath();
-    ctx.arc(0, 0, hs * 0.6, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(0, 0, hs * 0.9, -Math.PI * 0.3, Math.PI * 0.3);
-    ctx.stroke();
-  }
-  ctx.restore();
-}
-
 function renderFabricatorIconFallback(recipeId: string) {
   if (recipeId === 'hull_plate') {
     return (
@@ -3410,36 +3371,25 @@ function buildPlanetCanvas(type: string, img: HTMLImageElement | null): HTMLCanv
   ctx.fillRect(0, 0, 2048, 2048);
 
   // 3. Base Image Blit (centered and aspect-correct, scaled slightly to eliminate baked black rim)
-  if (img && img.complete && img.naturalWidth > 0) {
-    if (type === 'gasGiant') {
-      const sphereRadiusInImg = img.naturalHeight * 0.468;
-      const scale = 1020 / sphereRadiusInImg;
-      const imgCenterX = img.naturalWidth * 0.49;
-      const imgCenterY = img.naturalHeight * 0.498;
-      ctx.drawImage(
-        img,
-        1024 - imgCenterX * scale,
-        1024 - imgCenterY * scale,
-        img.naturalWidth * scale,
-        img.naturalHeight * scale
-      );
-    } else {
-      const minDim = Math.min(img.naturalWidth, img.naturalHeight);
-      const scale = 2048 / (minDim * 0.96);
-      const cx = img.naturalWidth * 0.5;
-      const cy = img.naturalHeight * 0.5;
-      ctx.drawImage(
-        img,
-        1024 - cx * scale,
-        1024 - cy * scale,
-        img.naturalWidth * scale,
-        img.naturalHeight * scale
-      );
-    }
+  const hasPlanetImg = Boolean(img && img.complete && img.naturalWidth > 0);
+  if (hasPlanetImg && img) {
+    const minDim = Math.min(img.naturalWidth, img.naturalHeight);
+    const scale = 2048 / (minDim * 0.96);
+    const cx = img.naturalWidth * 0.5;
+    const cy = img.naturalHeight * 0.5;
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(
+      img,
+      1024 - cx * scale,
+      1024 - cy * scale,
+      img.naturalWidth * scale,
+      img.naturalHeight * scale,
+    );
   }
 
-  // 4. Procedural High-Res Surface Art Details
-  if (type === 'barren') {
+  // 4. Procedural Surface Art Fallback (only when image is unavailable so HD cel-ink planets render cleanly)
+  if (!hasPlanetImg && type === 'barren') {
     // Harrow II: Titanium highlands, craters, fissures, glowing seams
     const highlands = [
       [[700, 350], [950, 420], [1150, 380], [1250, 520], [1100, 680], [850, 650], [680, 520]],
@@ -3529,7 +3479,7 @@ function buildPlanetCanvas(type: string, img: HTMLImageElement | null): HTMLCanv
       ctx.lineWidth = 2.5;
       ctx.stroke();
     });
-  } else if (type === 'gasGiant') {
+  } else if (!hasPlanetImg && type === 'gasGiant') {
     // Harrow V: Swirling atmospheric storm bands, storm eye, ring transit
     const bands = [
       { y: 350, h: 90, color: 'rgba(30, 90, 130, 0.45)', wav: 28 },
@@ -3591,7 +3541,7 @@ function buildPlanetCanvas(type: string, img: HTMLImageElement | null): HTMLCanv
     ctx.lineTo(1024, 28);
     ctx.stroke();
     ctx.restore();
-  } else if (type === 'volcanic') {
+  } else if (!hasPlanetImg && type === 'volcanic') {
     // Ember IV: Obsidian crust tectonic plates & glowing lava seams
     const calderas = [
       { x: 650, y: 650, r: 140 },
@@ -3643,7 +3593,7 @@ function buildPlanetCanvas(type: string, img: HTMLImageElement | null): HTMLCanv
       ctx.lineWidth = 3.5;
       ctx.stroke();
     });
-  } else if (type === 'oceanic') {
+  } else if (!hasPlanetImg && type === 'oceanic') {
     // Vael II: Deep oceans, coastal turquoise shelves, archipelago landmasses, cloud spirals
     const continents = [
       [[600, 500], [850, 420], [1050, 480], [1120, 650], [980, 820], [820, 780], [680, 850], [520, 720]],
@@ -3801,6 +3751,11 @@ export default function App() {
 
   const warpFxRef = useRef(createWarpVisuals());
   const miningFxRef = useRef(createMiningVisuals());
+  const shipFxRef = useRef(createShipVisuals());
+  const spaceZoomRef = useRef<number>(SPACE_ZOOM_DEFAULT);
+  const targetSpaceZoomRef = useRef<number>(SPACE_ZOOM_DEFAULT);
+  const [hudZoomLabel, setHudZoomLabel] = useState<string>('1.0x');
+  const hudZoomLabelRef = useRef<string>('1.0x');
   const warpEngineFlareCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const hazardVignetteCanvasRef = useRef<HTMLCanvasElement | null>(null);
 
@@ -6266,6 +6221,7 @@ export default function App() {
     gameAudio.stopAllWarpSounds();
     warpFxRef.current = createWarpVisuals();
     miningFxRef.current = createMiningVisuals();
+    shipFxRef.current = createShipVisuals();
     abortActiveRefine();
     abortActiveFabricate();
     dismissFeatureTip();
@@ -6281,7 +6237,8 @@ export default function App() {
     changeWaypoint(null);
     setModuleMiningActive(false);
     setActionCycleSecs((prev) => (prev.mine === 0 && prev.cannon === 0 ? prev : { mine: 0, cannon: 0 }));
-    gameAudio.stopMiningLaserHum();
+    gameAudio.stopMiningLaserHum(false);
+    gameAudio.setExtractionDroneActive(false);
 
     p.cannonActive = false;
     p.cannonTimer = 0;
@@ -6557,6 +6514,26 @@ export default function App() {
         vanceRoutineRef.current.timer = 0;
       },
       warpVisuals: () => ({...warpFxRef.current}),
+      spaceZoom: () => ({
+        zoom: spaceZoomRef.current,
+        targetZoom: targetSpaceZoomRef.current,
+      }),
+      setSpaceZoom: (z: number) => {
+        const cz = clampSpaceZoom(z);
+        spaceZoomRef.current = cz;
+        targetSpaceZoomRef.current = cz;
+        const lbl = `${cz.toFixed(1)}x`;
+        hudZoomLabelRef.current = lbl;
+        setHudZoomLabel(lbl);
+      },
+      shipVisuals: () => ({
+        weaponAngle: shipFxRef.current.weaponAngle,
+        weaponId: getFittedWeaponId(fittingRef.current.fitted),
+        utilityIds: getFittedUtilityIds(fittingRef.current.fitted),
+        fittedLens: fittedLensRef.current,
+        shieldRipples: shipFxRef.current.shieldRipples.length,
+        turnInput: shipFxRef.current.turnInput,
+      }),
       miningVisuals: () => ({
         turretAngle: miningFxRef.current.turretAngle,
         lastPulseIndex: miningFxRef.current.lastPulseIndex,
@@ -6567,6 +6544,7 @@ export default function App() {
         chunkCount: miningFxRef.current.chunks.length,
         vaporCount: miningFxRef.current.vapors.length,
       }),
+      miningAudio: () => gameAudio.getMiningAudioState(),
       drawCorridorPreview: (
         previewCtx: CanvasRenderingContext2D,
         img: HTMLImageElement,
@@ -7502,7 +7480,7 @@ export default function App() {
       p.autoMineApproaching = false;
       setActionCycleSecs((prev) => (prev.mine === 0 ? prev : { ...prev, mine: 0 }));
       setModuleMiningActive(false);
-      gameAudio.stopMiningLaserHum();
+      gameAudio.stopMiningLaserHum(false);
     }
 
     gameAudio.playChiptuneExplosion();
@@ -8993,6 +8971,11 @@ export default function App() {
       gameAudio.stopAllWarpSounds();
       warpFxRef.current = createWarpVisuals();
       miningFxRef.current = createMiningVisuals();
+      shipFxRef.current = createShipVisuals();
+      spaceZoomRef.current = SPACE_ZOOM_DEFAULT;
+      targetSpaceZoomRef.current = SPACE_ZOOM_DEFAULT;
+      hudZoomLabelRef.current = '1.0x';
+      setHudZoomLabel('1.0x');
       levelStartScoreRef.current = score;
       prevLevelRef.current = level;
       runWonRef.current = false;
@@ -9091,6 +9074,11 @@ export default function App() {
     gameAudio.stopAllWarpSounds();
     warpFxRef.current = createWarpVisuals();
     miningFxRef.current = createMiningVisuals();
+    shipFxRef.current = createShipVisuals();
+    spaceZoomRef.current = SPACE_ZOOM_DEFAULT;
+    targetSpaceZoomRef.current = SPACE_ZOOM_DEFAULT;
+    hudZoomLabelRef.current = '1.0x';
+    setHudZoomLabel('1.0x');
     abortActiveRefine();
     abortActiveFabricate();
     abortActiveResearch();
@@ -11916,6 +11904,7 @@ export default function App() {
     gameAudio.stopAllWarpSounds();
     warpFxRef.current = createWarpVisuals();
     miningFxRef.current = createMiningVisuals();
+    shipFxRef.current = createShipVisuals();
     const p = playerRef.current;
     gameAudio.stopVoice();
     // Screen shake: 3px magnitude for 150ms on player ship destruction
@@ -12371,8 +12360,10 @@ export default function App() {
     miningFxRef.current.activeAstId = ast.id;
     setActionCycleSecs((prev) => (prev.mine === 0 ? prev : { ...prev, mine: 0 }));
     setModuleMiningActive(true);
-    gameAudio.startMiningLaserHum(laserFreqRef.current, ast.stabilityFreq);
-    gameAudio.updateMiningLaserProgress(0, laserFreqRef.current, ast.stabilityFreq, minerCycleSec());
+    const startTier = minerRef.current.tier ?? 1;
+    const startLens = fittedLensRef.current;
+    gameAudio.startMiningLaserHum(laserFreqRef.current, ast.stabilityFreq, startTier, startLens);
+    gameAudio.updateMiningLaserProgress(0, laserFreqRef.current, ast.stabilityFreq, minerCycleSec(), startTier, startLens);
     gameAudio.playModuleActivate();
     addFloatingText('MINING LASER ENGAGED', p.x, p.y - 25, '#00f0ff');
   };
@@ -18886,6 +18877,7 @@ export default function App() {
         ast.strain = Math.max(0, (ast.strain || 0) - 5.0 * dt);
       }
     }
+    gameAudio.setExtractionDroneActive(activeExtractionRockIds.size > 0);
 
     const currentHeat = laserHeatRef.current;
 
@@ -18901,7 +18893,7 @@ export default function App() {
       p.miningTimer = 0;
       p.autoMineApproaching = false;
       setModuleMiningActive(false);
-      gameAudio.stopMiningLaserHum();
+      gameAudio.stopMiningLaserHum(false);
       laserLockoutUntilRef.current = performance.now() + 4000;
       setToastNotice({
         id: `toast_overheat_${Date.now()}`,
@@ -19153,6 +19145,22 @@ export default function App() {
           setSelectedTargetId(currentSystemRef.current === 'Vael' ? 'vael_station' : 'station');
         }
         canistersRef.current.splice(cIdx, 1);
+      }
+    }
+
+    // Smooth exponential camera zoom damping (works both during warp and normal space flight)
+    {
+      const tz = targetSpaceZoomRef.current;
+      const cz = spaceZoomRef.current;
+      const diffZ = tz - cz;
+      if (Math.abs(diffZ) > 0.001) {
+        const nextZ = Math.abs(diffZ) < 0.002 ? tz : cz + diffZ * (1 - Math.exp(-14 * dt));
+        spaceZoomRef.current = nextZ;
+        const nextLbl = `${nextZ.toFixed(1)}x`;
+        if (nextLbl !== hudZoomLabelRef.current) {
+          hudZoomLabelRef.current = nextLbl;
+          setHudZoomLabel(nextLbl);
+        }
       }
     }
 
@@ -19412,8 +19420,10 @@ export default function App() {
             miningFxRef.current.activeAstId = ast.id;
             setActionCycleSecs((prev) => (prev.mine === 0 ? prev : { ...prev, mine: 0 }));
             setModuleMiningActive(true);
-            gameAudio.startMiningLaserHum(laserFreqRef.current, ast.stabilityFreq);
-            gameAudio.updateMiningLaserProgress(0, laserFreqRef.current, ast.stabilityFreq, minerCycleSec());
+            const approachTier = minerRef.current.tier ?? 1;
+            const approachLens = fittedLensRef.current;
+            gameAudio.startMiningLaserHum(laserFreqRef.current, ast.stabilityFreq, approachTier, approachLens);
+            gameAudio.updateMiningLaserProgress(0, laserFreqRef.current, ast.stabilityFreq, minerCycleSec(), approachTier, approachLens);
             gameAudio.playModuleActivate();
             addFloatingText('IN RANGE - MINING STARTED', p.x, p.y - 25, '#00f0ff');
           } else if (p.capacitor < 12) {
@@ -19708,7 +19718,14 @@ export default function App() {
             p.miningTimer += dt;
             const curCycleSec = minerCycleSec();
             const cycleProgress = Math.min(1.0, p.miningTimer / curCycleSec);
-            gameAudio.updateMiningLaserProgress(cycleProgress, laserFreqRef.current, ast.stabilityFreq, curCycleSec);
+            gameAudio.updateMiningLaserProgress(
+              cycleProgress,
+              laserFreqRef.current,
+              ast.stabilityFreq,
+              curCycleSec,
+              minerRef.current.tier ?? 1,
+              fittedLensRef.current,
+            );
 
             const rockAngle = Math.atan2(ast.y - p.y, ast.x - p.x);
             const surfaceNormal = rockAngle + Math.PI;
@@ -20011,7 +20028,14 @@ export default function App() {
                 p.miningTimer = 0;
                 miningFxRef.current.lastPulseIndex = -1;
                 laserStartTimeRef.current = performance.now();
-                gameAudio.updateMiningLaserProgress(0, laserFreqRef.current, ast.stabilityFreq, minerCycleSec());
+                gameAudio.updateMiningLaserProgress(
+                  0,
+                  laserFreqRef.current,
+                  ast.stabilityFreq,
+                  minerCycleSec(),
+                  minerRef.current.tier ?? 1,
+                  fittedLensRef.current,
+                );
               }
             }
           }
@@ -20047,6 +20071,43 @@ export default function App() {
         p.y,
         p.heading,
         trackedAst ? {x: trackedAst.x, y: trackedAst.y} : null,
+      );
+
+      // Advance weapon turret slew, barrel recoil, RCS turn state, and shield ripples
+      const trackedHostileId = p.targetLockedId || selectedTargetIdRef.current;
+      let hostileWorldPos: {x: number; y: number} | null = null;
+      if (trackedHostileId && isHostileTarget(trackedHostileId)) {
+        const gTarget = currentSystemRef.current === 'Rift'
+          ? riftGuardiansRef.current.find((g) => g.id === trackedHostileId && g.isAlive)
+          : null;
+        const rTarget = raidersRef.current.find(
+          (r) => r.id === trackedHostileId && r.isAlive && r.system === currentSystemRef.current,
+        );
+        const hEntity =
+          gTarget ||
+          (trackedHostileId === riftPirateRef.current.id || trackedHostileId === 'rift_corsair'
+            ? riftPirateRef.current
+            : trackedHostileId === ashPirateRef.current.id || trackedHostileId === 'pirate_frigate_ash'
+              ? ashPirateRef.current
+              : rTarget ?? pirate);
+        if (hEntity && hEntity.isAlive) {
+          hostileWorldPos = {x: hEntity.x, y: hEntity.y};
+        }
+      }
+      const turnIn: -1 | 0 | 1 = input.actions.right && !input.actions.left
+        ? 1
+        : input.actions.left && !input.actions.right
+          ? -1
+          : 0;
+      updateShipVisuals(
+        shipFxRef.current,
+        dt,
+        p.heading,
+        hostileWorldPos,
+        p.x,
+        p.y,
+        turnIn,
+        Boolean(moduleShieldActive && fittedSlots.slot3ShieldBooster),
       );
     }
 
@@ -20118,8 +20179,24 @@ export default function App() {
               const hullMult = activeHullRef.current === 'skirmisher' ? 1.25 : 1.0;
               const effectiveDamage = Math.round((weapon.damage ?? 30) * (1 + 0.10 * gunneryLvl) * hullMult * damageModuleMult());
 
-              const prowX = p.x + Math.cos(p.heading) * 28;
-              const prowY = p.y + Math.sin(p.heading) * 28;
+              const activeHullNow = activeHullRef.current;
+              const fireShipW = activeHullNow === 'gantry' ? 96 : activeHullNow === 'lattice' ? 80 : 56;
+              const fireShipH = fireShipW / 1.75;
+              const fittedWepId = getFittedWeaponId(fittingRef.current.fitted);
+              const wepPos = getWeaponTurretWorldPos(
+                activeHullNow,
+                p.x,
+                p.y,
+                p.heading,
+                fireShipW,
+                fireShipH,
+                shipFxRef.current.weaponAngle,
+                fittedWepId,
+                1,
+              );
+              triggerWeaponFireFx(shipFxRef.current);
+              const prowX = wepPos.muzzleX;
+              const prowY = wepPos.muzzleY;
 
               // Draw short bright kinetic tracer line/flash from ship to target for ~0.15s (Requirement 1)
               kineticTracersRef.current.push({
@@ -21581,6 +21658,11 @@ export default function App() {
             p.shield -= sDmg;
             remaining -= sDmg;
             shieldDamaged = true;
+            spawnShieldImpactRipple(
+              shipFxRef.current,
+              Math.atan2(bolt.y - p.y, bolt.x - p.x),
+              sDmg,
+            );
           }
           if (remaining > 0 && p.armor > 0) {
             const aDmg = Math.min(p.armor, remaining);
@@ -21741,11 +21823,20 @@ export default function App() {
         const PH = canvasHeight * 2;
         const ox = (((-camX * pFactor) % PW) + PW) % PW;
         const oy = (((-camY * pFactor) % PH) + PH) % PH;
+        // Subtle 8% parallax depth breathing across the zoom range so stars/nebulae stay crisp
+        const bgZoom = Math.max(0.92, Math.min(1.38, 1 + (spaceZoomRef.current - 1) * 0.075));
 
+        ctx.save();
+        if (bgZoom !== 1.0) {
+          ctx.translate(canvasWidth / 2, canvasHeight / 2);
+          ctx.scale(bgZoom, bgZoom);
+          ctx.translate(-canvasWidth / 2, -canvasHeight / 2);
+        }
         ctx.drawImage(nCanvas, ox - PW, oy - PH, PW, PH);
         ctx.drawImage(nCanvas, ox, oy - PH, PW, PH);
         ctx.drawImage(nCanvas, ox - PW, oy, PW, PH);
         ctx.drawImage(nCanvas, ox, oy, PW, PH);
+        ctx.restore();
       }
     } else {
       ctx.fillStyle = currentSystem === 'Rift' ? '#160826' : (isVael ? '#091c18' : (isInAshDrift ? '#1c101d' : '#0c102b'));
@@ -21766,32 +21857,34 @@ export default function App() {
     ctx.save();
     ctx.translate(canvasWidth / 2 + shakeX, canvasHeight / 2 + shakeY);
     const warpZoom = 1 - 0.055 * warpFxRef.current.intensity;
-    if (warpZoom !== 1.0) {
-      ctx.scale(warpZoom, warpZoom);
+    const effectiveZoom = spaceZoomRef.current * warpZoom;
+    const uiZoomScale = screenFactor / Math.max(0.25, effectiveZoom);
+    if (effectiveZoom !== 1.0) {
+      ctx.scale(effectiveZoom, effectiveZoom);
     }
     ctx.translate(-camX, -camY);
 
-    // Navigational Waypoint (Autopilot target coordinate)
+    // Navigational Waypoint (Autopilot target coordinate - counter-scaled so diamond & readout stay crisp)
     if (p.waypoint) {
       ctx.save();
       ctx.translate(p.waypoint.x, p.waypoint.y);
-      const wpPulse = Math.sin(Date.now() * 0.008) * 4 * screenFactor;
-      const wpR = (16 * screenFactor) + wpPulse;
+      const wpPulse = Math.sin(Date.now() * 0.008) * 4 * uiZoomScale;
+      const wpR = (16 * uiZoomScale) + wpPulse;
 
       // Pulsing outer ring
       ctx.strokeStyle = '#00f0ff';
-      ctx.lineWidth = 2 * screenFactor;
-      ctx.setLineDash([4 * screenFactor, 4 * screenFactor]);
+      ctx.lineWidth = 2 * uiZoomScale;
+      ctx.setLineDash([4 * uiZoomScale, 4 * uiZoomScale]);
       ctx.beginPath();
-      ctx.arc(0, 0, Math.max(2, wpR), 0, Math.PI * 2);
+      ctx.arc(0, 0, Math.max(2 * uiZoomScale, wpR), 0, Math.PI * 2);
       ctx.stroke();
       ctx.setLineDash([]);
 
       // Cyan diamond
-      const dSize = 12 * screenFactor;
+      const dSize = 12 * uiZoomScale;
       ctx.fillStyle = 'rgba(0, 240, 255, 0.3)';
       ctx.strokeStyle = '#00f0ff';
-      ctx.lineWidth = 2.5 * screenFactor;
+      ctx.lineWidth = 2.5 * uiZoomScale;
       ctx.beginPath();
       ctx.moveTo(0, -dSize);
       ctx.lineTo(dSize, 0);
@@ -21803,12 +21896,12 @@ export default function App() {
 
       // Waypoint text label
       ctx.fillStyle = '#2EC4B6';
-      ctx.font = `bold ${Math.round(13 * screenFactor)}px "JetBrains Mono", monospace`;
+      ctx.font = `bold ${Math.max(4, Math.round(13 * uiZoomScale))}px "JetBrains Mono", monospace`;
       ctx.textAlign = 'center';
       const wpDistKm = calcDistanceKm(p.waypoint.x, p.waypoint.y, p.x, p.y);
-      const wpLabelY = dSize + 16 * screenFactor;
+      const wpLabelY = dSize + 16 * uiZoomScale;
       const distToShipWp = Math.hypot(p.x - p.waypoint.x, p.y - (p.waypoint.y + wpLabelY));
-      if (distToShipWp < 80) ctx.globalAlpha = 0.25;
+      if (distToShipWp < 80 / Math.max(0.4, effectiveZoom)) ctx.globalAlpha = 0.25;
       ctx.fillText(`WAYPOINT [${formatDistance(wpDistKm)}]`, 0, wpLabelY);
       ctx.globalAlpha = 1.0;
 
@@ -21816,8 +21909,8 @@ export default function App() {
       ctx.restore();
       ctx.save();
       ctx.strokeStyle = 'rgba(46, 196, 182, 0.4)';
-      ctx.lineWidth = 1.5 * screenFactor;
-      ctx.setLineDash([8 * screenFactor, 6 * screenFactor]);
+      ctx.lineWidth = 1.5 * uiZoomScale;
+      ctx.setLineDash([8 * uiZoomScale, 6 * uiZoomScale]);
       ctx.beginPath();
       ctx.moveTo(p.x, p.y);
       ctx.lineTo(p.waypoint.x, p.waypoint.y);
@@ -21830,8 +21923,8 @@ export default function App() {
     if (currentSystem !== 'Rift') {
     for (const poi of currentPois) {
       if (poi.type === 'PLANET') {
-        const halfViewW = (canvasWidth / 2) / (warpZoom || 1.0);
-        const halfViewH = (canvasHeight / 2) / (warpZoom || 1.0);
+        const halfViewW = (canvasWidth / 2) / (effectiveZoom || 1.0);
+        const halfViewH = (canvasHeight / 2) / (effectiveZoom || 1.0);
         const viewLeft = camX - halfViewW;
         const viewRight = camX + halfViewW;
         const viewTop = camY - halfViewH;
@@ -21898,13 +21991,13 @@ export default function App() {
 
           ctx.restore();
 
-          // Planet Name Label
+          // Planet Name Label (counter-scaled so world captions stay crisp across zoom)
           ctx.save();
           ctx.translate(poi.x, poi.y);
           ctx.fillStyle = '#F6EED8';
-          ctx.font = `bold ${Math.round(22 * screenFactor)}px "Fredoka", cursive, sans-serif`;
+          ctx.font = `bold ${Math.max(4, Math.round(22 * uiZoomScale))}px "Fredoka", cursive, sans-serif`;
           ctx.textAlign = 'center';
-          ctx.fillText(poi.name.toUpperCase(), 0, screenR + 36 * screenFactor);
+          ctx.fillText(poi.name.toUpperCase(), 0, screenR + 30 * uiZoomScale);
           ctx.restore();
         }
 
@@ -22050,13 +22143,15 @@ export default function App() {
           drawTargetBrackets(ctx, poi.x, poi.y, 220 * screenFactor, 'YOUR OUTPOST', subLine, false, screenFactor);
         }
       } else if (poi.type === 'STATION') {
+        const stImg = assets['space_station'];
+        const stAspect = stImg && stImg.naturalWidth > 0 && stImg.naturalHeight > 0 ? stImg.naturalHeight / stImg.naturalWidth : 661 / 919;
         const stationW = 440 * screenFactor;
-        const stationH = Math.round((stationW * 661) / 919);
+        const stationH = Math.round(stationW * stAspect);
         ctx.save();
         ctx.translate(poi.x, poi.y);
         drawAsset(
           ctx,
-          assets['space_station'],
+          stImg,
           -stationW / 2,
           -stationH / 2,
           stationW,
@@ -22122,9 +22217,9 @@ export default function App() {
 
         // Station Label
         ctx.fillStyle = isVael ? '#FFB547' : '#2EC4B6';
-        ctx.font = `bold ${Math.round(16 * screenFactor)}px "Fredoka", cursive, sans-serif`;
+        ctx.font = `bold ${Math.max(4, Math.round(16 * uiZoomScale))}px "Fredoka", cursive, sans-serif`;
         ctx.textAlign = 'center';
-        const stLabelY = stationH / 2 + 26 * screenFactor;
+        const stLabelY = stationH / 2 + 24 * uiZoomScale;
         const distToShipSt = Math.hypot(p.x - poi.x, p.y - (poi.y + stLabelY));
         if (distToShipSt < 80) ctx.globalAlpha = 0.25;
         ctx.fillText(
@@ -22146,8 +22241,10 @@ export default function App() {
           drawTargetBrackets(ctx, poi.x, poi.y, stationW * 0.48, poi.name, subLine, false, screenFactor);
         }
       } else if (poi.type === 'ANCHOR' || poi.id === 'belt_one_anchor') {
+        const bcImg = assets['belt_nav_beacon'];
+        const bcAspect = bcImg && bcImg.naturalWidth > 0 && bcImg.naturalHeight > 0 ? bcImg.naturalHeight / bcImg.naturalWidth : 649 / 517;
         const beaconW = 48 * screenFactor;
-        const beaconH = Math.round((beaconW * 649) / 517);
+        const beaconH = Math.round(beaconW * bcAspect);
         ctx.save();
         ctx.translate(poi.x, poi.y);
 
@@ -22193,9 +22290,9 @@ export default function App() {
         ctx.fill();
 
         ctx.fillStyle = '#2EC4B6';
-        ctx.font = `bold ${Math.round(13 * screenFactor)}px "Fredoka", cursive, sans-serif`;
+        ctx.font = `bold ${Math.max(3, Math.round(13 * uiZoomScale))}px "Fredoka", cursive, sans-serif`;
         ctx.textAlign = 'center';
-        const anchorLabelY = 40 * screenFactor + 20 * screenFactor;
+        const anchorLabelY = 40 * screenFactor + 18 * uiZoomScale;
         const distToShipAnchor = Math.hypot(p.x - poi.x, p.y - (poi.y + anchorLabelY));
         if (distToShipAnchor < 80) ctx.globalAlpha = 0.25;
         ctx.fillText('BELT ONE ANCHOR', 0, anchorLabelY);
@@ -22211,8 +22308,10 @@ export default function App() {
           drawTargetBrackets(ctx, poi.x, poi.y, 40 * screenFactor, 'BELT ONE ANCHOR', subLine, false, screenFactor);
         }
       } else if (poi.type === 'GATE') {
+        const gtImg = assets['system_gate'];
+        const gtAspect = gtImg && gtImg.naturalWidth > 0 && gtImg.naturalHeight > 0 ? gtImg.naturalWidth / gtImg.naturalHeight : 700 / 884;
         const gateH = 280 * screenFactor; // EXACTLY ~280px on screen
-        const gateW = Math.round((gateH * 700) / 884); // Proportional width (~222px on screen)
+        const gateW = Math.round(gateH * gtAspect);
         ctx.save();
         ctx.translate(poi.x, poi.y);
         drawAsset(
@@ -22255,9 +22354,9 @@ export default function App() {
 
         const gateUnlocked = hasGatePermit;
         ctx.fillStyle = gateUnlocked ? '#2EC4B6' : '#FFB547';
-        ctx.font = `bold ${Math.round(14 * screenFactor)}px "Fredoka", cursive, sans-serif`;
+        ctx.font = `bold ${Math.max(4, Math.round(14 * uiZoomScale))}px "Fredoka", cursive, sans-serif`;
         ctx.textAlign = 'center';
-        const gateLabelY = gateH / 2 + 25 * screenFactor;
+        const gateLabelY = gateH / 2 + 22 * uiZoomScale;
         const distToShipGate = Math.hypot(p.x - poi.x, p.y - (poi.y + gateLabelY));
         if (distToShipGate < 80) ctx.globalAlpha = 0.25;
         ctx.fillText(
@@ -22346,9 +22445,9 @@ export default function App() {
 
         // Name label
         ctx.fillStyle = '#FFB547';
-        ctx.font = `bold ${Math.round(13 * screenFactor)}px "Fredoka", cursive, sans-serif`;
+        ctx.font = `bold ${Math.max(3, Math.round(13 * uiZoomScale))}px "Fredoka", cursive, sans-serif`;
         ctx.textAlign = 'center';
-        ctx.fillText(poi.name.toUpperCase(), 0, hs + 18 * screenFactor);
+        ctx.fillText(poi.name.toUpperCase(), 0, hs + 16 * uiZoomScale);
 
         ctx.restore();
 
@@ -22433,9 +22532,9 @@ export default function App() {
 
         // Label: drawn above the anomaly to prevent overlap with warp/arrival drop point
         ctx.fillStyle = '#FF5A5F';
-        ctx.font = `bold ${Math.round(14 * screenFactor)}px "Fredoka", cursive, sans-serif`;
+        ctx.font = `bold ${Math.max(4, Math.round(14 * uiZoomScale))}px "Fredoka", cursive, sans-serif`;
         ctx.textAlign = 'center';
-        ctx.fillText('RIFT ANOMALY [UNSTABLE]', 0, -236 * screenFactor);
+        ctx.fillText('RIFT ANOMALY [UNSTABLE]', 0, -riftR - 22 * uiZoomScale);
 
         ctx.restore();
 
@@ -22449,8 +22548,10 @@ export default function App() {
         }
       } else {
         // BELT POI: 3/4 perspective asteroid-field buoy/nav beacon (~48px icon)
+        const beltBcImg = assets['belt_nav_beacon'];
+        const beltBcAspect = beltBcImg && beltBcImg.naturalWidth > 0 && beltBcImg.naturalHeight > 0 ? beltBcImg.naturalWidth / beltBcImg.naturalHeight : 517 / 649;
         const beaconH = 48 * screenFactor; // EXACTLY ~48px icon size
-        const beaconW = Math.round((beaconH * 517) / 649); // Proportional width (~38px on screen)
+        const beaconW = Math.round(beaconH * beltBcAspect);
         ctx.save();
         ctx.translate(poi.x, poi.y);
 
@@ -22527,9 +22628,9 @@ export default function App() {
         ctx.fill();
 
         ctx.fillStyle = '#AEB6CA';
-        ctx.font = `bold ${Math.round(13 * screenFactor)}px "Fredoka", cursive, sans-serif`;
+        ctx.font = `bold ${Math.max(3, Math.round(13 * uiZoomScale))}px "Fredoka", cursive, sans-serif`;
         ctx.textAlign = 'center';
-        const beltLabelY = beaconH / 2 + 18 * screenFactor;
+        const beltLabelY = beaconH / 2 + 16 * uiZoomScale;
         const dx = p.x - poi.x;
         const dy = p.y - poi.y;
         const distToShipBelt = Math.hypot(dx, dy - beltLabelY);
@@ -22673,9 +22774,9 @@ export default function App() {
         }
 
         ctx.fillStyle = '#F6EED8';
-        ctx.font = `bold ${Math.round(11 * screenFactor)}px "Fredoka", cursive`;
+        ctx.font = `bold ${Math.max(3, Math.round(11 * uiZoomScale))}px "Fredoka", cursive`;
         ctx.textAlign = 'center';
-        ctx.fillText(`${cl.displayName} (x${cl.qty})`, 0, cR + 15 * screenFactor);
+        ctx.fillText(`${cl.displayName} (x${cl.qty})`, 0, cR + 15 * uiZoomScale);
 
         ctx.restore();
 
@@ -22717,9 +22818,9 @@ export default function App() {
           }
 
           ctx.fillStyle = '#FFB547';
-          ctx.font = `bold ${Math.round(14 * screenFactor)}px "Fredoka", cursive`;
+          ctx.font = `bold ${Math.max(3, Math.round(14 * uiZoomScale))}px "Fredoka", cursive`;
           ctx.textAlign = 'center';
-          ctx.fillText(`CONDUIT [Z]`, 0, cR + 24 * screenFactor);
+          ctx.fillText(`CONDUIT [Z]`, 0, cR + 22 * uiZoomScale);
           ctx.restore();
 
           if (selectedTargetId === 'rift_conduit' || lockedTargetId === 'rift_conduit') {
@@ -22756,9 +22857,9 @@ export default function App() {
           }
 
           ctx.fillStyle = '#8BD17C';
-          ctx.font = `bold ${Math.round(14 * screenFactor)}px "Fredoka", cursive`;
+          ctx.font = `bold ${Math.max(3, Math.round(14 * uiZoomScale))}px "Fredoka", cursive`;
           ctx.textAlign = 'center';
-          ctx.fillText(`COLLAPSE GATE [Z]`, 0, gR + 26 * screenFactor);
+          ctx.fillText(`COLLAPSE GATE [Z]`, 0, gR + 24 * uiZoomScale);
           ctx.restore();
 
           if (selectedTargetId === 'rift_gate' || lockedTargetId === 'rift_gate') {
@@ -23149,6 +23250,7 @@ export default function App() {
         if (fadeOpacity > 0.01) {
           const activeHullForBeam = activeHullRef.current;
           const beamShipW = (activeHullForBeam === 'gantry' ? 96 : activeHullForBeam === 'lattice' ? 80 : 56) * screenFactor;
+          const hullMiningMountX = HULL_MOUNT_PROFILES[activeHullForBeam]?.miningMount.x ?? 0.06;
           const turretPos = getMiningTurretWorldPos(
             p.x,
             p.y,
@@ -23156,6 +23258,7 @@ export default function App() {
             beamShipW,
             miningFxRef.current.turretAngle,
             screenFactor,
+            hullMiningMountX,
           );
 
           const centerDist = Math.hypot(ast.x - p.x, ast.y - p.y);
@@ -23190,6 +23293,7 @@ export default function App() {
             rockFreq: ast.stabilityFreq,
             strainPct: ast.strain || 0,
             screenFactor,
+            effectiveZoom,
             glowCanvas,
             state: miningFxRef.current,
             shipX: p.x,
@@ -23199,7 +23303,7 @@ export default function App() {
       }
     }
 
-    drawTractorOreChunks(ctx, miningFxRef.current, p.x, p.y, screenFactor);
+    drawTractorOreChunks(ctx, miningFxRef.current, p.x, p.y, screenFactor, effectiveZoom);
 
     // 4.5 Deployed Drones (Extraction, Defense, Salvage)
     for (const drone of deployedDronesRef.current) {
@@ -23221,6 +23325,13 @@ export default function App() {
         if (drone.type === 'defenseDrone') {
           const pAngle = Math.atan2(drone.y - p.y, drone.x - p.x) + Math.PI / 2;
           ctx.rotate(pAngle);
+        } else if (drone.type === 'extractDrone') {
+          const dRock = drone.rockId ? asteroidsRef.current.find((a) => a.id === drone.rockId) : null;
+          const dAngle = dRock ? Math.atan2(dRock.y - drone.y, dRock.x - drone.x) : Math.atan2(drone.y - p.y, drone.x - p.x) + Math.PI / 2;
+          ctx.rotate(dAngle);
+        } else if (drone.type === 'salvageDrone') {
+          const sAngle = Math.atan2(drone.y - p.y, drone.x - p.x) + Math.PI / 2;
+          ctx.rotate(sAngle);
         }
         ctx.drawImage(droneSrc as any, -halfD, -halfD, droneSize, droneSize);
       } else if (drone.type === 'extractDrone') {
@@ -23329,45 +23440,23 @@ export default function App() {
     // For gantry: width = 96 * screenFactor; For lattice: width = 80 * screenFactor; For ferrier/shade/tern/skirmisher: width = 56 * screenFactor
     const shipW = (activeHullId === 'gantry' ? 96 : activeHullId === 'lattice' ? 80 : 56) * screenFactor;
     const shipH = shipW / naturalAspect;
+    const curShipLayout = hullLayoutsRef.current[activeHullId] || {};
+    const nowRenderMs = performance.now();
 
-    if (p.thrust) {
-      ctx.save();
-      ctx.fillStyle = '#2EC4B6';
-      ctx.strokeStyle = '#0A0E1A';
-      ctx.lineWidth = 2.5 * screenFactor;
-
-      const flameLen = (16 + Math.sin(Date.now() * 0.04) * 5) * screenFactor * plumeScale;
-      ctx.beginPath();
-      ctx.moveTo(-shipW * 0.48, -6 * screenFactor);
-      ctx.lineTo(-shipW * 0.48 - flameLen, 0);
-      ctx.lineTo(-shipW * 0.48, 6 * screenFactor);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-
-      ctx.fillStyle = '#F6EED8';
-      ctx.beginPath();
-      ctx.arc(-shipW * 0.48 - flameLen * 0.3, 0, 2 * screenFactor * plumeScale, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-    } else if (p.retroThrust) {
-      ctx.save();
-      ctx.fillStyle = '#4CC9F0';
-      ctx.strokeStyle = '#0A0E1A';
-      ctx.lineWidth = 2 * screenFactor;
-      const puffLen = (9 + Math.sin(Date.now() * 0.05) * 2.5) * screenFactor * plumeScale;
-      for (const side of [-1, 1]) {
-        const ny = side * shipH * 0.26;
-        ctx.beginPath();
-        ctx.moveTo(shipW * 0.36, ny - 2.5 * screenFactor);
-        ctx.lineTo(shipW * 0.36 + puffLen, ny + side * 2 * screenFactor);
-        ctx.lineTo(shipW * 0.36, ny + 2.5 * screenFactor);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-      }
-      ctx.restore();
-    }
+    drawShipPropulsion(
+      ctx,
+      activeHullId,
+      shipW,
+      shipH,
+      screenFactor,
+      plumeScale,
+      Boolean(p.thrust),
+      Boolean(p.retroThrust),
+      shipFxRef.current.turnInput,
+      Boolean(curShipLayout.thruster),
+      nowRenderMs,
+      effectiveZoom,
+    );
 
     drawShipWarpEnvelope(
       ctx,
@@ -23380,6 +23469,19 @@ export default function App() {
     if (warpFxRef.current.intensity > 0.02) {
       ctx.scale(1 + 0.12 * warpFxRef.current.intensity, 1 - 0.04 * warpFxRef.current.intensity);
     }
+
+    // Utility outrigger cargo pods / armor cheek plates / sensor dish / shield booster emitter
+    drawShipFittedUtilityModules(
+      ctx,
+      activeHullId,
+      shipW,
+      shipH,
+      screenFactor,
+      fittingRef.current.fitted,
+      curShipLayout,
+      nowRenderMs,
+      effectiveZoom,
+    );
 
     const prevSmoothing = ctx.imageSmoothingEnabled;
     const prevQuality = ctx.imageSmoothingQuality;
@@ -23433,31 +23535,23 @@ export default function App() {
         ctx.restore();
     }
 
-    // Installed Hull Module Overlays (In-Flight)
-    const curShipLayout = hullLayoutsRef.current[activeHullId] || {};
-    const modSize = 13 * screenFactor;
-    for (const hp of HULL_HARDPOINTS) {
-      if (curShipLayout[hp.id]) {
-        const dx = hp.pos.x * shipW;
-        const dy = hp.pos.y * shipH;
-        const assetKey =
-          (SHIP_MODULE_ASSETS.celInk as any)[hp.id] ||
-          (SHIP_MODULE_ASSETS.celInk as any)[hp.id.replace('_plate', '').replace('_pod', '')];
-        const keyedCanvas = keyedModuleCanvasesRef.current[assetKey];
-        const modSource = keyedCanvas || (assetKey ? assets[assetKey] : null);
-
-        if (modSource && ((modSource as any).naturalWidth > 0 || (modSource as any).width > 0)) {
-          ctx.drawImage(modSource as any, dx - modSize / 2, dy - modSize / 2, modSize, modSize);
-        } else {
-          drawModuleCanvasGlyph(ctx, hp.id, dx, dy, modSize);
-        }
-      }
-    }
-
     ctx.imageSmoothingEnabled = prevSmoothing;
     ctx.imageSmoothingQuality = prevQuality;
 
-    // Hull-mounted rotating mining turret tracking target asteroid
+    // Dorsal slewing weapon turret (Light Cannon I/II or Lance Driver I/II)
+    drawShipWeaponTurret(
+      ctx,
+      activeHullId,
+      shipW,
+      shipH,
+      screenFactor,
+      p.heading,
+      shipFxRef.current,
+      fittingRef.current.fitted,
+      effectiveZoom,
+    );
+
+    // Hull-mounted rotating mining turret (MK1/MK2/MK3 + socketed Lens crystal core) tracking target asteroid
     drawShipMiningTurret(
       ctx,
       shipW,
@@ -23467,40 +23561,53 @@ export default function App() {
       minerRef.current.tier ?? 1,
       laserFreqRef.current,
       p.miningLaserActive || isLaserStopping,
+      fittedLensRef.current,
+      effectiveZoom,
+      HULL_MOUNT_PROFILES[activeHullId]?.miningMount.x ?? 0.06,
     );
 
-    // Red Hit Flash feedback directly on the Ferrier
-    if (playerHitFlashTimerRef.current > 0) {
+    // Contoured elliptical Fresnel hex-lattice shield envelope + hit ripples + Shield Booster sweep
+    const curShieldPct = p.maxShield > 0 ? (p.shield / p.maxShield) * 100 : 0;
+    drawShipShieldEnvelope(
+      ctx,
+      activeHullId,
+      shipW,
+      shipH,
+      screenFactor,
+      p.heading,
+      curShieldPct,
+      Boolean(moduleShieldActive && fittedSlots.slot3ShieldBooster),
+      shipFxRef.current,
+      effectiveZoom,
+      nowRenderMs,
+    );
+
+    // Red Hit Flash feedback on Armor/Hull penetration
+    if (playerHitFlashTimerRef.current > 0 && curShieldPct <= 0) {
       const flashAlpha = Math.min(0.75, playerHitFlashTimerRef.current * 2.2);
       ctx.save();
       ctx.fillStyle = `rgba(255, 90, 95, ${flashAlpha * 0.45})`;
       ctx.beginPath();
-      ctx.arc(0, 0, 32 * screenFactor, 0, Math.PI * 2);
+      ctx.ellipse(0, 0, shipW * 0.56, shipH * 0.62, 0, 0, Math.PI * 2);
       ctx.fill();
 
       ctx.strokeStyle = '#FF5A5F';
-      ctx.lineWidth = 3 * screenFactor;
+      ctx.lineWidth = 2.5 * screenFactor;
       ctx.stroke();
       ctx.restore();
-    }
-
-    if (moduleShieldActive) {
-      ctx.strokeStyle = '#4CC9F0';
-      ctx.lineWidth = 3 * screenFactor;
-      ctx.beginPath();
-      ctx.arc(0, 0, 34 * screenFactor, 0, Math.PI * 2);
-      ctx.stroke();
     }
 
     // Hover highlight rim on player ship
     if (hoveredEntityIdRef.current === 'player') {
       ctx.strokeStyle = '#2EC4B6';
-      ctx.lineWidth = 2 * screenFactor;
+      ctx.lineWidth = 1.8 * uiZoomScale;
       ctx.beginPath();
-      ctx.arc(0, 0, 30 * screenFactor, 0, Math.PI * 2);
+      ctx.ellipse(0, 0, shipW * 0.58, shipH * 0.65, 0, 0, Math.PI * 2);
       ctx.stroke();
     }
     ctx.restore();
+
+    drawTacticalZoomPip(ctx, p.x, p.y, p.heading, effectiveZoom, screenFactor, '#2EC4B6');
 
     // 6. Pirate Frigates: 56px long light pirate on screen, 84px long Heavy Pirate on screen
     const isVaelPirate = isVael;
@@ -23525,10 +23632,14 @@ export default function App() {
       ctx.translate(pirateEntity.x, pirateEntity.y);
       ctx.rotate(pirateEntity.heading);
 
-      // Light pirate 56px length (925x435); Heavy pirate 84px length (896x486)
-      const pirateW = (isHeavyEntity ? 84 : 56) * screenFactor;
-      const pirateH = (isHeavyEntity ? (84 * 486) / 896 : (56 * 435) / 925) * screenFactor;
+      // Light pirate 56px length; Heavy pirate 84px length (aspect-accurate from loaded sprite)
       const pirateAssetKey = isHeavyEntity ? 'pirate_ship_vael' : 'pirate_ship';
+      const pirateImg = assets[pirateAssetKey];
+      const pirateAspect = pirateImg && pirateImg.naturalWidth > 0 && pirateImg.naturalHeight > 0
+        ? pirateImg.naturalHeight / pirateImg.naturalWidth
+        : isHeavyEntity ? 486 / 896 : 435 / 925;
+      const pirateW = (isHeavyEntity ? 84 : 56) * screenFactor;
+      const pirateH = pirateW * pirateAspect;
 
       drawAsset(
         ctx,
@@ -24174,9 +24285,12 @@ export default function App() {
     }
     ctx.restore();
 
-    // 10. Floating Texts (Ore and Combat Damage popups)
+    // 10. Floating Texts (Ore and Combat Damage popups - counter-scaled so typography stays crisp at any zoom)
+    const invTextZoom = 1 / Math.max(0.25, effectiveZoom);
     for (const tx of textsRef.current) {
       ctx.save();
+      ctx.translate(tx.x, tx.y);
+      ctx.scale(invTextZoom, invTextZoom);
       const isOre = tx.text.toUpperCase().includes('ORE');
       const isDamage = tx.text.startsWith('-');
 
@@ -24197,8 +24311,8 @@ export default function App() {
       ctx.globalAlpha = Math.max(0, tx.life / 1.5);
       ctx.lineWidth = 3;
       ctx.strokeStyle = '#0A0E1A';
-      ctx.strokeText(tx.text, tx.x, tx.y);
-      ctx.fillText(tx.text, tx.x, tx.y);
+      ctx.strokeText(tx.text, 0, 0);
+      ctx.fillText(tx.text, 0, 0);
       ctx.restore();
     }
 
@@ -24346,7 +24460,7 @@ export default function App() {
     }
   };
 
-  // In-Space Selection Brackets (Canvas Rendering)
+  // In-Space Selection Brackets (Canvas Rendering - counter-scaled by 1/effectiveZoom so UI stays razor-sharp)
   const drawTargetBrackets = (
     ctx: CanvasRenderingContext2D,
     x: number,
@@ -24355,8 +24469,10 @@ export default function App() {
     name: string,
     subLine: string,
     isHostile: boolean,
-    screenFactor = 1,
+    rawScreenFactor = 1,
   ) => {
+    const curEffZoom = Math.max(0.25, spaceZoomRef.current * (1 - 0.055 * warpFxRef.current.intensity));
+    const screenFactor = rawScreenFactor / curEffZoom;
     ctx.save();
     ctx.translate(x, y);
 
@@ -25603,26 +25719,52 @@ export default function App() {
               );
             })()}
 
-            {/* SHIP SIGNATURE CHIP */}
+            {/* SHIP SIGNATURE & CAMERA ZOOM CHIPS */}
             {!isDocked && (
-              <span
-                style={{
-                  flexShrink: 0,
-                  background: 'rgba(10, 14, 26, 0.85)',
-                  color: activeHull === 'shade' ? '#2EC4B6' : '#AEB6CA',
-                  border: `1.5px solid ${activeHull === 'shade' ? '#2EC4B6' : '#33405F'}`,
-                  borderRadius: '6px',
-                  padding: '1px 5px',
-                  fontFamily: "'JetBrains Mono', monospace",
-                  fontSize: '10px',
-                  fontWeight: 800,
-                  lineHeight: '14px',
-                  letterSpacing: '0.5px',
-                  textTransform: 'uppercase',
-                  whiteSpace: 'nowrap',
-                }}>
-                SIG {getShipSignatureKm(activeHull).toFixed(1)}km
-              </span>
+              <>
+                <span
+                  style={{
+                    flexShrink: 0,
+                    background: 'rgba(10, 14, 26, 0.85)',
+                    color: activeHull === 'shade' ? '#2EC4B6' : '#AEB6CA',
+                    border: `1.5px solid ${activeHull === 'shade' ? '#2EC4B6' : '#33405F'}`,
+                    borderRadius: '6px',
+                    padding: '1px 5px',
+                    fontFamily: "'JetBrains Mono', monospace",
+                    fontSize: '10px',
+                    fontWeight: 800,
+                    lineHeight: '14px',
+                    letterSpacing: '0.5px',
+                    textTransform: 'uppercase',
+                    whiteSpace: 'nowrap',
+                  }}>
+                  SIG {getShipSignatureKm(activeHull).toFixed(1)}km
+                </span>
+                <button
+                  type="button"
+                  data-testid="space-zoom-pill"
+                  title="Mouse wheel zooms space camera (0.45x - 6.0x) · Click to reset to 1.0x"
+                  onClick={() => {
+                    targetSpaceZoomRef.current = SPACE_ZOOM_DEFAULT;
+                  }}
+                  style={{
+                    flexShrink: 0,
+                    background: 'rgba(10, 14, 26, 0.85)',
+                    color: hudZoomLabel !== '1.0x' ? '#2EC4B6' : '#AEB6CA',
+                    border: `1.5px solid ${hudZoomLabel !== '1.0x' ? '#2EC4B6' : '#33405F'}`,
+                    borderRadius: '6px',
+                    padding: '1px 5px',
+                    fontFamily: "'JetBrains Mono', monospace",
+                    fontSize: '10px',
+                    fontWeight: 800,
+                    lineHeight: '14px',
+                    letterSpacing: '0.4px',
+                    whiteSpace: 'nowrap',
+                    cursor: 'pointer',
+                  }}>
+                  ZOOM {hudZoomLabel}
+                </button>
+              </>
             )}
 
             {isDocked && (
@@ -26182,6 +26324,19 @@ export default function App() {
             ref={canvasRef}
             width={canvasWidth}
             height={canvasHeight}
+            onWheel={(e) => {
+              if (isDocked || gameState.status !== 'PLAYING') return;
+              if (e.target !== canvasRef.current) return;
+              const nextTarget = clampSpaceZoom(
+                targetSpaceZoomRef.current * Math.exp(-e.deltaY * 0.0012),
+              );
+              targetSpaceZoomRef.current = nextTarget;
+            }}
+            onAuxClick={(e) => {
+              if (isDocked || e.button !== 1) return;
+              e.preventDefault();
+              targetSpaceZoomRef.current = SPACE_ZOOM_DEFAULT;
+            }}
             onPointerMove={(e) => {
               if (isDocked) return;
               const canvas = canvasRef.current;
@@ -26192,23 +26347,32 @@ export default function App() {
               const screenX = (e.clientX - rect.left) * scaleX;
               const screenY = (e.clientY - rect.top) * scaleY;
               const p = playerRef.current;
-              const worldX = screenX - canvasWidth / 2 + p.x;
-              const worldY = screenY - canvasHeight / 2 + p.y;
+              const curEffZoom = spaceZoomRef.current * (1 - 0.055 * warpFxRef.current.intensity);
+              const {x: worldX, y: worldY} = screenToWorldPoint(
+                screenX,
+                screenY,
+                canvasWidth,
+                canvasHeight,
+                p.x,
+                p.y,
+                curEffZoom,
+              );
+              const hitPad = Math.max(1, 0.85 / Math.max(0.4, curEffZoom));
 
               let foundId: string | null = null;
               const isVaelTarget = currentSystemRef.current === 'Vael';
               const pirate = isVaelTarget ? vaelPirateRef.current : pirateRef.current;
 
               // 1. Hostiles (Pirates & Raiders)
-              if (pirate.isAlive && Math.hypot(worldX - pirate.x, worldY - pirate.y) <= (isVaelTarget ? 50 : 36)) {
+              if (pirate.isAlive && Math.hypot(worldX - pirate.x, worldY - pirate.y) <= (isVaelTarget ? 50 : 36) * hitPad) {
                 foundId = pirate.id;
-              } else if (!isVaelTarget && ashPirateRef.current.isAlive && Math.hypot(worldX - ashPirateRef.current.x, worldY - ashPirateRef.current.y) <= 50) {
+              } else if (!isVaelTarget && ashPirateRef.current.isAlive && Math.hypot(worldX - ashPirateRef.current.x, worldY - ashPirateRef.current.y) <= 50 * hitPad) {
                 foundId = ashPirateRef.current.id;
-              } else if (!isVaelTarget && riftPirateRef.current.isAlive && Math.hypot(worldX - riftPirateRef.current.x, worldY - riftPirateRef.current.y) <= 50) {
+              } else if (!isVaelTarget && riftPirateRef.current.isAlive && Math.hypot(worldX - riftPirateRef.current.x, worldY - riftPirateRef.current.y) <= 50 * hitPad) {
                 foundId = riftPirateRef.current.id;
               } else {
                 for (const r of raidersRef.current) {
-                  if (r.isAlive && r.system === currentSystemRef.current && Math.hypot(worldX - r.x, worldY - r.y) <= 36) {
+                  if (r.isAlive && r.system === currentSystemRef.current && Math.hypot(worldX - r.x, worldY - r.y) <= 36 * hitPad) {
                     foundId = r.id;
                     break;
                   }
@@ -26216,7 +26380,7 @@ export default function App() {
               }
 
               // 2. Player Ship
-              if (!foundId && Math.hypot(worldX - p.x, worldY - p.y) <= 32) {
+              if (!foundId && Math.hypot(worldX - p.x, worldY - p.y) <= 32 * hitPad) {
                 foundId = 'player';
               }
 
@@ -26316,8 +26480,16 @@ export default function App() {
               const screenX = (e.clientX - rect.left) * scaleX;
               const screenY = (e.clientY - rect.top) * scaleY;
               const p = playerRef.current;
-              const worldX = screenX - canvasWidth / 2 + p.x;
-              const worldY = screenY - canvasHeight / 2 + p.y;
+              const curEffZoom = spaceZoomRef.current * (1 - 0.055 * warpFxRef.current.intensity);
+              const {x: worldX, y: worldY} = screenToWorldPoint(
+                screenX,
+                screenY,
+                canvasWidth,
+                canvasHeight,
+                p.x,
+                p.y,
+                curEffZoom,
+              );
 
               changeWaypoint({x: worldX, y: worldY});
               p.approachTargetId = null;
@@ -26361,8 +26533,16 @@ export default function App() {
               }
 
               const p = playerRef.current;
-              const worldX = screenX - canvasWidth / 2 + p.x;
-              const worldY = screenY - canvasHeight / 2 + p.y;
+              const curEffZoom = spaceZoomRef.current * (1 - 0.055 * warpFxRef.current.intensity);
+              const {x: worldX, y: worldY} = screenToWorldPoint(
+                screenX,
+                screenY,
+                canvasWidth,
+                canvasHeight,
+                p.x,
+                p.y,
+                curEffZoom,
+              );
 
               const isVael = currentSystem === 'Vael';
               const pirate = isVael ? vaelPirateRef.current : pirateRef.current;
@@ -26513,8 +26693,16 @@ export default function App() {
               const screenX = (e.clientX - rect.left) * scaleX;
               const screenY = (e.clientY - rect.top) * scaleY;
               const p = playerRef.current;
-              const worldX = screenX - canvasWidth / 2 + p.x;
-              const worldY = screenY - canvasHeight / 2 + p.y;
+              const curEffZoom = spaceZoomRef.current * (1 - 0.055 * warpFxRef.current.intensity);
+              const {x: worldX, y: worldY} = screenToWorldPoint(
+                screenX,
+                screenY,
+                canvasWidth,
+                canvasHeight,
+                p.x,
+                p.y,
+                curEffZoom,
+              );
 
               const isVael = currentSystem === 'Vael';
               const pirate = isVael ? vaelPirateRef.current : pirateRef.current;
@@ -43211,6 +43399,15 @@ export default function App() {
                         </span>
                       </div>
                       <span style={rowMouseStyle}>click empty space</span>
+
+                      {/* 1b. Zoom camera */}
+                      <span style={rowActionStyle}>Zoom camera</span>
+                      <div style={rowKeyStyle}>
+                        <span style={{fontFamily: "'Inter', sans-serif", fontSize: '11px', color: '#AEB6CA'}}>
+                          0.45x – 6.0x
+                        </span>
+                      </div>
+                      <span style={rowMouseStyle}>scroll wheel · middle-click reset</span>
 
                       {/* 2. Select */}
                       <span style={rowActionStyle}>Select</span>

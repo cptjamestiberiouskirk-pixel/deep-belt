@@ -109,11 +109,12 @@ export function getMiningTurretWorldPos(
   shipW: number,
   turretAngle: number,
   screenFactor: number,
+  miningMountX = 0.06,
 ) {
-  const mountOffset = shipW * 0.16;
+  const mountOffset = shipW * miningMountX;
   const baseX = shipX + Math.cos(shipHeading) * mountOffset;
   const baseY = shipY + Math.sin(shipHeading) * mountOffset;
-  const barrelLen = 11 * screenFactor;
+  const barrelLen = 8.4 * screenFactor;
   return {
     baseX,
     baseY,
@@ -395,6 +396,7 @@ export interface DrawMiningBeamParams {
   rockFreq: 1 | 2 | 3;
   strainPct: number;
   screenFactor: number;
+  effectiveZoom?: number;
   glowCanvas: HTMLCanvasElement;
   state: MiningVisualState;
   shipX: number;
@@ -422,11 +424,14 @@ export function drawMiningBeamAndCut(ctx: CanvasRenderingContext2D, params: Draw
     rockFreq,
     strainPct,
     screenFactor,
+    effectiveZoom = 1,
     glowCanvas,
     state,
     shipX,
     shipY,
   } = params;
+
+  const inkScale = screenFactor / Math.max(0.75, Math.pow(Math.max(0.45, effectiveZoom), 0.82));
 
   const pulse = getMiningPulse(nowMs, startMs, cycleSec);
   const isMismatched = laserFreq !== rockFreq;
@@ -543,7 +548,7 @@ export function drawMiningBeamAndCut(ctx: CanvasRenderingContext2D, params: Draw
       ctx.rotate(beamAngle);
       ctx.globalAlpha = Math.max(0, Math.min(1, (0.45 + 0.45 * env) * fadeOpacity));
       ctx.strokeStyle = '#FFFDF5';
-      ctx.lineWidth = 2.0 * screenFactor;
+      ctx.lineWidth = 1.6 * inkScale;
       ctx.beginPath();
       ctx.ellipse(0, 0, ringRx, ringRy, 0, 0, Math.PI * 2);
       ctx.stroke();
@@ -657,9 +662,11 @@ export function drawTractorOreChunks(
   shipX: number,
   shipY: number,
   screenFactor: number,
+  effectiveZoom = 1,
 ) {
   const nowMs = performance.now();
   if (state.chunks.length === 0 && nowMs >= state.collectionFlashUntilMs) return;
+  const inkScale = screenFactor / Math.max(0.75, Math.pow(Math.max(0.45, effectiveZoom), 0.82));
 
   ctx.save();
 
@@ -672,7 +679,7 @@ export function drawTractorOreChunks(
       const u = Math.min(1, c.age / c.duration);
       ctx.strokeStyle = '#2EC4B6';
       ctx.globalAlpha = 0.24 * Math.sin(u * Math.PI);
-      ctx.lineWidth = 1.6 * screenFactor;
+      ctx.lineWidth = 1.4 * inkScale;
       ctx.beginPath();
       ctx.moveTo(c.x, c.y);
       ctx.lineTo(shipX, shipY);
@@ -693,7 +700,7 @@ export function drawTractorOreChunks(
 
     ctx.fillStyle = c.primaryColor;
     ctx.strokeStyle = '#0A0E1A';
-    ctx.lineWidth = 2.0 * screenFactor;
+    ctx.lineWidth = 1.65 * inkScale;
     ctx.lineJoin = 'round';
     ctx.beginPath();
     for (let v = 0; v < c.facets; v++) {
@@ -724,7 +731,7 @@ export function drawTractorOreChunks(
     ctx.globalCompositeOperation = 'lighter';
     ctx.strokeStyle = '#4CC9F0';
     ctx.globalAlpha = rem * 0.65;
-    ctx.lineWidth = 2.2 * screenFactor;
+    ctx.lineWidth = 1.8 * inkScale;
     ctx.beginPath();
     ctx.arc(shipX, shipY, (10 + (1 - rem) * 12) * screenFactor, 0, Math.PI * 2);
     ctx.stroke();
@@ -734,7 +741,7 @@ export function drawTractorOreChunks(
   ctx.restore();
 }
 
-/** Draws the hull-mounted rotating industrial mining turret in ship-local coordinates. */
+/** Draws the hull-mounted rotating industrial mining turret (MK1/MK2/MK3 + socketed Lens crystal core) in ship-local coordinates. */
 export function drawShipMiningTurret(
   ctx: CanvasRenderingContext2D,
   shipW: number,
@@ -744,54 +751,116 @@ export function drawShipMiningTurret(
   minerTier: number,
   laserFreq: 1 | 2 | 3,
   isMining: boolean,
+  fittedLens: 'silicateLens' | 'metallicLens' | 'exoticLens' | null = null,
+  effectiveZoom = 1,
+  miningMountX = 0.06,
 ) {
   const localAim = shortestAngleDelta(shipHeading, state.turretAngle);
-  const lensColor = laserFreq === 1 ? '#FFB547' : laserFreq === 3 ? '#B48CFF' : '#2EC4B6';
+  const freqColor = laserFreq === 1 ? '#FFB547' : laserFreq === 3 ? '#B48CFF' : '#2EC4B6';
   const trimColor = minerTier >= 3 ? '#B48CFF' : minerTier === 2 ? '#FFB547' : '#2EC4B6';
+  const inkScale = screenFactor / Math.max(0.75, Math.pow(Math.max(0.45, effectiveZoom), 0.82));
+  const socketedCrystalColor =
+    fittedLens === 'silicateLens'
+      ? '#38BDF8'
+      : fittedLens === 'metallicLens'
+        ? '#F59E0B'
+        : fittedLens === 'exoticLens'
+          ? '#F72585'
+          : null;
 
   ctx.save();
-  ctx.translate(shipW * 0.16, 0);
+  ctx.translate(shipW * miningMountX, 0);
   ctx.rotate(localAim);
 
-  // Turret armored base collar
-  const baseR = 5.4 * screenFactor;
-  ctx.fillStyle = '#1E273B';
+  // Sleek steel-slate gimbal collar matching hull bevels
+  const baseR = (minerTier >= 3 ? 3.5 : minerTier === 2 ? 3.2 : 2.9) * screenFactor;
+  ctx.fillStyle = '#2D384F';
   ctx.strokeStyle = '#0A0E1A';
-  ctx.lineWidth = 2.0 * screenFactor;
+  ctx.lineWidth = 1.45 * inkScale;
   ctx.beginPath();
   ctx.arc(0, 0, baseR, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
 
-  // Twin industrial emitter rails (recoil slightly on each pulse surge)
-  const recoil = isMining ? -1.4 * state.lastPulseSurge * screenFactor : 0;
-  const barrelLen = (minerTier >= 2 ? 10.5 : 9.0) * screenFactor + recoil;
-  const railHalfY = (minerTier >= 2 ? 3.2 : 2.4) * screenFactor;
+  const recoil = isMining ? -1.1 * state.lastPulseSurge * screenFactor : 0;
+  const barrelLen = (minerTier >= 3 ? 8.8 : minerTier === 2 ? 7.8 : 6.8) * screenFactor + recoil;
 
-  ctx.fillStyle = '#33405F';
-  ctx.strokeStyle = '#0A0E1A';
-  ctx.lineWidth = 1.8 * screenFactor;
-  ctx.beginPath();
-  ctx.rect(0, -railHalfY, barrelLen, railHalfY * 2);
-  ctx.fill();
-  ctx.stroke();
+  if (minerTier >= 3) {
+    // MK3 Heavy Tri-Aperture Resonance Rig (outer stabilizer prongs + central prism barrel)
+    ctx.fillStyle = '#36435E';
+    ctx.strokeStyle = '#0A0E1A';
+    ctx.lineWidth = 1.25 * inkScale;
+    for (const side of [-1, 1] as const) {
+      ctx.beginPath();
+      ctx.rect(0.6 * screenFactor, side * 2.2 * screenFactor - 0.8 * screenFactor, barrelLen * 0.92, 1.6 * screenFactor);
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.fillStyle = '#435170';
+    ctx.beginPath();
+    ctx.rect(0, -1.45 * screenFactor, barrelLen, 2.9 * screenFactor);
+    ctx.fill();
+    ctx.stroke();
+  } else if (minerTier === 2) {
+    // MK2 Twin-Emitter Industrial Yoke
+    ctx.fillStyle = '#435170';
+    ctx.strokeStyle = '#0A0E1A';
+    ctx.lineWidth = 1.25 * inkScale;
+    for (const side of [-1, 1] as const) {
+      ctx.beginPath();
+      ctx.rect(0, side * 1.3 * screenFactor - 0.95 * screenFactor, barrelLen, 1.9 * screenFactor);
+      ctx.fill();
+      ctx.stroke();
+    }
+  } else {
+    // MK1 Standard Single Industrial Cutter
+    ctx.fillStyle = '#435170';
+    ctx.strokeStyle = '#0A0E1A';
+    ctx.lineWidth = 1.3 * inkScale;
+    ctx.beginPath();
+    ctx.rect(0, -1.65 * screenFactor, barrelLen, 3.3 * screenFactor);
+    ctx.fill();
+    ctx.stroke();
+  }
 
   // Tier accent stripe along turret housing
   ctx.fillStyle = trimColor;
-  ctx.fillRect(1.5 * screenFactor, -1.1 * screenFactor, barrelLen * 0.62, 2.2 * screenFactor);
+  ctx.fillRect(1.2 * screenFactor, -0.75 * screenFactor, barrelLen * 0.56, 1.5 * screenFactor);
+
+  // Visible Socketed Lens Crystal Chamber on top of turret housing!
+  ctx.save();
+  const crystalR = 1.8 * screenFactor;
+  ctx.fillStyle = socketedCrystalColor || '#151E30';
+  ctx.strokeStyle = '#0A0E1A';
+  ctx.lineWidth = 1.05 * inkScale;
+  ctx.beginPath();
+  ctx.moveTo(crystalR * 1.15, 0);
+  ctx.lineTo(0, -crystalR * 0.85);
+  ctx.lineTo(-crystalR * 1.15, 0);
+  ctx.lineTo(0, crystalR * 0.85);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  if (socketedCrystalColor) {
+    ctx.fillStyle = '#FFFDF5';
+    ctx.beginPath();
+    ctx.arc(0.25 * screenFactor, -0.25 * screenFactor, 0.55 * screenFactor, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
 
   // Glowing focusing lens aperture at muzzle
-  const lensR = (isMining ? 2.6 + 1.1 * state.lastPulseSurge : 2.0) * screenFactor;
-  ctx.fillStyle = isMining ? '#FFFDF5' : lensColor;
+  const lensR = (isMining ? 1.8 + 0.65 * state.lastPulseSurge : 1.35) * screenFactor;
+  ctx.fillStyle = isMining ? '#FFFDF5' : socketedCrystalColor || freqColor;
   ctx.beginPath();
   ctx.arc(barrelLen, 0, lensR, 0, Math.PI * 2);
   ctx.fill();
 
   if (isMining) {
-    ctx.strokeStyle = lensColor;
-    ctx.lineWidth = 1.6 * screenFactor;
+    ctx.strokeStyle = freqColor;
+    ctx.lineWidth = 1.3 * inkScale;
     ctx.beginPath();
-    ctx.arc(barrelLen, 0, lensR + 1.4 * screenFactor, 0, Math.PI * 2);
+    ctx.arc(barrelLen, 0, lensR + 0.9 * screenFactor, 0, Math.PI * 2);
     ctx.stroke();
   }
 

@@ -23,6 +23,23 @@ interface MiningProbe {
   vaporCount: number;
 }
 
+interface MiningAudioProbe {
+  active: boolean;
+  minerTier: 1 | 2 | 3;
+  fittedLens: 'silicateLens' | 'metallicLens' | 'exoticLens' | null;
+  laserFreq: number;
+  rockFreq: number;
+  mismatch: boolean;
+  droneActive: boolean;
+  loopCue: string | null;
+  startCue: string | null;
+  lensCue: string | null;
+  mismatchCue: string | null;
+  droneCue: string | null;
+  lastStopCue: string | null;
+  stopCount: number;
+}
+
 async function readWarpProbe(page: import('@playwright/test').Page): Promise<WarpProbe> {
   return page.evaluate(() => {
     const probe = (window as unknown as {__DEEP_BELT_PROBE__?: {warpVisuals?: () => WarpProbe}}).__DEEP_BELT_PROBE__;
@@ -36,6 +53,14 @@ async function readMiningProbe(page: import('@playwright/test').Page): Promise<M
     const probe = (window as unknown as {__DEEP_BELT_PROBE__?: {miningVisuals?: () => MiningProbe}}).__DEEP_BELT_PROBE__;
     if (!probe?.miningVisuals) throw new Error('missing miningVisuals probe');
     return probe.miningVisuals();
+  });
+}
+
+async function readMiningAudioProbe(page: import('@playwright/test').Page): Promise<MiningAudioProbe> {
+  return page.evaluate(() => {
+    const probe = (window as unknown as {__DEEP_BELT_PROBE__?: {miningAudio?: () => MiningAudioProbe}}).__DEEP_BELT_PROBE__;
+    if (!probe?.miningAudio) throw new Error('missing miningAudio probe');
+    return probe.miningAudio();
   });
 }
 
@@ -99,7 +124,16 @@ test('mining: turret tracks rock, mistuned beam flags plasma arc, and yield trac
   await expect
     .poll(async () => {
       const mv = await readMiningProbe(page);
-      return mv.activeBeam && mv.lastMismatch;
+      const ma = await readMiningAudioProbe(page);
+      return (
+        mv.activeBeam &&
+        mv.lastMismatch &&
+        ma.active &&
+        ma.minerTier === 1 &&
+        ma.startCue === 'laser-start' &&
+        ma.loopCue === 'laser-loop' &&
+        ma.mismatchCue === 'laser-mismatch-loop'
+      );
     }, {timeout: 25_000, intervals: [100, 200]})
     .toBe(true);
 
@@ -109,7 +143,8 @@ test('mining: turret tracks rock, mistuned beam flags plasma arc, and yield trac
   await expect
     .poll(async () => {
       const mv = await readMiningProbe(page);
-      return mv.activeBeam && !mv.lastMismatch && mv.lastPulseIndex >= 1;
+      const ma = await readMiningAudioProbe(page);
+      return mv.activeBeam && !mv.lastMismatch && ma.mismatchCue === null && mv.lastPulseIndex >= 1;
     }, {timeout: 15_000})
     .toBe(true);
 
@@ -123,6 +158,73 @@ test('mining: turret tracks rock, mistuned beam flags plasma arc, and yield trac
       const curOre = (await readSave(page))?.inventory?.ferrite ?? 0;
       return curOre > startOre && peakChunks >= 3;
     }, {timeout: 30_000})
+    .toBe(true);
+
+  // Toggling [1] off triggers the pneumatic laser-stop vent cue cleanly.
+  await page.keyboard.press('1');
+  await expect
+    .poll(async () => {
+      const ma = await readMiningAudioProbe(page);
+      return !ma.active && ma.lastStopCue === 'laser-stop' && ma.stopCount >= 1;
+    }, {timeout: 5_000})
+    .toBe(true);
+
+  expectClean(problems);
+});
+
+test('mining audio: MK3 + Exotic Lens layers heavy & exotic loops, and Extraction Drone activates drone beam cue', async ({page}) => {
+  test.setTimeout(90_000);
+  const problems = await launch(page, {
+    fittedLens: 'exoticLens',
+    lensCharges: 20,
+    cargoExtractDrone: 1,
+    fitting: {
+      hangar: {},
+      fitted: ['miner_mk3', null, null, null],
+      loadouts: {ferrier: ['miner_mk3', null, null, null]},
+    },
+  });
+  await warpTo(page, 'Belt One');
+  await expect
+    .poll(async () => (await page.evaluate(() => (window as any).__DEEP_BELT_PROBE__.player())).warpState, {timeout: 20_000})
+    .toBe('IDLE');
+
+  // Lock nearest asteroid, tune frequency, and start MK3 laser + Exotic Lens.
+  await page.keyboard.press('Tab');
+  await expect(page.getByText(/Asteroid ·/).first()).toBeVisible();
+  await page.keyboard.press('l');
+  await expect(page.getByText('Locked').first()).toBeVisible({timeout: 15_000});
+  await tuneLaser(page);
+  await page.keyboard.press('1');
+
+  await expect
+    .poll(async () => {
+      const ma = await readMiningAudioProbe(page);
+      return (
+        ma.active &&
+        ma.minerTier === 3 &&
+        ma.startCue === 'laser-start-mk3' &&
+        ma.loopCue === 'laser-loop-mk3' &&
+        ma.lensCue === 'laser-exotic-loop' &&
+        ma.mismatchCue === null
+      );
+    }, {timeout: 25_000, intervals: [150, 250]})
+    .toBe(true);
+
+  // Deploy 1 Extraction Drone via Drone Control Bay [B]; verify droneCue activates.
+  await expect(async () => {
+    await page.keyboard.press('b');
+    await expect(page.getByText('DRONE CONTROL BAY')).toBeVisible({timeout: 2_000});
+  }).toPass({timeout: 10_000});
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('Deployed 1 Extraction Drone').first()).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  await expect
+    .poll(async () => {
+      const ma = await readMiningAudioProbe(page);
+      return ma.droneActive && ma.droneCue === 'laser-lens-loop';
+    }, {timeout: 10_000})
     .toBe(true);
 
   expectClean(problems);

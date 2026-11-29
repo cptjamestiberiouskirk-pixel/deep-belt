@@ -2,7 +2,15 @@ import type {DialogueChannel, DialogueClip} from '../content/dialogue-audio';
 
 export const EFFECT_CUES = [
   'laser-start',
+  'laser-start-mk2',
+  'laser-start-mk3',
   'laser-loop',
+  'laser-loop-mk2',
+  'laser-loop-mk3',
+  'laser-stop',
+  'laser-lens-loop',
+  'laser-exotic-loop',
+  'laser-mismatch-loop',
   'ore-yield',
   'laser-overheat',
   'asteroid-fracture',
@@ -66,7 +74,18 @@ export const SHIP_LINES = {
 export type ShipLine = keyof typeof SHIP_LINES;
 type VoiceCue = DialogueClip | typeof SHIP_LINES[ShipLine];
 type AudioCue = EffectCue | VoiceCue;
-type EffectChannel = 'mining' | 'mining-start' | 'engine' | 'station' | 'warp-align' | 'warp-entry' | 'warp-cruise';
+type EffectChannel =
+  | 'mining'
+  | 'mining-start'
+  | 'mining-stop'
+  | 'mining-lens'
+  | 'mining-mismatch'
+  | 'mining-drone'
+  | 'engine'
+  | 'station'
+  | 'warp-align'
+  | 'warp-entry'
+  | 'warp-cruise';
 
 export type EffectOptions = {
   volume?: number;
@@ -74,9 +93,11 @@ export type EffectOptions = {
   loop?: boolean;
   duration?: number;
   delay?: number;
+  playbackRate?: number;
 };
 
 type ActiveEffect = {
+  cue: EffectCue;
   source?: AudioBufferSourceNode;
   gain?: GainNode;
 };
@@ -171,23 +192,41 @@ export class SoundEffects {
     return this.active.has(channel);
   }
 
+  getCue(channel: EffectChannel): EffectCue | null {
+    return this.active.get(channel)?.cue ?? null;
+  }
+
   setVolume(channel: EffectChannel, volume: number) {
     const gain = this.active.get(channel)?.gain;
     if (gain) gain.gain.setTargetAtTime(volume, gain.context.currentTime, 0.08);
   }
 
+  setRate(channel: EffectChannel, rate: number) {
+    const src = this.active.get(channel)?.source;
+    if (src) {
+      src.playbackRate.setTargetAtTime(
+        Math.max(0.5, Math.min(2.0, rate)),
+        src.context.currentTime,
+        0.08,
+      );
+    }
+  }
+
   play(ctx: AudioContext, out: AudioNode, cue: EffectCue, options: EffectOptions = {}) {
     if (this.failed.has(cue)) return false;
-    const {channel, loop = false, volume = 0.65, duration, delay = 0} = options;
-    if (channel && this.active.has(channel)) return true;
-    const effect: ActiveEffect = {};
+    const {channel, loop = false, volume = 0.65, duration, delay = 0, playbackRate} = options;
+    if (channel && this.active.has(channel)) {
+      if (this.active.get(channel)?.cue === cue) return true;
+      this.stop(channel, 0.08);
+    }
+    const effect: ActiveEffect = {cue};
     if (channel) this.active.set(channel, effect);
     const expires = performance.now() + 4500;
 
     void this.load(ctx, cue).then(buffer => {
       if (channel && this.active.get(channel) !== effect) return;
       if (!buffer || (!loop && performance.now() > expires)) {
-        if (channel) this.active.delete(channel);
+        if (channel && this.active.get(channel) === effect) this.active.delete(channel);
         return;
       }
 
@@ -197,9 +236,11 @@ export class SoundEffects {
       source.loop = loop;
 
       const startAt = ctx.currentTime + Math.max(0, delay);
-      let rate = 1;
+      let rate = playbackRate ? Math.max(0.5, Math.min(2.0, playbackRate)) : 1;
       if (duration && duration > 0 && !loop) {
         rate = Math.max(0.78, Math.min(1.28, buffer.duration / duration));
+      }
+      if (rate !== 1) {
         source.playbackRate.setValueAtTime(rate, startAt);
       }
 
