@@ -1,20 +1,21 @@
 // Hostile catalog (design/content-tree.md, section 5, "A hostile that stands off past
-// 8 km", step 49; built in step 50). The Skiff is its first entry. Today's other
-// hostiles still keep their numbers in App.tsx; they move here in later steps, so until
-// then two places hold hostile numbers. Every hostile turns through steerHeading here, and
-// every engaged hostile but the Rift Warden steers to the turn standoffTurn gives (step 52).
+// 8 km", step 49; built in step 50). It holds every hostile's stats: the Skiff (a HostileDef,
+// with its post, patrol and leash), and the Belt Two pirate, the wave raiders, the Vael and
+// Ash Drift heavy pirates, the Rift Corsair, the Rift Sentinels and the Rift Warden (each a
+// HostileStats). App.tsx reads them; where each hostile is, how it flies and when it appears
+// stay there. Every hostile turns through steerHeading here, and every engaged hostile but
+// the Rift Warden steers to the turn standoffTurn gives (step 52).
 
-export interface HostileDef {
-  /** Starts with `raider_`, so App.tsx isHostileTarget treats it as hostile. */
-  id: string;
-  name: string;
+/** The stats every hostile has. A field a hostile does not use is left out. */
+export interface HostileStats {
+  /** Its shield, armor and hull at full health. */
   shield: number;
   armor: number;
   hull: number;
   /** Share of a plain Ferrier's top speed at Navigation 0 (App.tsx hostileBaseSpeed, 88 px/s). */
   speedShare: number;
-  /** The fastest it turns, in rad/s: steerHeading's cap for all its steering (step 52). */
-  turnRadS: number;
+  /** The fastest it turns, in rad/s: steerHeading's cap for all its steering (step 52). Left out, it turns at steerHeading's own cap, HOSTILE_MAX_TURN_RAD_S. */
+  turnRadS?: number;
   /** The distance it holds from the player, in km. */
   standoffKm: number;
   /** It closes or backs off when farther or nearer than the standoff by more than this; inside it, it orbits and steers back toward the standoff. */
@@ -25,10 +26,20 @@ export interface HostileDef {
   boltDamage: number;
   /** Seconds between bolts. */
   fireCycleSec: number;
+  /** Seconds before it comes back after a kill. Left out for a hostile that does not come back on a wait of its own after a kill. */
+  respawnSec?: number;
+  /** MARKS for a kill: paid to the wallet, but for a Rift guardian banked in the run's manifest. */
+  bounty: number;
+}
+
+export interface HostileDef extends HostileStats {
+  /** Starts with `raider_`, so App.tsx isHostileTarget treats it as hostile. */
+  id: string;
+  name: string;
+  /** The fastest it turns, in rad/s: steerHeading's cap for all its steering (step 52). */
+  turnRadS: number;
   /** Seconds before it comes back after a kill. The wait counts down in any system while the ship is undocked, as the pirates' waits do. */
   respawnSec: number;
-  /** MARKS for a kill. */
-  bounty: number;
   /** Its post in its system, in world px: it patrols here and returns here when not fighting. */
   postX: number;
   postY: number;
@@ -78,6 +89,140 @@ export const SKIFF: HostileDef = {
   leashKm: 25,
   spawnClearKm: 20,
 };
+
+/**
+ * The Pirate Frigate at Belt Two (-1500, 1100) in Harrow: the first hostile a new pilot
+ * meets, and the Pest Control mission's target. Its HP is 1.4x the first tuning (60 shield,
+ * 40 armor, 30 hull): that one died in about 18 s and cost a new pilot 35 shield. It flies
+ * at 80% of a plain Ferrier's speed, holds 5.0 km and fires within 8.0 km, an 8-damage bolt
+ * every 3.0 s. A kill pays 250 MARKS and starts a 180 s wait, after which it comes back at
+ * Belt Two once the ship is more than 20 km away.
+ */
+export const BELT_PIRATE = {
+  shield: 84,
+  armor: 56,
+  hull: 42,
+  speedShare: 0.80,
+  standoffKm: 5.0,
+  standoffBandKm: 0.6,
+  fireRangeKm: 8.0,
+  boltDamage: 8,
+  fireCycleSec: 3.0,
+  respawnSec: 180,
+  bounty: 250,
+} satisfies HostileStats;
+
+/**
+ * A wave raider, two of which a Notice heat wave sends after the ship: the Belt Two pirate's
+ * flight and fire (80% speed, 5.0 km standoff, an 8-damage bolt every 3.0 s within 8.0 km)
+ * on its first tuning's HP. It does not respawn. Its 250 MARKS bounty is the Belt Two
+ * pirate's; App.tsx's kill by the ship's guns pays by system, so a raider killed that way in
+ * Vael pays the Vael pirate's 600.
+ */
+export const RAIDER = {
+  shield: 60,
+  armor: 40,
+  hull: 30,
+  speedShare: 0.80,
+  standoffKm: 5.0,
+  standoffBandKm: 0.6,
+  fireRangeKm: 8.0,
+  boltDamage: 8,
+  fireCycleSec: 3.0,
+  bounty: 250,
+} satisfies HostileStats;
+
+/**
+ * The Heavy Pirate Frigate at Vael Belt (1400, -900): 200 shield, armor and hull and a
+ * 22-damage bolt every 3.0 s within 8.0 km. It flies at 75% speed and holds 5.8 km. A kill
+ * pays 600 MARKS and starts a 180 s wait, as the Belt Two pirate's does.
+ */
+export const VAEL_PIRATE = {
+  shield: 200,
+  armor: 200,
+  hull: 200,
+  speedShare: 0.75,
+  standoffKm: 5.8,
+  standoffBandKm: 0.6,
+  fireRangeKm: 8.0,
+  boltDamage: 22,
+  fireCycleSec: 3.0,
+  respawnSec: 180,
+  bounty: 600,
+} satisfies HostileStats;
+
+/**
+ * The recurring Heavy Pirate Frigate at Ash Drift (3000, -2000) in Harrow: the Vael pirate's
+ * stats. It has no respawn wait of its own: App.tsx brings it in 8 km from the ship on Ash
+ * Drift's fixed 90 s countdown while the ship is there.
+ */
+export const ASH_PIRATE = {
+  shield: 200,
+  armor: 200,
+  hull: 200,
+  speedShare: 0.75,
+  standoffKm: 5.8,
+  standoffBandKm: 0.6,
+  fireRangeKm: 8.0,
+  boltDamage: 22,
+  fireCycleSec: 3.0,
+  bounty: 600,
+} satisfies HostileStats;
+
+/**
+ * The Rift Corsair, parked at Cinder Rift (-3500, 2200) in Harrow: the heavy pirates' stats,
+ * back 60 s after a kill. Its wreck carries a Rift Sync.
+ */
+export const RIFT_CORSAIR = {
+  shield: 200,
+  armor: 200,
+  hull: 200,
+  speedShare: 0.75,
+  standoffKm: 5.8,
+  standoffBandKm: 0.6,
+  fireRangeKm: 8.0,
+  boltDamage: 22,
+  fireCycleSec: 3.0,
+  respawnSec: 60.0,
+  bounty: 600,
+} satisfies HostileStats;
+
+/**
+ * A Rift Sentinel, guarding a Rift stage: 40 shield, armor and hull, 80% speed, a 4.0 km
+ * (200 px) orbit and a 10-damage plasma bolt every 2.5 s within 7.0 km (350 px). A kill
+ * banks 250 MARKS in the run's manifest; a killed sentinel stays dead for the run.
+ */
+export const RIFT_SENTINEL = {
+  shield: 40,
+  armor: 40,
+  hull: 40,
+  speedShare: 0.8,
+  standoffKm: 4.0,
+  standoffBandKm: 0.5,
+  fireRangeKm: 7.0,
+  boltDamage: 10,
+  fireCycleSec: 2.5,
+  bounty: 250,
+} satisfies HostileStats;
+
+/**
+ * The Rift Warden, by the Collapse Gate in Rift Stage 3: 120 shield, armor and hull, 50% speed,
+ * a 5.0 km (250 px) standoff and a 12-damage heavy bolt every 3.0 s within 9.0 km (450 px).
+ * Its shockwave stays in App.tsx. A kill banks 2,500 MARKS (and an Integrity Seal) in the
+ * run's manifest and unlocks the gate.
+ */
+export const RIFT_WARDEN = {
+  shield: 120,
+  armor: 120,
+  hull: 120,
+  speedShare: 0.5,
+  standoffKm: 5.0,
+  standoffBandKm: 0.6,
+  fireRangeKm: 9.0,
+  boltDamage: 12,
+  fireCycleSec: 3.0,
+  bounty: 2500,
+} satisfies HostileStats;
 
 /**
  * How near the player must be before the Skiff starts a fight unprovoked, in km: its
