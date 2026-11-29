@@ -265,7 +265,7 @@ The proposal (proposed, not built; numbers are starting values for a probe to se
 ## 6. Risks
 
 - **Save migration (steps 2 and 4).** A bad migration loses a player's fitting or cargo. Each step migrates one thing by the rules in 4.4 and is tested with seeded old saves.
-- **CI time.** The play-test now takes 12.3 of its 30 minutes. Each step adds a few tests; past about 20 minutes, the suite gets split across two CI jobs.
+- **CI time.** Each step adds a few tests, and each CI play-test job has a 30-minute limit. The play-test runs as 5 shards (TESTING.md); on 3 shards one took 27 minutes (run 46230809349), because Playwright splits by test count, not duration, so a step that adds slow tests checks each shard's time.
 - **Art.** Every new item needs an icon, and a new hull needs a sprite. The asset list is `ASSETS_MANIFEST` in `constants.ts`, and big images slow the title screen: two 3.7 MB portraits were dropped from it on 2026-11-15.
 - **Clarity.** More choice makes the market and fitting screens harder to read. Step 5's categories and the catalog's groups exist partly to keep those screens sorted.
 - **Small screens.** At 1280×800 today's Ship stats panel already runs past the bottom of the Fitting screen, and step 2 adds a hangar list there. Step 2's tests include an 800×600 check that the stats and the hangar list can still be reached, like the lens-row test added on 2026-11-15.
