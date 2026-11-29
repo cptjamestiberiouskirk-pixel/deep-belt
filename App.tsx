@@ -96,7 +96,8 @@ import {
 } from './utils/helper';
 import {characterClip, coachClip, type DialogueClip, type DialogueChannel} from './content/dialogue-audio';
 import {MARKET_MODULE_IDS, MODULES, minerFor, missingSkill, type ModuleId} from './content/modules';
-import {baseHoldAt, HULL_RECIPES, missingHullSkill, missingRecipeSkill} from './content/hulls';
+import {baseHoldAt, HULL_RECIPES, hullDamageMult, missingHullSkill, missingRecipeSkill} from './content/hulls';
+import {fireWeapons} from './content/weapons';
 import type {SlotType} from './content/types';
 import {LENSES, LENS_IDS, lensBonusLabel} from './content/lenses';
 import {DRONE_CYCLE_SEC, INVENTORY_ITEMS, readItem} from './content/inventory';
@@ -151,6 +152,7 @@ import {
   type FittingState,
   fittedSpeedMult,
   fittedTotal,
+  fittedWeapons,
   fittedWith,
   hangarModuleIds,
   layoutOf,
@@ -6058,7 +6060,7 @@ export default function App() {
     gameAudio.setExtractionDroneActive(false);
 
     p.cannonActive = false;
-    p.cannonTimer = 0;
+    p.weaponTimers.length = 0;
     setModuleCannonActive(false);
 
     p.shieldBoosterActive = false;
@@ -6224,7 +6226,10 @@ export default function App() {
     miningTimer: 0,
     miningLaserActive: false,
     miningTargetId: null as string | null,
-    cannonTimer: 0,
+    // One fire timer per fitted weapon, in slot order, and whether its target is in its
+    // range this frame (content/weapons.ts fireWeapons). Not saved.
+    weaponTimers: [] as number[],
+    weaponInRange: [] as boolean[],
     cannonActive: false,
     shieldBoosterActive: false,
     shieldBoosterTimer: 0,
@@ -6289,7 +6294,10 @@ export default function App() {
     (window as any).__DEEP_BELT_PROBE__ = {
       player: () => {
         const p = playerRef.current;
-        return {speed: Math.hypot(p.vx, p.vy), capacitor: p.capacitor, maxCapacitor: p.maxCapacitor, shield: p.shield, armor: p.armor, maxArmor: p.maxArmor, hull: p.hull, warpState: p.warpState, cannonActive: p.cannonActive, boosterActive: p.shieldBoosterActive, miningActive: p.miningLaserActive, miningTimer: p.miningTimer, x: p.x, y: p.y, heading: p.heading, notice: noticeRef.current, docked: isDockedRef.current};
+        // Each fitted weapon in slot order: its fire timer, and active while the toggle is
+        // on and the target is in its range, so its timer runs (design/content-tree.md 4.6.1).
+        const weapons = fittedWeapons(fittingRef.current.fitted).map((w, i) => ({id: w.def.id, timer: p.weaponTimers[i] ?? 0, active: Boolean(p.cannonActive && p.weaponInRange[i])}));
+        return {speed: Math.hypot(p.vx, p.vy), capacitor: p.capacitor, maxCapacitor: p.maxCapacitor, shield: p.shield, armor: p.armor, maxArmor: p.maxArmor, hull: p.hull, warpState: p.warpState, cannonActive: p.cannonActive, weapons, boosterActive: p.shieldBoosterActive, miningActive: p.miningLaserActive, miningTimer: p.miningTimer, x: p.x, y: p.y, heading: p.heading, notice: noticeRef.current, docked: isDockedRef.current};
       },
       pirate: () => {
         const q = pirateRef.current;
@@ -8837,7 +8845,8 @@ export default function App() {
         miningTimer: 0,
         miningLaserActive: false,
         miningTargetId: null,
-        cannonTimer: 0,
+        weaponTimers: [],
+        weaponInRange: [],
         cannonActive: false,
         shieldBoosterActive: false,
         shieldBoosterTimer: 0,
@@ -11940,7 +11949,7 @@ export default function App() {
 
     if (p.cannonActive) {
       p.cannonActive = false;
-      p.cannonTimer = 0;
+      p.weaponTimers.length = 0;
       setActionCycleSecs((prev) => (prev.cannon === 0 ? prev : { ...prev, cannon: 0 }));
       setModuleCannonActive(false);
       gameAudio.playModuleActivate();
@@ -11996,7 +12005,7 @@ export default function App() {
 
       setModuleCannonActive(true);
       p.cannonActive = true;
-      p.cannonTimer = 0;
+      p.weaponTimers.length = 0;
       setActionCycleSecs((prev) => (prev.cannon === 0 ? prev : { ...prev, cannon: 0 }));
       gameAudio.playModuleActivate();
       addFloatingText(`${fittedWeapon().name.toUpperCase()} ARMED & CYCLING`, p.x, p.y - 25, '#00f0ff');
@@ -15220,7 +15229,7 @@ export default function App() {
         }
         setModuleCannonActive(false);
         playerRef.current.cannonActive = false;
-        playerRef.current.cannonTimer = 0;
+        playerRef.current.weaponTimers.length = 0;
         setActionCycleSecs((prev) => (prev.cannon === 0 ? prev : { ...prev, cannon: 0 }));
       }
 
@@ -18901,7 +18910,7 @@ export default function App() {
       }
 
       const mineSec = p.miningLaserActive ? Math.min(minerCycleSec(), Math.max(1, Math.ceil(p.miningTimer))) : 0;
-      const cannonSec = p.cannonActive ? Math.min(weaponStats().cycleSec ?? 3, Math.max(1, Math.ceil(p.cannonTimer))) : 0;
+      const cannonSec = p.cannonActive ? Math.min(weaponStats().cycleSec ?? 3, Math.max(1, Math.ceil(p.weaponTimers[0] ?? 0))) : 0;
       if (mineSec !== lastPublishedStateRef.current.mineSec || cannonSec !== lastPublishedStateRef.current.cannonSec) {
         lastPublishedStateRef.current.mineSec = mineSec;
         lastPublishedStateRef.current.cannonSec = cannonSec;
@@ -19956,10 +19965,10 @@ export default function App() {
       p.shieldBoosterTimer = 0;
     }
 
-    // 7. Light Cannon Operation: Instant-Hit Turret (Requirement 1, 2, 3)
-    // The fitted weapon's catalog stats: 8.0 km optimal range, 3.0s cycle, 8 Cap cost,
-    // instant hit 30 kinetic damage layered Shield->Armor->Hull
-    const weapon = weaponStats();
+    // 7. Weapon fire: instant-hit turrets (Requirement 1, 2, 3)
+    // Each fitted weapon cycles on its own catalog timer, range and Cap a shot
+    // (content/weapons.ts fireWeapons; the Light Cannon: 8.0 km, 3.0 s, 8 Cap), and
+    // each shot is instant-hit kinetic damage layered Shield->Armor->Hull.
     if (moduleCannonActive && fittedSlots.slot4Cannon) {
       const isTargetHostile = Boolean(p.targetLockedId && isHostileTarget(p.targetLockedId));
       const isTargetAshPirate = (p.targetLockedId === ashPirateRef.current.id || p.targetLockedId === 'pirate_frigate_ash');
@@ -19974,225 +19983,229 @@ export default function App() {
       if (isTargetHostile && activePirateTarget && activePirateTarget.isAlive) {
         const distanceKm = calcDistanceKm(p.x, p.y, activePirateTarget.x, activePirateTarget.y);
 
-        if (distanceKm <= (weapon.rangeKm ?? 8)) {
-          // Within optimal range: advance cycle
-          p.cannonTimer += dt;
+        const weapons = fittedWeapons(fittingRef.current.fitted);
+        const chargeLvl = skillsRef.current.chargeControl || 0;
+        const cycles = weapons.map(({def}) => ({
+          cycleSec: weaponCycleAt(def.stats.cycleSec ?? 3, chargeLvl),
+          rangeKm: def.stats.rangeKm ?? 8,
+          capPerShot: def.stats.capPerCycle ?? 8,
+        }));
+        // A weapon out of range waits alone and resumes the moment the target is back in
+        // its range (Requirement 3). Each shot below has paid its Cap; it returns false once
+        // the target is dead, so no other weapon shoots it again (one kill per target).
+        const fire = fireWeapons(p, cycles, distanceKm, dt, (i) => {
+          setShipCapacitor(Math.round(p.capacitor));
+          const weapon = weapons[i].def.stats;
 
-          const weaponCap = weapon.capPerCycle ?? 8;
-          if (p.cannonTimer >= (weapon.cycleSec ?? 3)) {
-            if (p.capacitor < weaponCap) {
-              gameAudio.speak('insufficientCapacitor');
-              // Pause until enough capacitor (regen is 2.5/s)
-              addFloatingText(`LOW CAPACITOR (${weaponCap} Cap needed)`, p.x, p.y - 25, '#f59e0b');
-            } else {
-              p.capacitor = Math.max(0, p.capacitor - weaponCap);
-              setShipCapacitor(Math.round(p.capacitor));
-              p.cannonTimer = 0;
+          // Instant hit: the weapon's damage + gunnery bonus + the hull's multiplier (the
+          // Skirmisher's +25%, content/hulls.ts weaponDamageMult) + Fire Control Relays
+          const gunneryLvl = skillsRef.current.gunnery || 0;
+          const effectiveDamage = Math.round((weapon.damage ?? 30) * (1 + 0.10 * gunneryLvl) * hullDamageMult(activeHullRef.current) * damageModuleMult());
 
-              // Instant hit: base 30 kinetic damage + gunnery bonus + Skirmisher perk (+25%)
-              const gunneryLvl = skillsRef.current.gunnery || 0;
-              const hullMult = activeHullRef.current === 'skirmisher' ? 1.25 : 1.0;
-              const effectiveDamage = Math.round((weapon.damage ?? 30) * (1 + 0.10 * gunneryLvl) * hullMult * damageModuleMult());
+          const activeHullNow = activeHullRef.current;
+          const fireShipW = activeHullNow === 'gantry' ? 96 : activeHullNow === 'lattice' ? 80 : 56;
+          const fireShipH = fireShipW / 1.75;
+          const fittedWepId = fittingRef.current.fitted[weapons[i].slot];
+          const wepPos = getWeaponTurretWorldPos(
+            activeHullNow,
+            p.x,
+            p.y,
+            p.heading,
+            fireShipW,
+            fireShipH,
+            shipFxRef.current.weaponAngle,
+            fittedWepId,
+            1,
+          );
+          triggerWeaponFireFx(shipFxRef.current);
+          const prowX = wepPos.muzzleX;
+          const prowY = wepPos.muzzleY;
 
-              const activeHullNow = activeHullRef.current;
-              const fireShipW = activeHullNow === 'gantry' ? 96 : activeHullNow === 'lattice' ? 80 : 56;
-              const fireShipH = fireShipW / 1.75;
-              const fittedWepId = getFittedWeaponId(fittingRef.current.fitted);
-              const wepPos = getWeaponTurretWorldPos(
-                activeHullNow,
-                p.x,
-                p.y,
-                p.heading,
-                fireShipW,
-                fireShipH,
-                shipFxRef.current.weaponAngle,
-                fittedWepId,
-                1,
-              );
-              triggerWeaponFireFx(shipFxRef.current);
-              const prowX = wepPos.muzzleX;
-              const prowY = wepPos.muzzleY;
+          // Draw short bright kinetic tracer line/flash from ship to target for ~0.15s (Requirement 1)
+          kineticTracersRef.current.push({
+            id: `tracer_${Date.now()}_${Math.random()}`,
+            startX: prowX,
+            startY: prowY,
+            endX: activePirateTarget.x,
+            endY: activePirateTarget.y,
+            timer: 0,
+            maxTimer: 0.15,
+          });
 
-              // Draw short bright kinetic tracer line/flash from ship to target for ~0.15s (Requirement 1)
-              kineticTracersRef.current.push({
-                id: `tracer_${Date.now()}_${Math.random()}`,
-                startX: prowX,
-                startY: prowY,
-                endX: activePirateTarget.x,
-                endY: activePirateTarget.y,
-                timer: 0,
-                maxTimer: 0.15,
-              });
-
-              // Cannon hit: Small kinetic flash burst at target impact location (#FFD166, 4-6 particles, 0.4s life)
-              const flashCount = 4 + Math.floor(Math.random() * 3);
-              for (let m = 0; m < flashCount; m++) {
-                const fAng = Math.random() * Math.PI * 2;
-                const fSpd = 50 + Math.random() * 80;
-                particlesRef.current.push({
-                  x: activePirateTarget.x + (Math.random() - 0.5) * 12,
-                  y: activePirateTarget.y + (Math.random() - 0.5) * 12,
-                  vx: Math.cos(fAng) * fSpd,
-                  vy: Math.sin(fAng) * fSpd,
-                  life: 0.4,
-                  maxLife: 0.4,
-                  size: 2.5 + Math.random() * 1.5,
-                  color: '#FFD166',
-                });
-              }
-
-              // Play cannon fire and hit sound effects (Requirement 1)
-              gameAudio.playCannonFire();
-
-              // Spawn floating red damage number right over the target that rises and fades
-              addFloatingText(`-${effectiveDamage}`, activePirateTarget.x, activePirateTarget.y - 25, '#ef4444');
-
-              // Apply layered damage: Shield -> Armor -> Hull
-              let remaining = effectiveDamage;
-              if (activePirateTarget.shield > 0) {
-                const sDmg = Math.min(activePirateTarget.shield, remaining);
-                activePirateTarget.shield -= sDmg;
-                remaining -= sDmg;
-                gameAudio.playShieldHit();
-              }
-              if (remaining > 0 && activePirateTarget.armor > 0) {
-                const aDmg = Math.min(activePirateTarget.armor, remaining);
-                activePirateTarget.armor -= aDmg;
-                remaining -= aDmg;
-                gameAudio.playHullHit();
-              }
-              if (remaining > 0 && activePirateTarget.hull > 0) {
-                const hDmg = Math.min(activePirateTarget.hull, remaining);
-                activePirateTarget.hull -= hDmg;
-                remaining -= hDmg;
-                gameAudio.playHullHit();
-              }
-
-              if (activePirateTarget.hull <= 0) {
-                activePirateTarget.isAlive = false;
-                activePirateTarget.hull = 0;
-                if (guardianTarget) {
-                  // No respawns within a run: the shared handler below marks it done.
-                } else {
-                  startRespawnTimer(activePirateTarget);
-                }
-                p.cannonActive = false;
-                p.cannonTimer = 0;
-                setModuleCannonActive(false);
-
-                // Pirate / raider / guardian death: Debris puff burst (dark charcoal/smoke particles, 8-10 particles, 1.0s life)
-                const puffCount = 8 + Math.floor(Math.random() * 3);
-                for (let k = 0; k < puffCount; k++) {
-                  const pAng = Math.random() * Math.PI * 2;
-                  const pSpd = 25 + Math.random() * 45;
-                  particlesRef.current.push({
-                    x: activePirateTarget.x + (Math.random() - 0.5) * 16,
-                    y: activePirateTarget.y + (Math.random() - 0.5) * 16,
-                    vx: Math.cos(pAng) * pSpd,
-                    vy: Math.sin(pAng) * pSpd,
-                    life: 1.0,
-                    maxLife: 1.0,
-                    size: 3.5 + Math.random() * 2.5,
-                    color: '#2A2E3D',
-                  });
-                }
-
-                gameAudio.playExplosion();
-                const isSkiffTarget = activePirateTarget.id === SKIFF.id;
-                const isHeavyWreck = ((isVael && !isSkiffTarget) || isTargetAshPirate || isTargetRift || guardianTarget?.kind === 'warden');
-                createExplosion(activePirateTarget.x, activePirateTarget.y, isHeavyWreck ? 120 : 70, '#ef4444');
-
-                  if (guardianTarget) {
-                    handleRiftGuardianDestroyedRef.current(guardianTarget, false);
-                  } else {
-                    // In Vael any other kill pays the Vael pirate's bounty, a wave raider's too.
-                    const bounty = isSkiffTarget ? SKIFF.bounty
-                      : isTargetRift ? RIFT_CORSAIR.bounty
-                      : isTargetAshPirate ? ASH_PIRATE.bounty
-                      : isVael ? VAEL_PIRATE.bounty
-                      : raiderTarget ? RAIDER.bounty
-                      : BELT_PIRATE.bounty;
-                    setMarks((prev) => {
-                      const updated = prev + bounty;
-                      setGameState((g) => ({...g, score: updated}));
-                      return updated;
-                    });
-
-                    const newWreck: WreckEntity = {
-                      id: `wreck_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
-                      name: isTargetRift ? 'Corsair Wreck' : 'Wreck',
-                      system: currentSystemRef.current,
-                      type: isHeavyWreck ? 'heavy' : 'light',
-                      x: activePirateTarget.x,
-                      y: activePirateTarget.y,
-                      isLooted: false,
-                      despawnTimer: 180,
-                      scrapCount: isHeavyWreck ? 2 : 1,
-                      marksAwarded: false,
-                      cargo: isTargetRift ? { riftSync: 1 } : undefined,
-                    };
-                    wrecksRef.current.push(newWreck);
-
-                    setToastNotice({
-                      id: `toast_${Date.now()}`,
-                      title: `+${bounty} MARKS // ${isSkiffTarget ? 'SKIFF BOUNTY CLAIMED!' : isTargetRift ? 'RIFT CORSAIR BOUNTY CLAIMED!' : (isTargetAshPirate ? 'ASH DRIFT BOUNTY CLAIMED!' : (isVael ? 'VAEL BOUNTY CLAIMED!' : 'BOUNTY CLAIMED!'))}`,
-                      detail: isSkiffTarget
-                        ? 'Raider Skiff neutralized at the Vael gate. Bounty transferred. Wreck detected on sensors.'
-                        : isTargetRift
-                        ? 'Rift Corsair neutralized in Cinder Rift. Bounty transferred. Wreck detected on sensors.'
-                        : (isTargetAshPirate
-                          ? 'Heavy Pirate Frigate neutralized in Ash Drift. Bounty transferred. Wreck detected on sensors.'
-                          : (isVael
-                            ? 'Heavy Pirate Frigate neutralized at Vael Belt. Bounty transferred. Wreck detected on sensors.'
-                            : (raiderTarget
-                              ? 'Hostile Raider Frigate neutralized. Bounty transferred. Wreck detected on sensors.'
-                              : 'Hostile Pirate Frigate neutralized at Belt Two. Bounty transferred. Wreck detected on sensors.'))),
-                      type: 'success',
-                    });
-
-                    addFloatingText(`+${bounty} MARKS BOUNTY`, activePirateTarget.x, activePirateTarget.y - 40, '#ff9e1b');
-
-                    if (!isVael && !isTargetAshPirate && !isTargetRift && missionIndexRef.current === 1 && missionStatusRef.current === 'active') {
-                      setMissionPirateKills(1);
-                      missionPirateKillsRef.current = 1;
-                      setMissionStatus('ready_to_turn_in');
-                      missionStatusRef.current = 'ready_to_turn_in';
-                      setToastNotice({
-                        id: `toast_pest_${Date.now()}`,
-                        title: 'OBJECTIVE COMPLETE // PEST CONTROL',
-                        detail: 'Belt Two pirate neutralized! Speak with Osk Varran at Harrow Station to claim 1,500 MARKS.',
-                        type: 'success',
-                      });
-                      addFloatingText('OBJECTIVE COMPLETE: RETURN TO OSK', activePirateTarget.x, activePirateTarget.y - 60, '#00f0ff');
-                    }
-
-                    if (activePirateTarget.id === 'pirate_frigate') {
-                      beltTwoEncounterSpawnedRef.current = false;
-                    }
-                    const curSel = selectedTargetIdRef.current;
-                    if (!curSel || curSel === activePirateTarget.id || !isHostileTarget(curSel)) {
-                      setSelectedTargetId(newWreck.id);
-                      p.targetLockedId = null;
-                      setLockedTargetId(null);
-                    } else {
-                      retargetHostile(activePirateTarget.id);
-                    }
-                    raidersRef.current = raidersRef.current.filter((r) => r.isAlive);
-                  }
-              }
-            }
+          // Cannon hit: Small kinetic flash burst at target impact location (#FFD166, 4-6 particles, 0.4s life)
+          const flashCount = 4 + Math.floor(Math.random() * 3);
+          for (let m = 0; m < flashCount; m++) {
+            const fAng = Math.random() * Math.PI * 2;
+            const fSpd = 50 + Math.random() * 80;
+            particlesRef.current.push({
+              x: activePirateTarget.x + (Math.random() - 0.5) * 12,
+              y: activePirateTarget.y + (Math.random() - 0.5) * 12,
+              vx: Math.cos(fAng) * fSpd,
+              vy: Math.sin(fAng) * fSpd,
+              life: 0.4,
+              maxLife: 0.4,
+              size: 2.5 + Math.random() * 1.5,
+              color: '#FFD166',
+            });
           }
-        } else {
-          // Out of range (>8.0 km): cycle pauses automatically (Requirement 3)
-          // Automatically resumes cycling the moment the target is back within 8.0 km
+
+          // Play cannon fire and hit sound effects (Requirement 1)
+          gameAudio.playCannonFire();
+
+          // Spawn floating red damage number right over the target that rises and fades
+          addFloatingText(`-${effectiveDamage}`, activePirateTarget.x, activePirateTarget.y - 25, '#ef4444');
+
+          // Apply layered damage: Shield -> Armor -> Hull
+          let remaining = effectiveDamage;
+          if (activePirateTarget.shield > 0) {
+            const sDmg = Math.min(activePirateTarget.shield, remaining);
+            activePirateTarget.shield -= sDmg;
+            remaining -= sDmg;
+            gameAudio.playShieldHit();
+          }
+          if (remaining > 0 && activePirateTarget.armor > 0) {
+            const aDmg = Math.min(activePirateTarget.armor, remaining);
+            activePirateTarget.armor -= aDmg;
+            remaining -= aDmg;
+            gameAudio.playHullHit();
+          }
+          if (remaining > 0 && activePirateTarget.hull > 0) {
+            const hDmg = Math.min(activePirateTarget.hull, remaining);
+            activePirateTarget.hull -= hDmg;
+            remaining -= hDmg;
+            gameAudio.playHullHit();
+          }
+
+          if (activePirateTarget.hull <= 0) {
+            activePirateTarget.isAlive = false;
+            activePirateTarget.hull = 0;
+            if (guardianTarget) {
+              // No respawns within a run: the shared handler below marks it done.
+            } else {
+              startRespawnTimer(activePirateTarget);
+            }
+            p.cannonActive = false;
+            p.weaponTimers.length = 0;
+            setModuleCannonActive(false);
+
+            // Pirate / raider / guardian death: Debris puff burst (dark charcoal/smoke particles, 8-10 particles, 1.0s life)
+            const puffCount = 8 + Math.floor(Math.random() * 3);
+            for (let k = 0; k < puffCount; k++) {
+              const pAng = Math.random() * Math.PI * 2;
+              const pSpd = 25 + Math.random() * 45;
+              particlesRef.current.push({
+                x: activePirateTarget.x + (Math.random() - 0.5) * 16,
+                y: activePirateTarget.y + (Math.random() - 0.5) * 16,
+                vx: Math.cos(pAng) * pSpd,
+                vy: Math.sin(pAng) * pSpd,
+                life: 1.0,
+                maxLife: 1.0,
+                size: 3.5 + Math.random() * 2.5,
+                color: '#2A2E3D',
+              });
+            }
+
+            gameAudio.playExplosion();
+            const isSkiffTarget = activePirateTarget.id === SKIFF.id;
+            const isHeavyWreck = ((isVael && !isSkiffTarget) || isTargetAshPirate || isTargetRift || guardianTarget?.kind === 'warden');
+            createExplosion(activePirateTarget.x, activePirateTarget.y, isHeavyWreck ? 120 : 70, '#ef4444');
+
+              if (guardianTarget) {
+                handleRiftGuardianDestroyedRef.current(guardianTarget, false);
+              } else {
+                // In Vael any other kill pays the Vael pirate's bounty, a wave raider's too.
+                const bounty = isSkiffTarget ? SKIFF.bounty
+                  : isTargetRift ? RIFT_CORSAIR.bounty
+                  : isTargetAshPirate ? ASH_PIRATE.bounty
+                  : isVael ? VAEL_PIRATE.bounty
+                  : raiderTarget ? RAIDER.bounty
+                  : BELT_PIRATE.bounty;
+                setMarks((prev) => {
+                  const updated = prev + bounty;
+                  setGameState((g) => ({...g, score: updated}));
+                  return updated;
+                });
+
+                const newWreck: WreckEntity = {
+                  id: `wreck_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+                  name: isTargetRift ? 'Corsair Wreck' : 'Wreck',
+                  system: currentSystemRef.current,
+                  type: isHeavyWreck ? 'heavy' : 'light',
+                  x: activePirateTarget.x,
+                  y: activePirateTarget.y,
+                  isLooted: false,
+                  despawnTimer: 180,
+                  scrapCount: isHeavyWreck ? 2 : 1,
+                  marksAwarded: false,
+                  cargo: isTargetRift ? { riftSync: 1 } : undefined,
+                };
+                wrecksRef.current.push(newWreck);
+
+                setToastNotice({
+                  id: `toast_${Date.now()}`,
+                  title: `+${bounty} MARKS // ${isSkiffTarget ? 'SKIFF BOUNTY CLAIMED!' : isTargetRift ? 'RIFT CORSAIR BOUNTY CLAIMED!' : (isTargetAshPirate ? 'ASH DRIFT BOUNTY CLAIMED!' : (isVael ? 'VAEL BOUNTY CLAIMED!' : 'BOUNTY CLAIMED!'))}`,
+                  detail: isSkiffTarget
+                    ? 'Raider Skiff neutralized at the Vael gate. Bounty transferred. Wreck detected on sensors.'
+                    : isTargetRift
+                    ? 'Rift Corsair neutralized in Cinder Rift. Bounty transferred. Wreck detected on sensors.'
+                    : (isTargetAshPirate
+                      ? 'Heavy Pirate Frigate neutralized in Ash Drift. Bounty transferred. Wreck detected on sensors.'
+                      : (isVael
+                        ? 'Heavy Pirate Frigate neutralized at Vael Belt. Bounty transferred. Wreck detected on sensors.'
+                        : (raiderTarget
+                          ? 'Hostile Raider Frigate neutralized. Bounty transferred. Wreck detected on sensors.'
+                          : 'Hostile Pirate Frigate neutralized at Belt Two. Bounty transferred. Wreck detected on sensors.'))),
+                  type: 'success',
+                });
+
+                addFloatingText(`+${bounty} MARKS BOUNTY`, activePirateTarget.x, activePirateTarget.y - 40, '#ff9e1b');
+
+                if (!isVael && !isTargetAshPirate && !isTargetRift && missionIndexRef.current === 1 && missionStatusRef.current === 'active') {
+                  setMissionPirateKills(1);
+                  missionPirateKillsRef.current = 1;
+                  setMissionStatus('ready_to_turn_in');
+                  missionStatusRef.current = 'ready_to_turn_in';
+                  setToastNotice({
+                    id: `toast_pest_${Date.now()}`,
+                    title: 'OBJECTIVE COMPLETE // PEST CONTROL',
+                    detail: 'Belt Two pirate neutralized! Speak with Osk Varran at Harrow Station to claim 1,500 MARKS.',
+                    type: 'success',
+                  });
+                  addFloatingText('OBJECTIVE COMPLETE: RETURN TO OSK', activePirateTarget.x, activePirateTarget.y - 60, '#00f0ff');
+                }
+
+                if (activePirateTarget.id === 'pirate_frigate') {
+                  beltTwoEncounterSpawnedRef.current = false;
+                }
+                const curSel = selectedTargetIdRef.current;
+                if (!curSel || curSel === activePirateTarget.id || !isHostileTarget(curSel)) {
+                  setSelectedTargetId(newWreck.id);
+                  p.targetLockedId = null;
+                  setLockedTargetId(null);
+                } else {
+                  retargetHostile(activePirateTarget.id);
+                }
+                raidersRef.current = raidersRef.current.filter((r) => r.isAlive);
+              }
+          }
+          return activePirateTarget.isAlive;
+        });
+        p.weaponInRange = fire.inRange;
+        if (fire.capNeeded !== null) {
+          // A ready weapon waits until the Cap pays its shot (regen is 2.5/s): said once,
+          // whichever weapon is waiting.
+          gameAudio.speak('insufficientCapacitor');
+          addFloatingText(`LOW CAPACITOR (${fire.capNeeded} Cap needed)`, p.x, p.y - 25, '#f59e0b');
         }
       } else {
-        p.cannonTimer = 0;
+        p.weaponTimers.length = 0;
+        p.weaponInRange.length = 0;
         p.cannonActive = false;
         setModuleCannonActive(false);
       }
     } else {
-      p.cannonTimer = 0;
+      p.weaponTimers.length = 0;
+      p.weaponInRange.length = 0;
     }
 
     // 8. Pirate Frigate AI: speed, standoff orbit and combat from content/hostiles.ts
@@ -32279,7 +32292,7 @@ export default function App() {
                                   {(() => {
                                     if (!fittedSlots.slot4Cannon) return 'None';
                                     const gunneryLevel = skills.gunnery || 0;
-                                    const hullMult = activeHull === 'skirmisher' ? 1.25 : 1.0;
+                                    const hullMult = hullDamageMult(activeHull);
                                     const weapon = (fittedWith(fitting.fitted, 'damage') ?? MODULES.light_cannon).stats;
                                     const baseDmg = weapon.damage ?? 30;
                                     const totalDmg = Math.round(baseDmg * (1 + 0.1 * gunneryLevel) * hullMult * damageModuleMult(fitting.fitted));
@@ -32289,7 +32302,7 @@ export default function App() {
                                         {totalDmg} dmg / {weaponCycleAt(weapon.cycleSec ?? 3, skills.chargeControl || 0)}s · {weapon.capPerCycle ?? 8} Cap
                                         {bonus > 0 && (
                                           <span style={{ color: '#8BD17C', fontSize: '12px', marginLeft: '4px' }}>
-                                            (+{bonus}{activeHull === 'skirmisher' ? ' +25%' : ''})
+                                            (+{bonus}{hullMult !== 1 ? ` +${Math.round((hullMult - 1) * 100)}%` : ''})
                                           </span>
                                         )}
                                       </span>
@@ -38626,7 +38639,7 @@ export default function App() {
                 </div>
                 <CycleProgressBar
                   active={moduleCannonActive}
-                  getProgress={() => playerRef.current.cannonTimer / (weaponStats().cycleSec ?? 3)}
+                  getProgress={() => (playerRef.current.weaponTimers[0] ?? 0) / (weaponStats().cycleSec ?? 3)}
                 />
               </button>
 

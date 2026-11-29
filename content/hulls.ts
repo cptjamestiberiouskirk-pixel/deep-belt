@@ -30,6 +30,8 @@ export interface HullDefinition {
   hull: number;
   baseHull: number;
   slots: number;
+  /** Every weapon's damage on this hull is multiplied by this (the Skirmisher's +25% is 1.25). Default 1. */
+  weaponDamageMult?: number;
   spriteKey: string;
   perkText?: string;
   perk?: string;
@@ -97,6 +99,7 @@ export const HULL_DEFINITIONS: HullDefinition[] = [
     hull: 70,
     baseHull: 70,
     slots: 4,
+    weaponDamageMult: 1.25,
     spriteKey: 'player_ship_skirmisher',
     perkText: '+25% weapon damage. Heavy military shielding.',
     desc: '+25% weapon damage. Heavy military shielding.',
@@ -188,6 +191,11 @@ export const CLASS_HOLD_PCT: Partial<Record<HullClass, number>> = {Hauler: HAULE
 
 /** The Fabricator recipes that build a hull, and the hull each builds. Building one needs that hull's skill. */
 export const HULL_RECIPES: Record<string, HullId> = {lattice_tender: 'lattice', gantry_command: 'gantry'};
+
+/** What every weapon's damage is multiplied by on this hull: its catalog `weaponDamageMult`, else 1. */
+export function hullDamageMult(id: HullId): number {
+  return HULL_DEFINITIONS.find((h) => h.id === id)?.weaponDamageMult ?? 1;
+}
 
 /** The Gantry's base hold once refitted. */
 export const GANTRY_REFIT_HOLD = 2500;
