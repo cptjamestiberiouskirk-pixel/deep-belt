@@ -13,6 +13,13 @@ Format, checked by `node dev/lessons.mjs --check`. A field's text may go on over
 - Status: open | promoted to PLAYBOOK "<section>" | closed: <why the rule no longer holds>
 ```
 
+## 2026-11-28: Replacing the in-flight hardpoint icon loop left drawModuleCanvasGlyph unused and failed oxlint
+- What went wrong: npm run lint reported Function 'drawModuleCanvasGlyph' is declared but never used at App.tsx:2926 after replacing the 13px hardpoint badge loop with drawShipFittedUtilityModules.
+- Why: only the call site inside drawSpaceScene was removed without grepping App.tsx for other references to drawModuleCanvasGlyph.
+- Rule going forward: when replacing a call site in App.tsx, grep for every helper it called and remove helpers whose reference count drops to zero before running lint.
+- Evidence: task-1923 oxlint error at App.tsx:2926:10.
+- Status: open
+
 ## 2026-11-28: Leaving a mistuned mining test at d=2 shattered the asteroid in 5.1s under 1000ms poll backoff
 - What went wrong: tests/warp-mining-fx.spec.ts:71 failed once under full 4-worker load with "Asteroid shattered" when the nearest rock rolled FREQ 3 while the laser started at FREQ 1 (d=2).
 - Why: App.tsx:18857 accumulates strain at 16*(1+heat/100)/s at d=2 (~5.1s to 100%), while expect.poll backed off to 1000ms intervals during auto-approach and tuneLaser took two 250ms+ IPC steps while firing.
