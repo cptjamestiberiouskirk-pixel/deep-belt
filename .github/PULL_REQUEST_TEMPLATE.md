@@ -16,8 +16,8 @@
 
 - [ ] `npm run typecheck` passes
 - [ ] `npm run lint` (`oxlint --deny-warnings .`) passes
-- [ ] `npm run build` succeeds cleanly
-- [ ] Relevant Playwright specs / `npm test` pass with zero console or CSP errors
+- [ ] `npm run build` passes
+- [ ] Relevant Playwright specs / `npm test` pass with no console or CSP errors
 - [ ] `git ls-files --eol` reports no `w/mixed` line endings
 - [ ] Commit message body includes a `Verified: ...` summary line
 

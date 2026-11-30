@@ -1,16 +1,16 @@
 # Contributing to Deep Belt
 
-Thank you for your interest in contributing to **Deep Belt**! This guide covers local setup, verification standards, and pull request expectations.
+Read [TESTING.md](TESTING.md) and [PLAYBOOK.md](PLAYBOOK.md) before changing gameplay, tests, or build scripts.
 
 ## Prerequisites
 
 - **Node.js** `22.12` or newer (`20.19+` on Node 20 also works)
 - **npm** (uses lockfile via `npm ci`)
-- **Playwright Chromium** (`npx playwright install chromium`) for end-to-end browser verification
+- **Playwright Chromium** (`npx playwright install chromium`) for browser tests
 
 ## Local Development Workflow
 
-1. Clone the repository and install dependencies cleanly:
+1. Clone the repository and install dependencies:
    ```bash
    npm ci
    npx playwright install chromium
@@ -27,10 +27,10 @@ Thank you for your interest in contributing to **Deep Belt**! This guide covers 
 
 ## Code & Architecture Conventions
 
-- **Self-Contained Runtime:** Deep Belt makes zero network requests to external origins. Keep all assets, fonts, and scripts self-hosted so `index.html`'s strict Content-Security-Policy continues to pass without console or network errors.
+- **Self-Contained Runtime:** Deep Belt makes no network requests to external origins. Keep all assets, fonts, and scripts self-hosted so `index.html`'s strict Content-Security-Policy continues to pass without console or network errors.
 - **Catalogs & Tuning:** Shared modules, hulls, skills, market listings, fitting logic, and hostile flight parameters live under `content/` and `constants.ts`. Pure rules in `content/` are backed by `fast-check` property tests in `tests/properties.spec.ts`.
 - **Line Endings:** Respect `.gitattributes` rules (`App.tsx` stays `CRLF`; files pinned to `eol=lf` stay `LF`; never introduce `w/mixed` line endings). Check with `git ls-files --eol` before committing.
-- **Playbook & Lessons:** Before modifying game, test, or build code, review `TESTING.md` and `PLAYBOOK.md` (`node dev/lessons.mjs --check` validates format integrity). Files listed in `.github/CODEOWNERS` (`AGENTS.md`, `CLAUDE.md`, `LESSONS.md`, `PLAYBOOK.md`) govern contributor/agent workflows—propose changes to those in dedicated commits rather than mixing them into gameplay changes.
+- **Playbook & Lessons:** Before modifying game, test, or build code, review `TESTING.md` and `PLAYBOOK.md` (`node dev/lessons.mjs --check` validates format integrity). Files listed in `.github/CODEOWNERS` (`AGENTS.md`, `CLAUDE.md`, `LESSONS.md`, `PLAYBOOK.md`) govern contributor/agent workflows: propose changes to those in dedicated commits rather than mixing them into gameplay changes.
 
 ## Verification Checklist
 
@@ -50,7 +50,7 @@ npm test
 
 1. Create a focused branch from `main` for a single bug fix, improvement, or feature.
 2. Confirm `git status` and `git ls-files --eol` are clean with no leftover scratch files or `test-results/` artifacts.
-3. Open a pull request filling out `.github/PULL_REQUEST_TEMPLATE.md` with clear reproduction or verification notes.
+3. Open a pull request using `.github/PULL_REQUEST_TEMPLATE.md` and include your test output.
 
 ## License
 

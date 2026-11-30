@@ -4,7 +4,7 @@
 
 # Deep Belt
 
-**Single-player space mining sandbox in the Harrow system — pilot industrial hulls, tune mining lasers to asteroid frequencies, and outfit your ship right in the browser.**
+**A 2D space mining game for the browser. Pilot the Ferrier mining frigate in the Harrow system, tune lasers to asteroid frequencies, and sell ore to upgrade your ship.**
 
 [![CI](https://github.com/cptjamestiberiouskirk-pixel/deep-belt/actions/workflows/ci.yml/badge.svg)](https://github.com/cptjamestiberiouskirk-pixel/deep-belt/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
@@ -18,7 +18,7 @@
 
 <br />
 
-[Gameplay Loop](#-gameplay-loop) · [Controls](#controls) · [Project Layout](#project-layout) · [Running Locally](#running-locally) · [Technical Notes](#technical-notes) · [Contributing](#contributing) · [License](#license)
+[How the Game Works](#how-the-game-works) · [Controls](#controls) · [Project Layout](#project-layout) · [Running Locally](#running-locally) · [Technical Notes](#technical-notes) · [Contributing](#contributing) · [License](#license)
 
 </div>
 
@@ -28,24 +28,24 @@
 
 ---
 
-## ✨ Gameplay Loop
+## How the Game Works
 
-Pilot the **Ferrier** mining frigate across the Harrow system: warp to asteroid belts, lock mineral targets, tune and cycle your mining lasers, then dock at **Harrow Station** to sell or refine ore and fit upgraded ship modules. Deep Belt is a self-contained single-player sandbox with no win or lose condition — progression comes from extraction, trading, skill training, crafting, and fleet fitting.
+Pilot the **Ferrier** mining frigate: warp to asteroid belts, lock targets, cycle your mining lasers, then dock at Harrow Station to sell or refine ore and fit upgraded modules. Deep Belt is a single-player sandbox with no win or lose condition. Progress comes from mining, trading, and fitting.
 
 ```mermaid
 flowchart LR
   A["Undock from Harrow Station"] --> B["Warp to Asteroid Belts"]
-  B --> C["Lock Rock & Tune Laser Frequency"]
-  C --> D["Extract Ore & Evade Raiders"]
+  B --> C["Lock Target & Tune Laser Frequency"]
+  C --> D["Mine Ore & Evade Raiders"]
   D --> E["Sell, Refine & Fabricate"]
-  E --> F["Train Skills, Fit Modules & Upgrade Hulls"]
+  E --> F["Train Skills, Fit Modules & Upgrade Ship"]
   F --> B
   F --> G["Jump to Vael, Outposts & The Rift"]
 ```
 
-- **Frequency-Tuned Mining:** Match your mining laser frequency (`[` / `]`) to each asteroid's resonance to maximize extraction without overheating or shattering rock seams, and socket specialized crystal lenses or deploy autonomous drones.
-- **Station Progression:** Walk the Harrow Station corridor to access dedicated terminals for the **Market**, **Fitting**, **Skills**, **Agent** missions, **Repair**, **Hangar**, **Refinery**, **Fabricator**, and **Schematics**.
-- **Deep Frontier:** Expand beyond early belts into hostile piracy zones, construct a remote outpost, traverse the jump gate to the **Vael** system, and breach **The Rift** anomaly.
+- **Laser tuning:** Match your mining laser frequency (`[` / `]`) to the rock's frequency. A mismatch overheats the laser. Socket crystal lenses or launch mining drones to help.
+- **Station terminals:** Walk the corridor at Harrow Station to visit the Market, Fitting, Skills, Agent, Repair, Hangar, Refinery, Fabricator, and Schematics terminals.
+- **Beyond the belt:** Construct an outpost, travel through the jump gate to the Vael system, or explore the Rift anomaly.
 
 ## Controls
 
@@ -56,14 +56,14 @@ The game plays with keyboard and mouse, or touch, in landscape orientation.
 | Input | Action |
 | --- | --- |
 | `W` `A` `S` `D` or Arrow keys | Thrust, turn, brake, and reverse |
-| Mouse wheel | Zoom camera in and out (`0.45x`–`6.0x`); middle-click or click `ZOOM` pill to reset |
+| Mouse wheel | Zoom camera in and out (`0.45x` to `6.0x`); middle-click or click `ZOOM` pill to reset |
 | Left-click empty space | Fly to that point |
 | Left-click an object, or `Tab` | Select a target; `Tab` cycles the nearest ones |
 | `L` | Lock the selected target |
 | `1` / `2` | Mine / fire fitted weapon |
 | `Q` / `O` | Approach / orbit target |
 | `[` / `]` | Tune the mining laser to the rock's frequency (a mismatch overheats it) |
-| `M` | Open the warp menu; `1`–`9`, `0`, `-` warp to a destination |
+| `M` | Open the warp menu; `1` to `9`, `0`, `-` warp to a destination |
 | `F` | Dock when in range |
 | `J` | Use a jump gate, or open the Rift at the anomaly with `Z` |
 | `E` | Salvage the nearest wreck |
@@ -77,7 +77,7 @@ The game plays with keyboard and mouse, or touch, in landscape orientation.
 | --- | --- |
 | `A` `D`, Left/Right arrows, or click the floor | Walk the station corridor |
 | `E` | Use the nearest terminal |
-| `1`–`6`, `R`, `F`, `K` | Market, Fitting, Skills, Agent, Repair, Hangar, Refinery, Fabricator, Schematics |
+| `1` to `6`, `R`, `F`, `K` | Market, Fitting, Skills, Agent, Repair, Hangar, Refinery, Fabricator, Schematics |
 | Arrow keys and `Enter` | Navigate and select in terminal menus |
 | `Esc` | Close the active terminal |
 | `U` | Undock into space |
@@ -136,15 +136,16 @@ Every push and pull request runs type-checking, `oxlint`, production bundling, a
 
 ## Technical Notes
 
-- **Zero External Network Calls:** The game is completely self-contained. Fonts (`Fredoka`, `Inter`, `JetBrains Mono`) are bundled locally, and the runtime makes no external requests.
-- **Strict Content-Security-Policy:** `index.html` enforces a `self`-only CSP that blocks inline scripts and third-party origins. Widening asset origins requires updating that policy.
-- **Browser Save Storage:** Progress autosaves to `localStorage` per browser and origin. **New Game** and **Restart Run** clear the active save after confirmation; clearing browser site data also erases saved progress.
-- **Developer Shortcuts:** Debug tools (free marks, cargo grants, teleport, forced laser heat/scan failures, Rift stage skip) are disabled in production builds and enabled under `npm run dev` or by appending `?dev` to the URL.
-- **Runtime Assets & Tuning:** Ship/world tuning values (thrust, max speed, mining yield, hold size) live in `CONFIG` inside `constants.ts`. Images and audio under `assets/` are loaded by URL at runtime and copied into `dist/assets/` by `vite.config.ts`.
+- The game is self-contained. It makes no network requests beyond its own files, and the fonts (`Fredoka`, `Inter`, `JetBrains Mono`) are bundled locally.
+- `index.html` carries a Content-Security-Policy that allows only the game's own files and blocks inline scripts. If you add assets from another origin, the policy must be updated to match.
+- Progress saves to the browser's `localStorage`, so a save belongs to one browser on one address. New Game and Restart Run clear the save after confirmation; clearing browser site data also erases it.
+- Developer shortcuts (free marks, cargo grants, teleport, forced laser heat or scan failures, skipping a Rift stage) are disabled in production builds. They work under `npm run dev` or when the page is opened with `?dev` added to the address.
+- Tuning values such as thrust, max speed, mining yield, and cargo capacity live in the `CONFIG` object in `constants.ts`.
+- Images and audio in `assets/` are loaded by URL at runtime and copied into `dist/assets/` by `vite.config.ts`.
 
 ## Contributing
 
-Contributions, bug reports, and balance feedback are welcome! Please read [CONTRIBUTING.md](CONTRIBUTING.md) and [TESTING.md](TESTING.md) before opening a pull request.
+Contributions, bug reports, and balance feedback are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) and [TESTING.md](TESTING.md) before opening a pull request.
 
 ## Third-Party Software
 
