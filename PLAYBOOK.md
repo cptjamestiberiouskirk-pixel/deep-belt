@@ -1,6 +1,6 @@
 # PLAYBOOK
 
-Checklists for recurring work on Deep Belt, each built from entries in `LESSONS.md`. For development only: the build (`dist/`) never includes it. The user's instructions win over this file: when a step here disagrees with them, follow the user and fix that step.
+Checklists for recurring work on Deep Belt, each built from entries in `LESSONS.md` or from the user's own wording (its `From:` line says which). For development only: the build (`dist/`) never includes it. The user's instructions win over this file: when a step here disagrees with them, follow the user and fix that step.
 
 ## The lessons check
 
@@ -134,3 +134,12 @@ From: 2026-11-21 "A chapter archive used a different delivery host"; 2026-11-21 
 
 1. Before rendering or submitting the rest, test the actual delivery format and destination with a small batch: for paid renders, one pilot per provider, with a playable local download verified.
 2. Recover a file from an existing export or the completed receipt; do not rerender it.
+
+## Review rounds
+
+From: the user's wording, OK'd 2026-11-29 (no lesson)
+
+1. At most 3 review rounds per change, then ask the user.
+2. Only a CONFIRMED finding worse than a nit in the changed files starts another.
+3. Records of earlier rounds are not reviewed.
+4. No new round at 90%+ weekly usage or under a usage hold.
