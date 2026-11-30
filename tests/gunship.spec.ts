@@ -171,11 +171,16 @@ test('hangar: at Gunship Piloting I, Buy boards the Halberd with both Light Cann
   // The save change: the loader took only a fixed list of hull ids, which the Halberd was
   // not on. A reload must come back on the Halberd, whose layout gives two turrets.
   await page.reload();
+  // Every save stamps lastSaved: Date.now() (App.tsx), so one stamped after this moment
+  // was written by the reloaded game, not left over from before the reload.
+  const reloadedAt = await page.evaluate(() => Date.now());
   await enterGame(page);
   expect(await turretIds(page)).toEqual(['light_cannon', 'light_cannon']);
   expect((await weapons(page)).map((w) => w.id)).toEqual(['light_cannon', 'light_cannon']);
-  await page.waitForTimeout(6000); // past one autosave of the reloaded game
-  expect((await readSave(page))!.activeHull).toBe('halberd');
+  await expect.poll(async () => {
+    const s = (await readSave(page))!;
+    return s.lastSaved > reloadedAt ? s.activeHull : 'no save since the reload';
+  }, {timeout: 15_000}).toBe('halberd');
   expectClean(problems);
 });
 
