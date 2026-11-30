@@ -15,6 +15,15 @@ export interface FireState {
   capacitor: number;
 }
 
+/**
+ * The fitted weapons as one key, slot and id each ("2:light_cannon,3:lance_driver"). Timers
+ * are kept by position in the weapon list, so the fire loop starts them over when this changes
+ * (a refit), and no timer carries over to another weapon (4.6.1 step 1 review).
+ */
+export function weaponFitKey(weapons: ReadonlyArray<{slot: number; def: {id: string}}>): string {
+  return weapons.map((w) => `${w.slot}:${w.def.id}`).join(',');
+}
+
 export interface FireResult {
   /** Per weapon: whether the target was within its range this frame, so its timer ran. */
   inRange: boolean[];

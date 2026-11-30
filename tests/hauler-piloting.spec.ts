@@ -17,7 +17,7 @@ const TERN_ACTIVE = {ownedHulls: ['ferrier', 'tern'], activeHull: 'tern'};
 
 test('catalog: every hull has a class, and Hauler Piloting I gates the Tern', () => {
   expect(Object.fromEntries(HULL_DEFINITIONS.map((h) => [h.id, h.hullClass]))).toEqual({
-    ferrier: 'Frigate', tern: 'Hauler', skirmisher: 'Frigate', lattice: 'Industrial', shade: 'Frigate', gantry: 'Command',
+    ferrier: 'Frigate', tern: 'Hauler', skirmisher: 'Frigate', lattice: 'Industrial', shade: 'Frigate', gantry: 'Command', halberd: 'Gunship',
   });
   expect(SKILLS.haulerPiloting).toEqual({id: 'haulerPiloting', name: 'Hauler Piloting', category: 'Navigation', rank: 1, prerequisites: []});
   expect(CLASS_SKILL.Hauler).toBe('haulerPiloting');

@@ -1521,7 +1521,8 @@ export function getShipSignatureKm(activeHullId: string): number {
 export function getDroneBandwidth(hullId: string): number {
   if (hullId === 'gantry') return 5;
   if (hullId === 'ferrier' || hullId === 'tern' || hullId === 'lattice') return 2;
-  if (hullId === 'shade' || hullId === 'skirmisher') return 1;
+  // The Halberd (4.6.1) has the Skirmisher's 1, and launches defense drones only (content/hulls.ts hullAllowsDrone).
+  if (hullId === 'shade' || hullId === 'skirmisher' || hullId === 'halberd') return 1;
   return 2;
 }
 

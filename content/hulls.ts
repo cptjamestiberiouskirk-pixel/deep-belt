@@ -5,10 +5,12 @@
 // have a skill to fly it. The skill gates buying a hull of that class, never
 // boarding one already owned, and each level adds to that class's base hold.
 
-import {prerequisiteText, type SkillId} from './skills';
+import {gunshipCapAt, prerequisiteText, type SkillId} from './skills';
 
-export type HullId = 'ferrier' | 'tern' | 'skirmisher' | 'lattice' | 'shade' | 'gantry';
-export type HullClass = 'Frigate' | 'Hauler' | 'Industrial' | 'Command';
+export type HullId = 'ferrier' | 'tern' | 'skirmisher' | 'lattice' | 'shade' | 'gantry' | 'halberd';
+export type HullClass = 'Frigate' | 'Hauler' | 'Industrial' | 'Command' | 'Gunship';
+/** The drones a hull can launch. */
+export type DroneType = 'extractDrone' | 'defenseDrone' | 'salvageDrone';
 
 export interface HullDefinition {
   id: HullId;
@@ -32,11 +34,17 @@ export interface HullDefinition {
   slots: number;
   /** Every weapon's damage on this hull is multiplied by this (the Skirmisher's +25% is 1.25). Default 1. */
   weaponDamageMult?: number;
+  /** The only drones this hull may launch (the Halberd's defense drones). Default: all of them. */
+  drones?: DroneType[];
   spriteKey: string;
   perkText?: string;
   perk?: string;
   desc?: string;
 }
+
+/** The Skirmisher's perk text, worked out from its damage multiplier so the two cannot disagree. */
+const SKIRMISHER_DAMAGE_MULT = 1.25;
+const SKIRMISHER_PERK = `+${Math.round((SKIRMISHER_DAMAGE_MULT - 1) * 100)}% weapon damage. Heavy military shielding.`;
 
 export const HULL_DEFINITIONS: HullDefinition[] = [
   {
@@ -99,10 +107,10 @@ export const HULL_DEFINITIONS: HullDefinition[] = [
     hull: 70,
     baseHull: 70,
     slots: 4,
-    weaponDamageMult: 1.25,
+    weaponDamageMult: SKIRMISHER_DAMAGE_MULT,
     spriteKey: 'player_ship_skirmisher',
-    perkText: '+25% weapon damage. Heavy military shielding.',
-    desc: '+25% weapon damage. Heavy military shielding.',
+    perkText: SKIRMISHER_PERK,
+    desc: SKIRMISHER_PERK,
   },
   {
     id: 'lattice',
@@ -174,10 +182,34 @@ export const HULL_DEFINITIONS: HullDefinition[] = [
     perk: 'Drone bandwidth 5. 2,000 m³ hold.',
     perkText: 'Drone bandwidth 5. 2,000 m³ hold.',
   },
+  {
+    // 4.6.1: two weapon slots and no mining slot. Numbers are the design's proposals until the tuning step measures them.
+    id: 'halberd',
+    name: 'Halberd',
+    hullClass: 'Gunship',
+    requires: {skill: 'gunshipPiloting', level: 1},
+    role: 'Gunship',
+    cost: 6000,
+    cargo: 250,
+    baseCargo: 250,
+    cap: 140,
+    baseCap: 140,
+    shield: 150,
+    baseShield: 150,
+    armor: 110,
+    baseArmor: 110,
+    hull: 90,
+    baseHull: 90,
+    slots: 4,
+    drones: ['defenseDrone'],
+    spriteKey: 'player_ship_halberd',
+    perkText: 'Two weapon mounts, no mining slot. Launches defense drones only.',
+    desc: 'Purpose-built gunship: two weapon mounts fire together, and Gunship Piloting cuts the Cap each shot costs.',
+  },
 ];
 
 /** The skill to fly each class that has one. Frigates, the starting class, need none. */
-export const CLASS_SKILL: Partial<Record<HullClass, SkillId>> = {Hauler: 'haulerPiloting', Industrial: 'industrialPiloting', Command: 'commandPiloting'};
+export const CLASS_SKILL: Partial<Record<HullClass, SkillId>> = {Hauler: 'haulerPiloting', Industrial: 'industrialPiloting', Command: 'commandPiloting', Gunship: 'gunshipPiloting'};
 
 /** Hauler Piloting: each level adds this share of a Hauler's base hold (the Tern's 1,200 m³ is 1,500 at level V). */
 export const HAULER_PILOTING_HOLD_PCT = 5;
@@ -195,6 +227,18 @@ export const HULL_RECIPES: Record<string, HullId> = {lattice_tender: 'lattice', 
 /** What every weapon's damage is multiplied by on this hull: its catalog `weaponDamageMult`, else 1. */
 export function hullDamageMult(id: HullId): number {
   return HULL_DEFINITIONS.find((h) => h.id === id)?.weaponDamageMult ?? 1;
+}
+
+/** A weapon's Cap a shot on this hull: Gunship Piloting cuts it on a Gunship (4.6.1), else the catalog's. */
+export function shotCapOn(id: string, capPerShot: number, levels: Partial<Record<SkillId, number>>): number {
+  const hull = HULL_DEFINITIONS.find((h) => h.id === id);
+  return hull?.hullClass === 'Gunship' ? gunshipCapAt(capPerShot, levels.gunshipPiloting ?? 0) : capPerShot;
+}
+
+/** Whether this hull may launch this drone: its catalog `drones` list, else every drone. */
+export function hullAllowsDrone(id: string, type: DroneType): boolean {
+  const allowed = HULL_DEFINITIONS.find((h) => h.id === id)?.drones;
+  return !allowed || allowed.includes(type);
 }
 
 /** The Gantry's base hold once refitted. */

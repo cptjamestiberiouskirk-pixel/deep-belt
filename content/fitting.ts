@@ -35,6 +35,8 @@ export const SLOT_LAYOUTS: Record<HullId, SlotType[]> = {
   gantry: ['extraction', 'utility', 'utility', 'utility', 'weapon'],
   tern: ['extraction', 'utility', 'utility'],
   shade: ['extraction', 'utility', 'utility'],
+  // 4.6.1: the Gunship trades the mining slot for a second weapon.
+  halberd: ['utility', 'utility', 'weapon', 'weapon'],
 };
 
 export function layoutOf(hull: HullId): SlotType[] {
@@ -94,6 +96,15 @@ export function fittedWith(fitted: Slots, stat: StatId): ModuleDef | null {
   return null;
 }
 
+/**
+ * Whether a module is a weapon: one that takes a weapon slot. Every weapon has a
+ * damage stat and nothing else does (tests/gunship.spec.ts checks the catalog), so
+ * this, `fittedWeapons` and `toLegacy`'s `slot4Cannon` all mean the same modules.
+ */
+export function isWeapon(id: ModuleId | null): id is ModuleId {
+  return Boolean(id && MODULES[id].slot === 'weapon');
+}
+
 /** A fitted weapon and the slot it sits in. */
 export interface FittedWeapon {
   slot: number;
@@ -102,11 +113,10 @@ export interface FittedWeapon {
 
 /**
  * Every fitted weapon, in slot order (design/content-tree.md 4.6.1: a Gunship fits two).
- * A weapon is a module with a damage stat, as for `fittedWith(fitted, 'damage')`, which
- * is always the first of these.
+ * `fittedWith(fitted, 'damage')` is always the first of these.
  */
 export function fittedWeapons(fitted: Slots): FittedWeapon[] {
-  return fitted.flatMap((id, slot) => (id && MODULES[id].stats.damage !== undefined ? [{slot, def: MODULES[id]}] : []));
+  return fitted.flatMap((id, slot) => (isWeapon(id) ? [{slot, def: MODULES[id]}] : []));
 }
 
 /** A stat added up over the fitted modules, such as the hold space they give. */
@@ -194,7 +204,6 @@ export function fromLegacy(data: LegacyFlags, hull: HullId): FittingState {
  */
 export function toLegacy(s: FittingState) {
   const has = (id: ModuleId) => s.fitted.includes(id);
-  const isWeapon = (id: ModuleId | null) => Boolean(id && MODULES[id].slot === 'weapon');
   // Any shield booster (Shield Booster or Shield Booster II) arms the Boost [3] controls.
   const isBooster = (id: ModuleId | null) => Boolean(id && MODULES[id].stats.shieldHpPerSec !== undefined);
   return {
@@ -264,10 +273,15 @@ export function fit(s: FittingState, hull: HullId, id: ModuleId): FittingState |
   return n;
 }
 
-/** Unfits the module of this id from the active hull into the hangar; null when none is fitted. */
+/** Unfits the first fitted module of this id into the hangar; null when none is fitted. With two of one weapon, use `unfitSlot`. */
 export function unfit(s: FittingState, hull: HullId, id: ModuleId): FittingState | null {
-  const slot = s.fitted.indexOf(id);
-  if (slot < 0) return null;
+  return unfitSlot(s, hull, s.fitted.indexOf(id));
+}
+
+/** Unfits the module in this slot of the active hull into the hangar; null when the slot is empty. */
+export function unfitSlot(s: FittingState, hull: HullId, slot: number): FittingState | null {
+  const id = s.fitted[slot];
+  if (!id) return null;
   const n = clone(s);
   n.fitted[slot] = null;
   put(n.hangar, id);
@@ -278,8 +292,10 @@ export function unfit(s: FittingState, hull: HullId, id: ModuleId): FittingState
 /**
  * Boards another hull: the old hull's modules go to the hangar, then the new
  * hull's slots fill from its loadout as far as the hangar allows. A hull never
- * boarded wants what the old hull had, by slot type, plus an owned weapon in
- * its weapon slot (as boarding did before step 2).
+ * boarded wants what the old hull had, by slot type; then each weapon slot still
+ * empty takes a weapon from the hangar (Light Cannon first, then catalog order) and
+ * each extraction slot still empty the best miner there (4.6.1 step 2: so a
+ * Halberd fits both owned weapons, and a mining hull boarded from it gets a miner).
  */
 export function switchHull(s: FittingState, from: HullId, to: HullId): FittingState {
   const n = clone(s);
@@ -293,8 +309,15 @@ export function switchHull(s: FittingState, from: HullId, to: HullId): FittingSt
       const i = pool.findIndex((m) => MODULES[m].slot === type);
       return i >= 0 ? pool.splice(i, 1)[0] : null;
     });
-    const w = layout.indexOf('weapon');
-    if (w >= 0 && !wish[w] && (n.hangar.light_cannon ?? 0) > 0) wish[w] = 'light_cannon';
+    const spare = {...n.hangar};
+    for (const id of wish) if (id) take(spare, id);
+    const weapons = (Object.keys(MODULES) as ModuleId[]).filter(isWeapon).sort((a, b) => Number(b === 'light_cannon') - Number(a === 'light_cannon'));
+    const miners = [...MINER_IDS].reverse();
+    layout.forEach((type, i) => {
+      if (wish![i]) return;
+      const pick = type === 'weapon' ? weapons : type === 'extraction' ? miners : [];
+      wish![i] = pick.find((id) => take(spare, id)) ?? null;
+    });
     n.loadouts[to] = wish;
   }
   n.fitted = layout.map((_, i) => {

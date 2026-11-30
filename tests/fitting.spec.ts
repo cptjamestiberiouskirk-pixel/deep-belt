@@ -127,7 +127,8 @@ test("fitting model: the Gantry fits three utility modules, and doubles add up",
   expect(s.fitted).toEqual(["miner_mk1", "expanded_hold", "expanded_hold", "expanded_hold", "light_cannon"]);
   expect(fittedTotal(s.fitted, "cargoM3")).toBe(1500);
   expect(canBuyMore(s, "expanded_hold")).toBe(false);
-  expect(canBuyMore(s, "light_cannon")).toBe(false);
+  // Two weapons may be owned since 4.6.1 (a Gunship fits both), so one fitted leaves room for a second.
+  expect(canBuyMore(s, "light_cannon")).toBe(true);
   expect(canBuyMore(s, "shield_booster")).toBe(true);
   // Back on a Ferrier, two of the three fit; the third waits in the hangar.
   const f = switchHull(s, "gantry", "ferrier");
