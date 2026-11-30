@@ -5,7 +5,7 @@ import {toLegacy, type Slots} from '../content/fitting';
 
 // Step 39 of design/content-tree.md: Light Cannon II, the tier step of the Light
 // Cannon (rule 3). 45 damage a shot, not 30, for the same 3 s cycle, 8 km and
-// 8 Cap, behind Gunnery V. 1,500 MARKS at the station market; one only.
+// 8 Cap, behind Gunnery V. 1,500 MARKS at the station market; up to two since 4.6.1, for a Gunship's two weapon slots.
 
 const BASE = {...RICH, milestoneIndustrialistClaimed: true};
 const SKILLS_AT = (gunnery: number) => ({
@@ -27,7 +27,7 @@ test('catalog: Light Cannon II is a weapon for 1,500 MARKS behind Gunnery V, the
     stats: {damage: 45, cycleSec: 3, rangeKm: 8, capPerCycle: 8},
     requires: {skill: 'gunnery', level: 5},
   });
-  expect(MODULES.light_cannon_ii.maxOwned).toBeUndefined(); // one only
+  expect(MODULES.light_cannon_ii.maxOwned).toBe(2); // 4.6.1: two, for a Gunship's two mounts
   // The first tier is unchanged: the same cycle, range and Cap, two thirds the damage.
   expect(MODULES.light_cannon.stats).toEqual({damage: 30, cycleSec: 3, rangeKm: 8, capPerCycle: 8});
   expect(MODULES.light_cannon.requires).toBeUndefined();
@@ -80,9 +80,9 @@ test('light cannon II: at Gunnery V bought, fitted in place of the cannon, hits 
   await expect(page.getByText('Light Cannon II stored')).toBeVisible();
   await expect.poll(async () => (await readSave(page))!.fitting.hangar.light_cannon_ii).toBe(1);
   expect((await readSave(page))!.marks).toBe(before.marks - 1500);
-  // One only: the card now says Owned, with no Buy.
-  await expect(card).toContainText('Owned');
-  expect(await card.getByRole('button', {name: 'Buy'}).count()).toBe(0);
+  // Two may be owned (4.6.1): the card counts this one and keeps its Buy for a second.
+  await expect(card).toContainText('1 owned');
+  await expect(card.getByRole('button', {name: 'Buy'})).toHaveCount(1);
   await page.keyboard.press('Escape');
 
   // Fit: unfit the cannon, then fit Light Cannon II from the hangar list.

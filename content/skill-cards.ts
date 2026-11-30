@@ -11,7 +11,7 @@ import {formatSpeed, topSpeed} from './flight';
 import {baseHoldAt, COMMAND_PILOTING_HOLD_PCT, HAULER_PILOTING_HOLD_PCT, HULL_DEFINITIONS, INDUSTRIAL_PILOTING_HOLD_PCT} from './hulls';
 import {DRONE_CYCLE_SEC} from './inventory';
 import {MODULES} from './modules';
-import {ARMOR_LAYERING_PCT, ARMOR_MENDING_HP_PER_SEC, armorMendRateAt, BASE_REFINE_OUTPUT, BOOSTER_EFFICIENCY_CUT, boosterCapAt, CARGO_TRIM_CUT, CHARGE_CONTROL_CUT, DRONE_OPERATION_CUT, droneCycleAt, effectiveLoad, FERRITE_PER_TRITANIUM, freeFerriteAt, LASER_TUNING_CUT, LOW_PROFILE_FREE_FERRITE, LOW_PROFILE_MINING_CUT, maxArmorAt, minerCycleAt, miningNoticePerSec, PACKING_SALE_PCT, packedSalePriceAt, REFINING_BONUS_PER_LEVEL, refineOutputAt, SCAN_BANDS, scanLockoutSecAt, scanWindowSec, SIGNAL_ANALYSIS_WIDEN, SIGNAL_RECOVERY_CUT_SEC, SKILLS, type SkillId, weaponCycleAt} from './skills';
+import {ARMOR_LAYERING_PCT, ARMOR_MENDING_HP_PER_SEC, armorMendRateAt, BASE_REFINE_OUTPUT, BOOSTER_EFFICIENCY_CUT, boosterCapAt, CARGO_TRIM_CUT, CHARGE_CONTROL_CUT, DRONE_OPERATION_CUT, droneCycleAt, effectiveLoad, FERRITE_PER_TRITANIUM, freeFerriteAt, GUNSHIP_PILOTING_CAP_CUT, gunshipCapAt, LASER_TUNING_CUT, LOW_PROFILE_FREE_FERRITE, LOW_PROFILE_MINING_CUT, maxArmorAt, minerCycleAt, miningNoticePerSec, PACKING_SALE_PCT, packedSalePriceAt, REFINING_BONUS_PER_LEVEL, refineOutputAt, SCAN_BANDS, scanLockoutSecAt, scanWindowSec, SIGNAL_ANALYSIS_WIDEN, SIGNAL_RECOVERY_CUT_SEC, SKILLS, type SkillId, weaponCycleAt} from './skills';
 import type {ModuleDef} from './types';
 
 export interface SkillDefinition {
@@ -81,6 +81,17 @@ export const SKILL_DEFINITIONS: SkillDefinition[] = [
     getBonusText: (level: number, fitted?: FittedForSkills) => {
       const weapon = fitted?.weapon ?? MODULES.light_cannon;
       return `-${Math.round(CHARGE_CONTROL_CUT * 100 * level)}% cycle time (${weapon.name}: ${weaponCycleAt(weapon.stats.cycleSec ?? 3, level).toFixed(1)} s)`;
+    },
+  },
+  {
+    // 4.6.1 step 2: the Gunship class skill. Its cut applies only on a Gunship (the Halberd).
+    id: 'gunshipPiloting',
+    name: 'Gunship Piloting',
+    category: SKILLS.gunshipPiloting.category,
+    description: `Level I to buy a Gunship (the Halberd); -${Math.round(GUNSHIP_PILOTING_CAP_CUT * 100)}% Cap per shot on a Gunship, per level`,
+    getBonusText: (level: number, fitted?: FittedForSkills) => {
+      const weapon = fitted?.weapon ?? MODULES.light_cannon;
+      return `-${Math.round(GUNSHIP_PILOTING_CAP_CUT * 100 * level)}% Cap a shot on a Gunship (${weapon.name}: ${gunshipCapAt(weapon.stats.capPerCycle ?? 8, level)} Cap)`;
     },
   },
   {

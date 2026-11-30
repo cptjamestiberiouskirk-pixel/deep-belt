@@ -5,7 +5,7 @@ import {toLegacy, type Slots} from '../content/fitting';
 
 // Step 38 of design/content-tree.md: Lance Driver II, the tier step of the Lance
 // Driver (rule 3). 70 damage a shot, not 47, for the same 4 s cycle, 12 km and
-// 14 Cap, behind Gunnery V. 3,750 MARKS at the station market; one only.
+// 14 Cap, behind Gunnery V. 3,750 MARKS at the station market; up to two since 4.6.1, for a Gunship's two weapon slots.
 
 const BASE = {...RICH, milestoneIndustrialistClaimed: true};
 const SKILLS_AT = (gunnery: number) => ({
@@ -27,7 +27,7 @@ test('catalog: Lance Driver II is a weapon for 3,750 MARKS behind Gunnery V, the
     stats: {damage: 70, cycleSec: 4, rangeKm: 12, capPerCycle: 14},
     requires: {skill: 'gunnery', level: 5},
   });
-  expect(MODULES.lance_driver_ii.maxOwned).toBeUndefined(); // one only
+  expect(MODULES.lance_driver_ii.maxOwned).toBe(2); // 4.6.1: two, for a Gunship's two mounts
   // The first tier is unchanged: the same cycle, range and Cap, two thirds the damage.
   expect(MODULES.lance_driver.stats).toEqual({damage: 47, cycleSec: 4, rangeKm: 12, capPerCycle: 14});
   expect(MODULES.lance_driver.requires).toEqual({skill: 'gunnery', level: 2});
@@ -78,9 +78,9 @@ test('lance driver II: at Gunnery V bought, fitted in place of the cannon, hits 
   await expect(page.getByText('Lance Driver II stored')).toBeVisible();
   await expect.poll(async () => (await readSave(page))!.fitting.hangar.lance_driver_ii).toBe(1);
   expect((await readSave(page))!.marks).toBe(before.marks - 3750);
-  // One only: the card now says Owned, with no Buy.
-  await expect(card).toContainText('Owned');
-  expect(await card.getByRole('button', {name: 'Buy'}).count()).toBe(0);
+  // Two may be owned (4.6.1): the card counts this one and keeps its Buy for a second.
+  await expect(card).toContainText('1 owned');
+  await expect(card.getByRole('button', {name: 'Buy'})).toHaveCount(1);
   await page.keyboard.press('Escape');
 
   // Fit: unfit the cannon, then fit Lance Driver II from the hangar list.

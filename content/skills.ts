@@ -5,7 +5,7 @@
 // The newer skills' bonus formulas are below; each skill's card text, which shows the bonus at a
 // level, is in content/skill-cards.ts (step 54).
 
-export type SkillId = 'mining' | 'laserTuning' | 'lowProfile' | 'gunnery' | 'chargeControl' | 'shieldOp' | 'boosterEfficiency' | 'armorLayering' | 'armorMending' | 'navigation' | 'cargoTrim' | 'haulerPiloting' | 'industrialPiloting' | 'commandPiloting' | 'refining' | 'droneOperation' | 'exoticPacking' | 'signalAnalysis' | 'signalRecovery';
+export type SkillId = 'mining' | 'laserTuning' | 'lowProfile' | 'gunnery' | 'chargeControl' | 'gunshipPiloting' | 'shieldOp' | 'boosterEfficiency' | 'armorLayering' | 'armorMending' | 'navigation' | 'cargoTrim' | 'haulerPiloting' | 'industrialPiloting' | 'commandPiloting' | 'refining' | 'droneOperation' | 'exoticPacking' | 'signalAnalysis' | 'signalRecovery';
 export type SkillCategory = 'Extraction' | 'Gunnery' | 'Defense' | 'Navigation' | 'Industry' | 'Science';
 
 export interface SkillDef {
@@ -33,6 +33,11 @@ export const SKILLS: Record<SkillId, SkillDef> = {
   // It first cut Cap per shot, which the probe found changed no fight (no fight
   // ran short of Cap), so on 2026-11-16 it became a shorter cycle.
   chargeControl: {id: 'chargeControl', name: 'Charge Control', category: 'Gunnery', rank: 2, prerequisites: [{skill: 'gunnery', level: 3}]},
+  // 4.6.1 step 2: the Gunship class skill. Level I buys the Halberd; each level cuts the
+  // Cap each weapon spends per shot on a Gunship. Rank 2, after Gunnery V (as Armor Mending
+  // is after Armor Layering V), so it stays outside the first 30 minutes. After Charge
+  // Control in this list, so the Gunnery screen's first five keys are unchanged.
+  gunshipPiloting: {id: 'gunshipPiloting', name: 'Gunship Piloting', category: 'Gunnery', rank: 2, prerequisites: [{skill: 'gunnery', level: 5}]},
   shieldOp: {id: 'shieldOp', name: 'Shield Operation', category: 'Defense', rank: 1, prerequisites: []},
   // Step 13: less Cap per Shield Booster cycle, so the booster runs longer. Rank 2,
   // after Shield Operation II. The probe found an active booster ran Cap down to 14.
@@ -157,6 +162,17 @@ export const CHARGE_CONTROL_CUT = 0.04;
 /** A weapon cycle in seconds at a Charge Control level, to 0.1 s: the Light Cannon's 3 s is 2.4 s at level 5. */
 export function weaponCycleAt(baseSec: number, chargeControlLevel: number): number {
   return Math.round(baseSec * (1 - CHARGE_CONTROL_CUT * chargeControlLevel) * 10) / 10;
+}
+
+/** Gunship Piloting: each level cuts the Cap a weapon spends per shot on a Gunship by this share. */
+export const GUNSHIP_PILOTING_CAP_CUT = 0.05;
+
+/**
+ * A shot's Cap on a Gunship at a Gunship Piloting level, to 0.1 Cap: the Light Cannon's 8 is 6 at level 5.
+ * Kept to a decimal, not whole Cap as `boosterCapAt` does, or levels II and IV of the 8 would change nothing.
+ */
+export function gunshipCapAt(capPerShot: number, level: number): number {
+  return Math.round(capPerShot * (1 - GUNSHIP_PILOTING_CAP_CUT * level) * 10) / 10;
 }
 
 /** Booster Efficiency: each level cuts the Shield Booster's Cap per cycle by this share. */

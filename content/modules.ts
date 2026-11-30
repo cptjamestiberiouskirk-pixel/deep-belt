@@ -45,6 +45,9 @@ export const FIRE_CONTROL_DAMAGE_PCT = 20;
 /** Fire Control Relay II's weapon damage bonus, in percent (step 35). */
 export const FIRE_CONTROL_II_DAMAGE_PCT = 30;
 
+/** How many of each weapon a pilot may own (4.6.1 question 7): two, for the Halberd's two weapon slots. */
+export const WEAPON_MAX_OWNED = 2;
+
 export const MODULES: Record<ModuleId, ModuleDef> = {
   miner_mk1: {
     id: 'miner_mk1',
@@ -274,6 +277,7 @@ export const MODULES: Record<ModuleId, ModuleDef> = {
     volume: 0,
     basePrice: 600,
     slot: 'weapon',
+    maxOwned: WEAPON_MAX_OWNED,
     stats: {damage: 30, cycleSec: 3, rangeKm: 8, capPerCycle: 8},
     statBadge: '30 dmg / 3s',
     desc: 'Kinetic turret firing armor-piercing slugs up to 8.0 km optimal range.',
@@ -291,6 +295,7 @@ export const MODULES: Record<ModuleId, ModuleDef> = {
     volume: 0,
     basePrice: 1500,
     slot: 'weapon',
+    maxOwned: WEAPON_MAX_OWNED,
     stats: {damage: LIGHT_CANNON_II_DAMAGE, cycleSec: 3, rangeKm: 8, capPerCycle: 8},
     statBadge: `${LIGHT_CANNON_II_DAMAGE} dmg / 3s`,
     desc: `Heavier kinetic turret: ${LIGHT_CANNON_II_DAMAGE} armor-piercing damage per slug up to 8.0 km optimal range.`,
@@ -308,6 +313,7 @@ export const MODULES: Record<ModuleId, ModuleDef> = {
     volume: 0,
     basePrice: 1500,
     slot: 'weapon',
+    maxOwned: WEAPON_MAX_OWNED,
     stats: {damage: 47, cycleSec: 4, rangeKm: 12, capPerCycle: 14},
     statBadge: '47 dmg / 4s',
     desc: 'Long-barrel mass driver: 47 kinetic damage per slug out to 12.0 km optimal range.',
@@ -325,6 +331,7 @@ export const MODULES: Record<ModuleId, ModuleDef> = {
     volume: 0,
     basePrice: 3750,
     slot: 'weapon',
+    maxOwned: WEAPON_MAX_OWNED,
     stats: {damage: LANCE_DRIVER_II_DAMAGE, cycleSec: 4, rangeKm: 12, capPerCycle: 14},
     statBadge: `${LANCE_DRIVER_II_DAMAGE} dmg / 4s`,
     desc: `Heavier mass driver on the Lance's long barrel: ${LANCE_DRIVER_II_DAMAGE} kinetic damage per slug out to 12.0 km optimal range.`,

@@ -2,7 +2,7 @@ import type {HullId} from '../content/hulls';
 import type {ModuleId} from '../content/modules';
 import {MODULES} from '../content/modules';
 import type {Slots} from '../content/fitting';
-import {layoutOf} from '../content/fitting';
+import {isWeapon, layoutOf} from '../content/fitting';
 
 export interface ShieldRipple {
   worldAngle: number;
@@ -11,12 +11,18 @@ export interface ShieldRipple {
   strength: number;
 }
 
+/** One weapon turret's aim and firing effects. */
+export interface TurretFx {
+  angle: number;
+  initialized: boolean;
+  recoil: number;
+  flashTimer: number;
+  shotCount: number;
+}
+
 export interface ShipVisualState {
-  weaponAngle: number;
-  weaponInitialized: boolean;
-  weaponRecoil: number;
-  weaponFlashTimer: number;
-  weaponShotCount: number;
+  /** One per weapon mount, in the hull's weapon-slot order (WEAPON 1, WEAPON 2; 4.6.1). */
+  turrets: TurretFx[];
   turnInput: -1 | 0 | 1;
   shieldRipples: ShieldRipple[];
   boosterPhase: number;
@@ -30,7 +36,8 @@ export interface EngineNozzleDef {
 
 export interface HullMountProfile {
   engines: EngineNozzleDef[];
-  weaponMount: {x: number; y: number};
+  /** One per weapon slot, in layout order: the Halberd has two. */
+  weaponMounts: Array<{x: number; y: number}>;
   miningMount: {x: number; y: number};
   utilityMounts: Array<{x: number; y: number; side: -1 | 0 | 1}>;
   shieldRadii: {rx: number; ry: number};
@@ -44,7 +51,7 @@ export const HULL_MOUNT_PROFILES: Record<HullId, HullMountProfile> = {
       {x: -0.47, y: 0.2, radius: 3.4},
       {x: -0.47, y: 0.35, radius: 2.3},
     ],
-    weaponMount: {x: -0.09, y: 0},
+    weaponMounts: [{x: -0.09, y: 0}],
     miningMount: {x: 0.06, y: 0},
     utilityMounts: [
       {x: -0.08, y: -0.44, side: -1},
@@ -59,7 +66,7 @@ export const HULL_MOUNT_PROFILES: Record<HullId, HullMountProfile> = {
       {x: -0.47, y: 0.17, radius: 3.3},
       {x: -0.47, y: 0.34, radius: 2.8},
     ],
-    weaponMount: {x: -0.14, y: 0},
+    weaponMounts: [{x: -0.14, y: 0}],
     miningMount: {x: -0.02, y: 0},
     utilityMounts: [
       {x: -0.04, y: -0.46, side: -1},
@@ -72,7 +79,7 @@ export const HULL_MOUNT_PROFILES: Record<HullId, HullMountProfile> = {
       {x: -0.46, y: -0.15, radius: 3.6},
       {x: -0.46, y: 0.15, radius: 3.6},
     ],
-    weaponMount: {x: -0.06, y: 0},
+    weaponMounts: [{x: -0.06, y: 0}],
     miningMount: {x: 0.09, y: 0},
     utilityMounts: [
       {x: -0.1, y: -0.42, side: -1},
@@ -87,7 +94,7 @@ export const HULL_MOUNT_PROFILES: Record<HullId, HullMountProfile> = {
       {x: -0.46, y: 0.06, radius: 3.2},
       {x: -0.46, y: 0.18, radius: 3.0},
     ],
-    weaponMount: {x: -0.05, y: 0},
+    weaponMounts: [{x: -0.05, y: 0}],
     miningMount: {x: 0.08, y: 0},
     utilityMounts: [
       {x: -0.05, y: -0.44, side: -1},
@@ -100,7 +107,7 @@ export const HULL_MOUNT_PROFILES: Record<HullId, HullMountProfile> = {
       {x: -0.45, y: -0.13, radius: 3.2},
       {x: -0.45, y: 0.13, radius: 3.2},
     ],
-    weaponMount: {x: -0.04, y: 0},
+    weaponMounts: [{x: -0.04, y: 0}],
     miningMount: {x: 0.11, y: 0},
     utilityMounts: [
       {x: -0.08, y: -0.4, side: -1},
@@ -117,7 +124,7 @@ export const HULL_MOUNT_PROFILES: Record<HullId, HullMountProfile> = {
       {x: -0.46, y: 0.17, radius: 3.2},
       {x: -0.46, y: 0.28, radius: 3.0},
     ],
-    weaponMount: {x: -0.02, y: 0},
+    weaponMounts: [{x: -0.02, y: 0}],
     miningMount: {x: 0.14, y: 0},
     utilityMounts: [
       {x: -0.04, y: -0.45, side: -1},
@@ -126,7 +133,66 @@ export const HULL_MOUNT_PROFILES: Record<HullId, HullMountProfile> = {
     ],
     shieldRadii: {rx: 0.62, ry: 0.72},
   },
+  // 4.6.1: the Skirmisher's frame recoloured; its two spine domes are the two weapon mounts.
+  halberd: {
+    engines: [
+      {x: -0.46, y: -0.15, radius: 3.6},
+      {x: -0.46, y: 0.15, radius: 3.6},
+    ],
+    weaponMounts: [
+      {x: -0.06, y: 0},
+      {x: 0.08, y: 0},
+    ],
+    miningMount: {x: 0.09, y: 0},
+    utilityMounts: [
+      {x: -0.1, y: -0.42, side: -1},
+      {x: -0.1, y: 0.42, side: 1},
+    ],
+    shieldRadii: {rx: 0.64, ry: 0.72},
+  },
 };
+
+/** A hull's drawn width before zoom: the Gantry 96, the Lattice Tender 80, every other hull 56. */
+export function shipBaseWidth(hullId: string): number {
+  return hullId === 'gantry' ? 96 : hullId === 'lattice' ? 80 : 56;
+}
+
+/** Drawn width over height for every hull. */
+export const SHIP_ASPECT = 1.75;
+
+/** The layout index of each weapon slot on this hull, in order: WEAPON 1, WEAPON 2. */
+export function weaponSlotsOf(hullId: HullId): number[] {
+  return layoutOf(hullId).flatMap((t, i) => (t === 'weapon' ? [i] : []));
+}
+
+/** Which mount (0 for WEAPON 1, 1 for WEAPON 2) a weapon slot uses. */
+export function weaponMountIndex(hullId: HullId, slot: number): number {
+  return Math.max(0, weaponSlotsOf(hullId).indexOf(slot));
+}
+
+function mountOf(hullId: HullId, index: number): {x: number; y: number} {
+  const profile = HULL_MOUNT_PROFILES[hullId] || HULL_MOUNT_PROFILES.ferrier;
+  return profile.weaponMounts[index] ?? profile.weaponMounts[0];
+}
+
+/** Where each weapon mount sits in the world, in weapon-slot order (one entry on a one-weapon hull). */
+export function getWeaponMountWorldPositions(
+  hullId: HullId,
+  shipX: number,
+  shipY: number,
+  shipHeading: number,
+  shipW: number,
+  shipH: number,
+): Array<{x: number; y: number}> {
+  const cosH = Math.cos(shipHeading);
+  const sinH = Math.sin(shipHeading);
+  return Array.from({length: Math.max(1, weaponSlotsOf(hullId).length)}, (_, k) => {
+    const m = mountOf(hullId, k);
+    const lx = m.x * shipW;
+    const ly = m.y * shipH;
+    return {x: shipX + lx * cosH - ly * sinH, y: shipY + lx * sinH + ly * cosH};
+  });
+}
 
 export const SPACE_ZOOM_MIN = 0.45;
 export const SPACE_ZOOM_MAX = 6.0;
@@ -162,29 +228,24 @@ function shortestAngleDelta(from: number, to: number): number {
 
 export function createShipVisuals(): ShipVisualState {
   return {
-    weaponAngle: 0,
-    weaponInitialized: false,
-    weaponRecoil: 0,
-    weaponFlashTimer: 0,
-    weaponShotCount: 0,
+    turrets: [],
     turnInput: 0,
     shieldRipples: [],
     boosterPhase: 0,
   };
 }
 
+/** The first fitted weapon, or null. */
 export function getFittedWeaponId(fitted: Slots): ModuleId | null {
-  for (const id of fitted) {
-    if (
-      id === 'light_cannon' ||
-      id === 'light_cannon_ii' ||
-      id === 'lance_driver' ||
-      id === 'lance_driver_ii'
-    ) {
-      return id;
-    }
-  }
-  return null;
+  return fitted.find(isWeapon) ?? null;
+}
+
+/** The weapon in each weapon slot, in order (null for an empty slot): one entry per mount. */
+export function getFittedWeaponIds(hullId: HullId, fitted: Slots): Array<ModuleId | null> {
+  return weaponSlotsOf(hullId).map((slot) => {
+    const id = fitted[slot] ?? null;
+    return isWeapon(id) ? id : null;
+  });
 }
 
 export function getFittedUtilityIds(fitted: Slots): ModuleId[] {
@@ -195,10 +256,16 @@ export function getFittedUtilityIds(fitted: Slots): ModuleId[] {
   return out;
 }
 
-export function triggerWeaponFireFx(state: ShipVisualState) {
-  state.weaponRecoil = 1.0;
-  state.weaponFlashTimer = 0.16;
-  state.weaponShotCount += 1;
+function turretAt(state: ShipVisualState, k: number): TurretFx {
+  return (state.turrets[k] ??= {angle: 0, initialized: false, recoil: 0, flashTimer: 0, shotCount: 0});
+}
+
+/** Recoil and muzzle flash on the turret of this mount (0 for WEAPON 1). */
+export function triggerWeaponFireFx(state: ShipVisualState, mount = 0) {
+  const t = turretAt(state, mount);
+  t.recoil = 1.0;
+  t.flashTimer = 0.16;
+  t.shotCount += 1;
 }
 
 export function spawnShieldImpactRipple(
@@ -224,23 +291,26 @@ export function updateShipVisuals(
   shipY: number,
   turnInput: -1 | 0 | 1,
   shieldBoosterActive: boolean,
+  /** Each weapon mount's world position (getWeaponMountWorldPositions); default one at the ship. */
+  mounts: Array<{x: number; y: number}> = [{x: shipX, y: shipY}],
 ) {
   state.turnInput = turnInput;
-  const desired = hostileTargetPos
-    ? Math.atan2(hostileTargetPos.y - shipY, hostileTargetPos.x - shipX)
-    : shipHeading;
-
-  if (!state.weaponInitialized) {
-    state.weaponAngle = desired;
-    state.weaponInitialized = true;
-  } else {
-    const delta = shortestAngleDelta(state.weaponAngle, desired);
-    const step = 8.2 * dt;
-    state.weaponAngle += Math.sign(delta) * Math.min(Math.abs(delta), step);
-  }
-
-  state.weaponRecoil = Math.max(0, state.weaponRecoil - dt * 5.5);
-  state.weaponFlashTimer = Math.max(0, state.weaponFlashTimer - dt);
+  // Each turret aims from its own mount, so a Halberd's two turrets converge on the target.
+  mounts.forEach((m, k) => {
+    const t = turretAt(state, k);
+    const desired = hostileTargetPos ? Math.atan2(hostileTargetPos.y - m.y, hostileTargetPos.x - m.x) : shipHeading;
+    if (!t.initialized) {
+      t.angle = desired;
+      t.initialized = true;
+    } else {
+      const delta = shortestAngleDelta(t.angle, desired);
+      const step = 8.2 * dt;
+      t.angle += Math.sign(delta) * Math.min(Math.abs(delta), step);
+    }
+    t.recoil = Math.max(0, t.recoil - dt * 5.5);
+    t.flashTimer = Math.max(0, t.flashTimer - dt);
+  });
+  state.turrets.length = mounts.length;
 
   if (shieldBoosterActive) {
     state.boosterPhase = (state.boosterPhase + dt * 0.85) % 1;
@@ -265,10 +335,11 @@ export function getWeaponTurretWorldPos(
   weaponAngle: number,
   weaponId: ModuleId | null,
   screenFactor: number,
+  mount = 0,
 ): {baseX: number; baseY: number; muzzleX: number; muzzleY: number} {
-  const profile = HULL_MOUNT_PROFILES[hullId] || HULL_MOUNT_PROFILES.ferrier;
-  const localX = profile.weaponMount.x * shipW;
-  const localY = profile.weaponMount.y * shipH;
+  const m = mountOf(hullId, mount);
+  const localX = m.x * shipW;
+  const localY = m.y * shipH;
   const cosH = Math.cos(shipHeading);
   const sinH = Math.sin(shipHeading);
   const baseX = shipX + localX * cosH - localY * sinH;
@@ -555,13 +626,23 @@ export function drawShipWeaponTurret(
   fitted: Slots,
   zoom: number,
 ) {
-  const hasWeaponSlot = layoutOf(hullId).includes('weapon');
-  if (!hasWeaponSlot) return;
+  getFittedWeaponIds(hullId, fitted).forEach((weaponId, k) => {
+    const m = mountOf(hullId, k);
+    const turret = state.turrets[k] ?? {angle: shipHeading, initialized: false, recoil: 0, flashTimer: 0, shotCount: 0};
+    drawOneWeaponTurret(ctx, m.x * shipW, m.y * shipH, screenFactor, shipHeading, turret, weaponId, zoom);
+  });
+}
 
-  const weaponId = getFittedWeaponId(fitted);
-  const profile = HULL_MOUNT_PROFILES[hullId] || HULL_MOUNT_PROFILES.ferrier;
-  const mx = profile.weaponMount.x * shipW;
-  const my = profile.weaponMount.y * shipH;
+function drawOneWeaponTurret(
+  ctx: CanvasRenderingContext2D,
+  mx: number,
+  my: number,
+  screenFactor: number,
+  shipHeading: number,
+  turret: TurretFx,
+  weaponId: ModuleId | null,
+  zoom: number,
+) {
   const inkScale = getZoomInkScale(screenFactor, zoom);
 
   if (!weaponId) {
@@ -581,10 +662,10 @@ export function drawShipWeaponTurret(
     return;
   }
 
-  const localAim = shortestAngleDelta(shipHeading, state.weaponAngle);
+  const localAim = shortestAngleDelta(shipHeading, turret.angle);
   const isLance = weaponId === 'lance_driver' || weaponId === 'lance_driver_ii';
   const isTier2 = weaponId === 'light_cannon_ii' || weaponId === 'lance_driver_ii';
-  const recoilPx = -2.2 * state.weaponRecoil * screenFactor;
+  const recoilPx = -2.2 * turret.recoil * screenFactor;
 
   ctx.save();
   ctx.translate(mx, my);
@@ -629,8 +710,8 @@ export function drawShipWeaponTurret(
       ctx.fillRect(cx - 0.45 * screenFactor, -gapY - railThick * 0.55, 0.9 * screenFactor, (gapY + railThick * 0.55) * 2);
     }
 
-    if (state.weaponFlashTimer > 0) {
-      const fAlpha = Math.min(1, state.weaponFlashTimer / 0.16);
+    if (turret.flashTimer > 0) {
+      const fAlpha = Math.min(1, turret.flashTimer / 0.16);
       ctx.fillStyle = `rgba(199, 125, 255, ${fAlpha * 0.9})`;
       ctx.beginPath();
       ctx.arc(railLen + 1.5 * screenFactor, 0, 3.0 * screenFactor * fAlpha, 0, Math.PI * 2);
@@ -645,7 +726,7 @@ export function drawShipWeaponTurret(
     const barrelLen = (isTier2 ? 8.4 : 7.2) * screenFactor;
     const barrelSep = 1.4 * screenFactor;
     const barrelW = 1.25 * screenFactor;
-    const oddShot = state.weaponShotCount % 2 === 0 ? 1 : -1;
+    const oddShot = turret.shotCount % 2 === 0 ? 1 : -1;
 
     ctx.fillStyle = '#435170';
     ctx.strokeStyle = '#0A0E1A';
@@ -668,8 +749,8 @@ export function drawShipWeaponTurret(
     ctx.fillStyle = isTier2 ? '#FF5A5F' : '#FFB547';
     ctx.fillRect(-baseR * 0.2, -0.75 * screenFactor, baseR * 0.72, 1.5 * screenFactor);
 
-    if (state.weaponFlashTimer > 0) {
-      const fAlpha = Math.min(1, state.weaponFlashTimer / 0.16);
+    if (turret.flashTimer > 0) {
+      const fAlpha = Math.min(1, turret.flashTimer / 0.16);
       const muzzleY = oddShot * barrelSep;
       ctx.fillStyle = `rgba(255, 209, 102, ${fAlpha * 0.95})`;
       ctx.beginPath();

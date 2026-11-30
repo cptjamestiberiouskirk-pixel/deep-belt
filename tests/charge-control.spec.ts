@@ -11,7 +11,7 @@ import {MODULES} from '../content/modules';
 const BASE = {...RICH, milestoneIndustrialistClaimed: true};
 // The four skills a save had before step 7: Charge Control is missing and loads at 0.
 const OLD_SKILLS = (gunnery: number) => ({mining: 0, gunnery, shieldOp: 0, navigation: 0});
-const ZERO = {mining: 0, laserTuning: 0, lowProfile: 0, gunnery: 0, chargeControl: 0, shieldOp: 0, boosterEfficiency: 0, armorLayering: 0, navigation: 0, cargoTrim: 0, haulerPiloting: 0, industrialPiloting: 0, commandPiloting: 0, refining: 0, droneOperation: 0, exoticPacking: 0, signalAnalysis: 0, signalRecovery: 0, armorMending: 0};
+const ZERO = {mining: 0, laserTuning: 0, lowProfile: 0, gunnery: 0, chargeControl: 0, shieldOp: 0, boosterEfficiency: 0, armorLayering: 0, navigation: 0, cargoTrim: 0, haulerPiloting: 0, industrialPiloting: 0, commandPiloting: 0, refining: 0, droneOperation: 0, exoticPacking: 0, signalAnalysis: 0, signalRecovery: 0, armorMending: 0, gunshipPiloting: 0};
 
 test('catalog: Charge Control is a rank 2 Gunnery skill after Gunnery III, cutting the weapon cycle 4% a level', () => {
   expect(SKILLS.chargeControl).toEqual({
@@ -73,9 +73,11 @@ test('skills screen: at Gunnery III, Charge Control I queues for 100 MARKS and t
   await openSkills(page);
 
   const gunnery = page.getByTestId('skill-category-Gunnery');
-  // The "Needs:" line stays once met (design 4.5); only the button changes.
-  await expect(gunnery).toContainText('Needs: Gunnery III');
-  await expect(gunnery.getByRole('button', {name: /^NEEDS/})).toHaveCount(0);
+  // The "Needs:" line stays once met (design 4.5); only the button changes. Read on
+  // Charge Control's own card: Gunship Piloting (4.6.1) in the same category still needs Gunnery V.
+  const card = page.getByTestId('skill-card-chargeControl');
+  await expect(card).toContainText('Needs: Gunnery III');
+  await expect(card.getByRole('button', {name: /^NEEDS/})).toHaveCount(0);
   await gunnery.getByRole('button', {name: 'LVL I (100 MARKS • 2:00)'}).click();
   await expect.poll(async () => (await readSave(page))!.trainingQueue.length).toBe(1);
   const after = (await readSave(page))!;

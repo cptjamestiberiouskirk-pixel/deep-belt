@@ -96,8 +96,8 @@ import {
 } from './utils/helper';
 import {characterClip, coachClip, type DialogueClip, type DialogueChannel} from './content/dialogue-audio';
 import {MARKET_MODULE_IDS, MODULES, minerFor, missingSkill, type ModuleId} from './content/modules';
-import {baseHoldAt, HULL_RECIPES, hullDamageMult, missingHullSkill, missingRecipeSkill} from './content/hulls';
-import {fireWeapons} from './content/weapons';
+import {baseHoldAt, HULL_RECIPES, hullAllowsDrone, hullDamageMult, missingHullSkill, missingRecipeSkill, shotCapOn} from './content/hulls';
+import {fireWeapons, weaponFitKey} from './content/weapons';
 import type {SlotType} from './content/types';
 import {LENSES, LENS_IDS, lensBonusLabel} from './content/lenses';
 import {DRONE_CYCLE_SEC, INVENTORY_ITEMS, readItem} from './content/inventory';
@@ -117,6 +117,7 @@ import {
 } from './utils/mining-visuals';
 import {
   HULL_MOUNT_PROFILES,
+  SHIP_ASPECT,
   SPACE_ZOOM_DEFAULT,
   clampSpaceZoom,
   createShipVisuals,
@@ -127,11 +128,15 @@ import {
   drawTacticalZoomPip,
   getFittedUtilityIds,
   getFittedWeaponId,
+  getFittedWeaponIds,
+  getWeaponMountWorldPositions,
   getWeaponTurretWorldPos,
   screenToWorldPoint,
+  shipBaseWidth,
   spawnShieldImpactRipple,
   triggerWeaponFireFx,
   updateShipVisuals,
+  weaponMountIndex,
 } from './utils/ship-visuals';
 import {armorMendRateAt, boosterCapAt, droneCycleAt, packedSalePriceAt, effectiveLoad, maxArmorAt, minerCycleAt, miningNoticePerSec, noticeFerrite, prerequisiteText, refineOutputAt, saleNotice, SCAN_BANDS, SCAN_SUCCESS_COOLDOWN_SEC, SCAN_SWEEP_RAD_PER_SEC, scanBandAt, scanLockoutSecAt, SKILL_CATEGORY_ORDER, skillLevels, SKILLS, unmetPrerequisites, weaponCycleAt} from './content/skills';
 import {formatSpeed, FULL_HOLD_THRUST_CUT, flightLimits, PIXELS_PER_KM, topSpeed} from './content/flight';
@@ -148,13 +153,14 @@ import {
   parseFitting,
   switchHull,
   toLegacy,
-  unfit as unfitModule,
+  unfitSlot,
   type FittingState,
   fittedSpeedMult,
   fittedTotal,
   fittedWeapons,
   fittedWith,
   hangarModuleIds,
+  isWeapon,
   layoutOf,
   SLOT_TYPE_LABELS,
   SLOT_TYPE_ORDER,
@@ -658,9 +664,16 @@ const SpeedReadout = React.memo(({getSpeed}: {getSpeed: () => number}) => {
 const CycleProgressBar = React.memo(({
   active,
   getProgress,
+  lane = 0,
+  lanes = 1,
+  testId,
 }: {
   active: boolean;
   getProgress: () => number;
+  /** This bar's row and the number of rows: the Fire button stacks one thin bar per fitted weapon (4.6.1). */
+  lane?: number;
+  lanes?: number;
+  testId?: string;
 }) => {
   const barRef = useRef<HTMLDivElement>(null);
 
@@ -682,12 +695,13 @@ const CycleProgressBar = React.memo(({
 
   return (
     <div
+      data-testid={testId}
       style={{
         position: 'absolute',
-        bottom: '4px',
+        bottom: `${4 + (lanes - 1 - lane) * 3}px`,
         left: '6px',
         right: '6px',
-        height: '5px',
+        height: lanes > 1 ? '2px' : '5px',
         background: '#0F1424',
         borderRadius: '3px',
         overflow: 'hidden',
@@ -923,11 +937,14 @@ const TargetAsteroidHarmonics = React.memo(({
 // Subscribed capacitor gauge with 60fps direct rAF DOM updates
 const CapacitorGauge = React.memo(({
   playerRef,
-  fireCap,
+  mineCap,
+  fireCaps,
 }: {
   playerRef: React.MutableRefObject<any>;
-  /** Cap per shot of the fitted weapon, or null with none fitted. */
-  fireCap: number | null;
+  /** Cap a mining cycle of the fitted miner, or null with none: the Halberd has no mining slot (4.6.1). */
+  mineCap: number | null;
+  /** Cap a shot of each fitted weapon (Gunship Piloting applied), empty with none fitted: "Fire 8+8" on a Halberd. */
+  fireCaps: number[];
 }) => {
   const capRadius = 20;
   const capCircumference = 2 * Math.PI * capRadius;
@@ -1017,7 +1034,7 @@ const CapacitorGauge = React.memo(({
           </span>{' '}
           capacitor
         </span>
-        <span data-testid="cap-costs" style={{ fontSize: '11px', whiteSpace: 'nowrap' }}>+2.5/s · Mine 12{fireCap !== null ? ` · Fire ${fireCap}` : ''}</span>
+        <span data-testid="cap-costs" style={{ fontSize: '11px', whiteSpace: 'nowrap' }}>+2.5/s{mineCap !== null ? ` · Mine ${mineCap}` : ''}{fireCaps.length > 0 ? ` · Fire ${fireCaps.join('+')}` : ''}</span>
       </div>
     </div>
   );
@@ -2238,6 +2255,7 @@ const ASSETS_MANIFEST: Record<string, string> = {
   player_ship: 'assets/images/player_ship.png',
   player_ship_tern: 'assets/images/player_ship_tern.png',
   player_ship_skirmisher: 'assets/images/player_ship_skirmisher.png',
+  player_ship_halberd: 'assets/images/player_ship_halberd.png',
   space_station: 'assets/images/space_station.png',
   station_interior_bg: 'assets/images/station_interior_bg.png',
   vael_interior_bg: 'assets/images/vael_interior_bg.png',
@@ -2535,7 +2553,7 @@ const HullThumbnail = React.memo(({
   const imgSrc = assetSrc;
 
   const accentColor =
-    hullId === 'skirmisher' ? '#FF5A5F' : hullId === 'tern' ? '#FFB547' : (hullId === 'lattice' || hullId === 'gantry') ? '#FFD166' : '#2EC4B6';
+    hullId === 'halberd' ? '#FF7A45' : hullId === 'skirmisher' ? '#FF5A5F' : hullId === 'tern' ? '#FFB547' : (hullId === 'lattice' || hullId === 'gantry') ? '#FFD166' : '#2EC4B6';
 
   return (
     <div
@@ -2614,7 +2632,7 @@ const HullThumbnail = React.memo(({
               />
               <circle cx="40" cy="18" r="3" fill="#2EC4B6" />
             </g>
-          ) : hullId === 'skirmisher' ? (
+          ) : hullId === 'skirmisher' || hullId === 'halberd' ? (
             <g transform="translate(16, 14)">
               <polygon
                 points="54,18 34,4 12,8 2,12 8,18 2,24 12,28 34,32"
@@ -5410,6 +5428,37 @@ export default function App() {
     const stats = fittedWeapon().stats;
     return {...stats, cycleSec: weaponCycleAt(stats.cycleSec ?? 3, skillsRef.current.chargeControl || 0)};
   };
+  // Every fitted weapon as the fire loop uses it (4.6.1 step 2): its cycle after Charge
+  // Control, its range, and its Cap a shot after Gunship Piloting on a Gunship
+  // (content/hulls.ts shotCapOn). The Cap checks, the fire tooltip, the Cap line and the
+  // target list's reach read this list, not only the first weapon.
+  const fittedWeaponList = () =>
+    fittedWeapons(fittingRef.current.fitted).map(({slot, def}) => ({
+      slot,
+      def,
+      cycleSec: weaponCycleAt(def.stats.cycleSec ?? 3, skillsRef.current.chargeControl || 0),
+      rangeKm: def.stats.rangeKm ?? 8,
+      capPerShot: shotCapOn(activeHullRef.current, def.stats.capPerCycle ?? 8, skillsRef.current),
+    }));
+  // Fire is refused for Cap only when no fitted weapon could pay its shot.
+  const cheapestShotCap = () => {
+    const list = fittedWeaponList();
+    return list.length > 0 ? Math.min(...list.map((w) => w.capPerShot)) : shotCapOn(activeHullRef.current, weaponStats().capPerCycle ?? 8, skillsRef.current);
+  };
+  // What the fire toggle's floating text calls the fitted weapons: the one weapon's name,
+  // or WEAPONS when two are fitted, so a Gunship's text does not name only the first.
+  const weaponsLabel = () => (fittedWeaponList().length > 1 ? 'WEAPONS' : fittedWeapon().name.toUpperCase());
+  // The fitted weapon that reaches furthest: a target past it is past every weapon.
+  const longestReachWeapon = () => {
+    const list = fittedWeaponList();
+    return list.length > 0 ? list.reduce((a, b) => (b.rangeKm > a.rangeKm ? b : a)) : null;
+  };
+  // The Fire button's tooltip: each fitted weapon's damage, cycle, range and Cap a shot.
+  const fireTooltipWeapons = () => {
+    const list = fittedWeaponList();
+    const rows = list.length > 0 ? list : [{def: fittedWeapon(), cycleSec: weaponStats().cycleSec ?? 3, rangeKm: weaponStats().rangeKm ?? 8, capPerShot: weaponStats().capPerCycle ?? 8}];
+    return rows.map((w) => `${w.def.name} (${w.def.stats.damage} dmg / ${w.cycleSec}s cycle, ${w.rangeKm} km, ${w.capPerShot} Cap)`).join(' + ');
+  };
   const boosterStats = () => {
     const boosters = fittingRef.current.fitted.flatMap((m) => (m && MODULES[m].stats.shieldHpPerSec !== undefined ? [MODULES[m].stats] : []));
     // Booster Efficiency (step 13) cuts the Cap per cycle, of one booster or all together.
@@ -6230,6 +6279,8 @@ export default function App() {
     // range this frame (content/weapons.ts fireWeapons). Not saved.
     weaponTimers: [] as number[],
     weaponInRange: [] as boolean[],
+    // The fit the timers belong to (content/weapons.ts weaponFitKey): a refit starts them over.
+    weaponFitKey: '',
     cannonActive: false,
     shieldBoosterActive: false,
     shieldBoosterTimer: 0,
@@ -6337,6 +6388,8 @@ export default function App() {
         vanceRoutineRef.current.timer = 0;
       },
       warpVisuals: () => ({...warpFxRef.current}),
+      // The floating texts over the ship now, oldest first (drawn on the canvas only).
+      floatingTexts: () => textsRef.current.map((t) => t.text),
       spaceZoom: () => ({
         zoom: spaceZoomRef.current,
         targetZoom: targetSpaceZoomRef.current,
@@ -6350,8 +6403,10 @@ export default function App() {
         setHudZoomLabel(lbl);
       },
       shipVisuals: () => ({
-        weaponAngle: shipFxRef.current.weaponAngle,
+        weaponAngle: shipFxRef.current.turrets[0]?.angle ?? 0,
         weaponId: getFittedWeaponId(fittingRef.current.fitted),
+        // One entry per weapon slot (4.6.1): its weapon (null when empty) and its turret's angle.
+        weapons: getFittedWeaponIds(activeHullRef.current, fittingRef.current.fitted).map((id, k) => ({id, angle: shipFxRef.current.turrets[k]?.angle ?? null})),
         utilityIds: getFittedUtilityIds(fittingRef.current.fitted),
         fittedLens: fittedLensRef.current,
         shieldRipples: shipFxRef.current.shieldRipples.length,
@@ -7142,6 +7197,17 @@ export default function App() {
 
   // Deploy 1 drone from player cargo hold
   const deployDrone = useCallback((type: 'extractDrone' | 'defenseDrone' | 'salvageDrone') => {
+    // The Halberd launches defense drones only, so it cannot mine (4.6.1 question 6).
+    if (!hullAllowsDrone(activeHullRef.current, type)) {
+      gameAudio.playErrorBuzz();
+      setToastNotice({
+        id: `toast_drone_hull_${Date.now()}`,
+        title: 'Not on this hull',
+        detail: `The ${HULL_DEFINITIONS.find((h) => h.id === activeHullRef.current)?.name ?? 'hull'} cannot launch the ${INGREDIENT_NAMES[type] || 'drone'}.`,
+        type: 'danger',
+      });
+      return;
+    }
     const maxBandwidth = getDroneBandwidth(activeHullRef.current);
     if (deployedDronesRef.current.length >= maxBandwidth) {
       gameAudio.playErrorBuzz();
@@ -8352,7 +8418,8 @@ export default function App() {
         ownedHullsRef.current = data.ownedHulls;
       }
       const loadedActiveHull = (typeof data.activeHull === 'string' ? data.activeHull : (typeof data.activeHullId === 'string' ? data.activeHullId : null));
-      if (loadedActiveHull && ['ferrier', 'tern', 'skirmisher', 'lattice', 'shade', 'gantry'].includes(loadedActiveHull)) {
+      // Any hull in the catalog (4.6.1 added the Halberd), not a fixed list of ids.
+      if (loadedActiveHull && HULL_DEFINITIONS.some((h) => h.id === loadedActiveHull)) {
         setActiveHull(loadedActiveHull as HullId);
         activeHullRef.current = loadedActiveHull as HullId;
       }
@@ -8430,14 +8497,10 @@ export default function App() {
         }
       }
       if (data.hullLayouts && typeof data.hullLayouts === 'object') {
-        const loadedLayouts = {
-          ferrier: { ...data.hullLayouts.ferrier },
-          tern: { ...data.hullLayouts.tern },
-          skirmisher: { ...data.hullLayouts.skirmisher },
-          lattice: { ...data.hullLayouts.lattice },
-          shade: { ...data.hullLayouts.shade },
-          gantry: { ...data.hullLayouts.gantry },
-        };
+        // Every hull in the catalog, so a Halberd's hardpoints (4.6.1) load like the others'.
+        const loadedLayouts: Record<string, Record<string, boolean>> = Object.fromEntries(
+          HULL_DEFINITIONS.map((h) => [h.id, {...data.hullLayouts[h.id]}]),
+        );
         setHullLayouts(loadedLayouts);
         hullLayoutsRef.current = loadedLayouts;
       }
@@ -8847,6 +8910,7 @@ export default function App() {
         miningTargetId: null,
         weaponTimers: [],
         weaponInRange: [],
+        weaponFitKey: '',
         cannonActive: false,
         shieldBoosterActive: false,
         shieldBoosterTimer: 0,
@@ -11953,7 +12017,7 @@ export default function App() {
       setActionCycleSecs((prev) => (prev.cannon === 0 ? prev : { ...prev, cannon: 0 }));
       setModuleCannonActive(false);
       gameAudio.playModuleActivate();
-      addFloatingText(`${fittedWeapon().name.toUpperCase()} DISENGAGED`, p.x, p.y - 25, '#94a3b8');
+      addFloatingText(`${weaponsLabel()} DISENGAGED`, p.x, p.y - 25, '#94a3b8');
       return;
     }
 
@@ -11996,10 +12060,11 @@ export default function App() {
         return;
       }
 
-      if (p.capacitor < (weaponStats().capPerCycle ?? 8)) {
+      const shotCap = cheapestShotCap();
+      if (p.capacitor < shotCap) {
         gameAudio.speak('insufficientCapacitor');
         gameAudio.playErrorBuzz();
-        addFloatingText(`Not enough capacitor (${weaponStats().capPerCycle ?? 8} Cap)`, p.x, p.y - 25, '#f59e0b');
+        addFloatingText(`Not enough capacitor (${shotCap} Cap)`, p.x, p.y - 25, '#f59e0b');
         return;
       }
 
@@ -12008,7 +12073,7 @@ export default function App() {
       p.weaponTimers.length = 0;
       setActionCycleSecs((prev) => (prev.cannon === 0 ? prev : { ...prev, cannon: 0 }));
       gameAudio.playModuleActivate();
-      addFloatingText(`${fittedWeapon().name.toUpperCase()} ARMED & CYCLING`, p.x, p.y - 25, '#00f0ff');
+      addFloatingText(`${weaponsLabel()} ARMED & CYCLING`, p.x, p.y - 25, '#00f0ff');
     } else {
       // Check if any aggressor in aggressorIdsRef (or nearby pirate frigate) is within 12.0 km of the player
       const now = Date.now();
@@ -14969,12 +15034,14 @@ export default function App() {
     });
   }, [getCargoItemQty, addCargoItemQty, setToastNotice]);
 
-  // Fits or unfits one module on the active hull, by catalog id (content/fitting.ts).
-  const toggleModuleFitting = (moduleId: ModuleId) => {
+  // Fits one module from the hangar, or with `fittedSlot` unfits the module in that slot
+  // (content/fitting.ts). By slot, so with two Light Cannons fitting the second from the
+  // hangar never unfits the first, and unfitting WEAPON 2 leaves WEAPON 1 (4.6.1 step 2).
+  const toggleModuleFitting = (moduleId: ModuleId, fittedSlot?: number) => {
     const cur = fittingRef.current;
     const hull = activeHullRef.current;
-    const isFitted = cur.fitted.includes(moduleId);
-    const next = isFitted ? unfitModule(cur, hull, moduleId) : fitModule(cur, hull, moduleId);
+    const isFitted = fittedSlot !== undefined;
+    const next = isFitted ? unfitSlot(cur, hull, fittedSlot) : fitModule(cur, hull, moduleId);
     if (!next) {
       gameAudio.playErrorBuzz();
       setToastNotice({
@@ -14993,7 +15060,7 @@ export default function App() {
     } else if (stats.shieldHpPerSec !== undefined && isFitted) {
       setModuleShieldActive(false);
       playerRef.current.shieldBoosterActive = false;
-    } else if (stats.damage !== undefined && isFitted) {
+    } else if (isWeapon(moduleId) && isFitted) {
       setModuleCannonActive(false);
       playerRef.current.cannonActive = false;
       setActionCycleSecs((prev) => (prev.cannon === 0 ? prev : { ...prev, cannon: 0 }));
@@ -15209,7 +15276,6 @@ export default function App() {
       }
 
       const oldHullId = activeHullRef.current;
-      const isWeapon = (m: ModuleId | null) => Boolean(m && MODULES[m].slot === 'weapon');
       const oldWeapon = fittingRef.current.fitted.find(isWeapon) ?? null;
 
       setActiveHull(hullId);
@@ -15414,13 +15480,15 @@ export default function App() {
     const items: Array<{
       type: 'fitted' | 'hangar' | 'lens_unfit' | 'lens_fit';
       moduleId?: ModuleId;
+      /** A fitted module's slot: two of one weapon are two items. */
+      slot?: number;
       lensType?: LensType;
       name: string;
     }> = [];
 
-    for (const id of fitting.fitted) {
-      if (id) items.push({type: 'fitted', moduleId: id, name: MODULES[id].name});
-    }
+    fitting.fitted.forEach((id, slot) => {
+      if (id) items.push({type: 'fitted', moduleId: id, slot, name: MODULES[id].name});
+    });
 
     if (fittedLensRef.current) {
       items.push({
@@ -17426,7 +17494,7 @@ export default function App() {
                 const item = fittingItems[fittingFocusIndexRef.current];
                 if (item.type === 'fitted' && item.moduleId) {
                   // Unfit ONLY the focused slot!
-                  toggleModuleFitting(item.moduleId); // it is fitted, so this unfits it
+                  toggleModuleFitting(item.moduleId, item.slot); // it is fitted: this unfits its own slot
                 } else if (item.type === 'hangar' && item.moduleId) {
                   toggleModuleFitting(item.moduleId);
                 } else if (item.type === 'lens_unfit') {
@@ -17444,7 +17512,7 @@ export default function App() {
               if (count > 0 && fittingFocusIndexRef.current >= 0 && fittingFocusIndexRef.current < count) {
                 const item = fittingItems[fittingFocusIndexRef.current];
                 if (item.type === 'fitted' && item.moduleId) {
-                  toggleModuleFitting(item.moduleId); // it is fitted, so this unfits it
+                  toggleModuleFitting(item.moduleId, item.slot); // it is fitted: this unfits its own slot
                   return;
                 }
                 if (item.type === 'lens_unfit') {
@@ -19932,6 +20000,7 @@ export default function App() {
         p.y,
         turnIn,
         Boolean(moduleShieldActive && fittedSlots.slot3ShieldBooster),
+        getWeaponMountWorldPositions(activeHullRef.current, p.x, p.y, p.heading, shipBaseWidth(activeHullRef.current), shipBaseWidth(activeHullRef.current) / SHIP_ASPECT),
       );
     }
 
@@ -19983,17 +20052,19 @@ export default function App() {
       if (isTargetHostile && activePirateTarget && activePirateTarget.isAlive) {
         const distanceKm = calcDistanceKm(p.x, p.y, activePirateTarget.x, activePirateTarget.y);
 
-        const weapons = fittedWeapons(fittingRef.current.fitted);
-        const chargeLvl = skillsRef.current.chargeControl || 0;
-        const cycles = weapons.map(({def}) => ({
-          cycleSec: weaponCycleAt(def.stats.cycleSec ?? 3, chargeLvl),
-          rangeKm: def.stats.rangeKm ?? 8,
-          capPerShot: def.stats.capPerCycle ?? 8,
-        }));
+        // Each weapon's cycle, range and Cap a shot (fittedWeaponList: Charge Control, and
+        // Gunship Piloting's cut on a Gunship).
+        const weapons = fittedWeaponList();
+        // Timers are kept by position in this list, so a changed fit starts them over.
+        const fitKey = weaponFitKey(weapons);
+        if (p.weaponFitKey !== fitKey) {
+          p.weaponTimers.length = 0;
+          p.weaponFitKey = fitKey;
+        }
         // A weapon out of range waits alone and resumes the moment the target is back in
         // its range (Requirement 3). Each shot below has paid its Cap; it returns false once
         // the target is dead, so no other weapon shoots it again (one kill per target).
-        const fire = fireWeapons(p, cycles, distanceKm, dt, (i) => {
+        const fire = fireWeapons(p, weapons, distanceKm, dt, (i) => {
           setShipCapacitor(Math.round(p.capacitor));
           const weapon = weapons[i].def.stats;
 
@@ -20003,9 +20074,11 @@ export default function App() {
           const effectiveDamage = Math.round((weapon.damage ?? 30) * (1 + 0.10 * gunneryLvl) * hullDamageMult(activeHullRef.current) * damageModuleMult());
 
           const activeHullNow = activeHullRef.current;
-          const fireShipW = activeHullNow === 'gantry' ? 96 : activeHullNow === 'lattice' ? 80 : 56;
-          const fireShipH = fireShipW / 1.75;
+          const fireShipW = shipBaseWidth(activeHullNow);
+          const fireShipH = fireShipW / SHIP_ASPECT;
           const fittedWepId = fittingRef.current.fitted[weapons[i].slot];
+          // The tracer starts at the muzzle of the weapon that fired, on its own mount (4.6.1).
+          const mount = weaponMountIndex(activeHullNow, weapons[i].slot);
           const wepPos = getWeaponTurretWorldPos(
             activeHullNow,
             p.x,
@@ -20013,11 +20086,12 @@ export default function App() {
             p.heading,
             fireShipW,
             fireShipH,
-            shipFxRef.current.weaponAngle,
+            shipFxRef.current.turrets[mount]?.angle ?? p.heading,
             fittedWepId,
             1,
+            mount,
           );
-          triggerWeaponFireFx(shipFxRef.current);
+          triggerWeaponFireFx(shipFxRef.current, mount);
           const prowX = wepPos.muzzleX;
           const prowY = wepPos.muzzleY;
 
@@ -23090,7 +23164,7 @@ export default function App() {
 
         if (fadeOpacity > 0.01) {
           const activeHullForBeam = activeHullRef.current;
-          const beamShipW = (activeHullForBeam === 'gantry' ? 96 : activeHullForBeam === 'lattice' ? 80 : 56) * screenFactor;
+          const beamShipW = shipBaseWidth(activeHullForBeam) * screenFactor;
           const hullMiningMountX = HULL_MOUNT_PROFILES[activeHullForBeam]?.miningMount.x ?? 0.06;
           const turretPos = getMiningTurretWorldPos(
             p.x,
@@ -23278,8 +23352,8 @@ export default function App() {
       ? ((src as any).naturalWidth / (src as any).naturalHeight)
       : (src && ((src as any).width / (src as any).height || (activeHullId === 'shade' ? 2.20 : 1.69))) || (activeHullId === 'shade' ? 2.20 : 1.69);
 
-    // For gantry: width = 96 * screenFactor; For lattice: width = 80 * screenFactor; For ferrier/shade/tern/skirmisher: width = 56 * screenFactor
-    const shipW = (activeHullId === 'gantry' ? 96 : activeHullId === 'lattice' ? 80 : 56) * screenFactor;
+    // utils/ship-visuals.ts shipBaseWidth: the Gantry 96, the Lattice Tender 80, every other hull 56, times screenFactor.
+    const shipW = shipBaseWidth(activeHullId) * screenFactor;
     const shipH = shipW / naturalAspect;
     const curShipLayout = hullLayoutsRef.current[activeHullId] || {};
     const nowRenderMs = performance.now();
@@ -23338,7 +23412,7 @@ export default function App() {
       ctx.lineJoin = 'round';
 
         // Outer hull geometry
-        ctx.fillStyle = activeHullId === 'skirmisher' ? '#4A2528' : activeHullId === 'tern' ? '#4A3B22' : activeHullId === 'lattice' ? '#223838' : activeHullId === 'shade' ? '#182C30' : '#3b424d';
+        ctx.fillStyle = activeHullId === 'skirmisher' || activeHullId === 'halberd' ? '#4A2528' : activeHullId === 'tern' ? '#4A3B22' : activeHullId === 'lattice' ? '#223838' : activeHullId === 'shade' ? '#182C30' : '#3b424d';
         ctx.beginPath();
         ctx.moveTo(shipW * 0.46, 0);
         ctx.quadraticCurveTo(shipW * 0.2, -shipH * 0.44, -shipW * 0.22, -shipH * 0.44);
@@ -23364,7 +23438,7 @@ export default function App() {
         ctx.fill();
         ctx.stroke();
 
-        ctx.strokeStyle = activeHullId === 'skirmisher' ? '#FF5A5F' : activeHullId === 'tern' ? '#FFB547' : activeHullId === 'lattice' ? '#FFD166' : '#2EC4B6';
+        ctx.strokeStyle = activeHullId === 'skirmisher' || activeHullId === 'halberd' ? '#FF5A5F' : activeHullId === 'tern' ? '#FFB547' : activeHullId === 'lattice' ? '#FFD166' : '#2EC4B6';
         ctx.lineWidth = 2.5 * screenFactor;
         ctx.beginPath();
         ctx.moveTo(shipW * 0.12, -shipH * 0.4);
@@ -27271,7 +27345,7 @@ export default function App() {
                     </div>
 
                     {/* Below bars: Capacitor section */}
-                    <CapacitorGauge playerRef={playerRef} fireCap={fittedWith(fitting.fitted, 'damage')?.stats.capPerCycle ?? null} />
+                    <CapacitorGauge playerRef={playerRef} mineCap={fittedWith(fitting.fitted, 'oreYield')?.stats.capPerCycle ?? null} fireCaps={fittedWeapons(fitting.fitted).map(({def}) => shotCapOn(activeHull, def.stats.capPerCycle ?? 8, skills))} />
 
                     {/* Below capacitor: Slim Cel Ink NOTICE meter */}
                     <NoticeBar
@@ -28637,9 +28711,10 @@ export default function App() {
                             const isTutorial = item.isTutorial;
                             const isHostile = item.category === 'HOSTILES';
                             const distText = item.category === 'LOCATIONS' && item.distKm <= 1.0 ? 'here' : formatDistance(item.distKm);
-                            // A hostile past the fitted weapon's reach shows its distance in amber (step 50:
-                            // the Skiff holds 9.5 km, past a Light Cannon's 8).
-                            const weaponReachKm = weaponStats().rangeKm ?? 8;
+                            // A hostile past every fitted weapon's reach shows its distance in amber (step 50:
+                            // the Skiff holds 9.5 km, past a Light Cannon's 8). With two weapons, the longer range (4.6.1).
+                            const reachWeapon = longestReachWeapon();
+                            const weaponReachKm = reachWeapon?.rangeKm ?? weaponStats().rangeKm ?? 8;
                             const beyondReach = isHostile && fittedSlots.slot4Cannon && item.distKm > weaponReachKm;
 
                             const isHovered = hoveredEntityId === item.id;
@@ -28929,7 +29004,7 @@ export default function App() {
                                 <span
                                   data-testid={isHostile ? `overview-distance-${item.id}` : undefined}
                                   data-beyond-reach={beyondReach ? 'true' : undefined}
-                                  title={beyondReach ? `Beyond your ${fittedWeapon().name}'s ${weaponReachKm} km range` : undefined}
+                                  title={beyondReach ? `Beyond your ${(reachWeapon?.def ?? fittedWeapon()).name}'s ${weaponReachKm} km range` : undefined}
                                   style={{
                                     fontFamily: "'JetBrains Mono', monospace",
                                     fontSize: '12px',
@@ -30101,7 +30176,8 @@ export default function App() {
                         key: id as ModuleId | 'probeLauncher',
                         name: mod.name,
                         statBadge: mod.statBadge,
-                        desc: mod.desc,
+                        // 4.6.1: weapons may be owned twice; say where the second one goes.
+                        desc: mod.slot === 'weapon' ? `${mod.desc} Own up to two: a Gunship fits both, a one-weapon hull keeps the second in the hangar.` : mod.desc,
                         price: mod.basePrice,
                         icon: assets[mod.icon]?.src || '',
                         isOwned: !canBuyMore(fitting, id),
@@ -31235,7 +31311,7 @@ export default function App() {
                     const moduleId = fitting.fitted[index] ?? null;
                     const interactiveItems = getFittingInteractiveItems();
                     const itemIdx = moduleId
-                      ? interactiveItems.findIndex((it) => it.type === 'fitted' && it.moduleId === moduleId)
+                      ? interactiveItems.findIndex((it) => it.type === 'fitted' && it.slot === index)
                       : -1;
                     const isFocused = itemIdx !== -1 && itemIdx === fittingFocusIndex;
 
@@ -31307,7 +31383,7 @@ export default function App() {
                             {mod.name}
                           </div>
                           <button
-                            onClick={() => toggleModuleFitting(moduleId)}
+                            onClick={() => toggleModuleFitting(moduleId, index)}
                             style={{
                               minWidth: '100px',
                               height: '28px',
@@ -31484,7 +31560,10 @@ export default function App() {
                               b.kind === 'slot' ? (
                                 <line
                                   key={`line_${b.index}`}
-                                  x1="320"
+                                  data-testid={`fitting-leader-${b.index}`}
+                                  // A weapon slot's line starts at its own mount on the 180 px ship (WEAPON 1 and 2
+                                  // on the Halberd: the same mounts the flight art uses); other slots at the centre.
+                                  x1={b.type === 'weapon' ? 320 + Math.round((HULL_MOUNT_PROFILES[activeHull]?.weaponMounts[weaponMountIndex(activeHull, b.index)]?.x ?? 0) * 180) : 320}
                                   y1="240"
                                   x2={b.x < 320 ? b.x + SLOT_TILE_W : b.x}
                                   y2={b.y + SLOT_TILE_H / 2}
@@ -32285,31 +32364,41 @@ export default function App() {
                                 </span>
                               </div>
 
-                              {/* Stat 7: Cannon */}
-                              <div style={statRowStyle} data-testid="ship-stat-cannon">
-                                <span style={statLabelStyle}>Cannon</span>
-                                <span style={statValueStyle}>
-                                  {(() => {
-                                    if (!fittedSlots.slot4Cannon) return 'None';
-                                    const gunneryLevel = skills.gunnery || 0;
-                                    const hullMult = hullDamageMult(activeHull);
-                                    const weapon = (fittedWith(fitting.fitted, 'damage') ?? MODULES.light_cannon).stats;
-                                    const baseDmg = weapon.damage ?? 30;
-                                    const totalDmg = Math.round(baseDmg * (1 + 0.1 * gunneryLevel) * hullMult * damageModuleMult(fitting.fitted));
-                                    const bonus = totalDmg - baseDmg;
-                                    return (
-                                      <span>
-                                        {totalDmg} dmg / {weaponCycleAt(weapon.cycleSec ?? 3, skills.chargeControl || 0)}s · {weapon.capPerCycle ?? 8} Cap
-                                        {bonus > 0 && (
-                                          <span style={{ color: '#8BD17C', fontSize: '12px', marginLeft: '4px' }}>
-                                            (+{bonus}{hullMult !== 1 ? ` +${Math.round((hullMult - 1) * 100)}%` : ''})
-                                          </span>
-                                        )}
+                              {/* Stat 7: one row per fitted weapon, labelled Weapon 1/2 on a hull with two (4.6.1) */}
+                              {(() => {
+                                const weapons = fittedWeapons(fitting.fitted);
+                                if (weapons.length === 0) {
+                                  return (
+                                    <div style={statRowStyle} data-testid="ship-stat-cannon">
+                                      <span style={statLabelStyle}>Cannon</span>
+                                      <span style={statValueStyle}>None</span>
+                                    </div>
+                                  );
+                                }
+                                const gunneryLevel = skills.gunnery || 0;
+                                const hullMult = hullDamageMult(activeHull);
+                                return weapons.map(({def}, k) => {
+                                  const weapon = def.stats;
+                                  const baseDmg = weapon.damage ?? 30;
+                                  const totalDmg = Math.round(baseDmg * (1 + 0.1 * gunneryLevel) * hullMult * damageModuleMult(fitting.fitted));
+                                  const bonus = totalDmg - baseDmg;
+                                  return (
+                                    <div key={k} style={statRowStyle} data-testid={k === 0 ? 'ship-stat-cannon' : `ship-stat-cannon-${k + 1}`}>
+                                      <span style={statLabelStyle}>{weapons.length > 1 ? `Weapon ${k + 1}` : 'Cannon'}</span>
+                                      <span style={statValueStyle}>
+                                        <span>
+                                          {totalDmg} dmg / {weaponCycleAt(weapon.cycleSec ?? 3, skills.chargeControl || 0)}s · {shotCapOn(activeHull, weapon.capPerCycle ?? 8, skills)} Cap
+                                          {bonus > 0 && (
+                                            <span style={{ color: '#8BD17C', fontSize: '12px', marginLeft: '4px' }}>
+                                              (+{bonus}{hullMult !== 1 ? ` +${Math.round((hullMult - 1) * 100)}%` : ''})
+                                            </span>
+                                          )}
+                                        </span>
                                       </span>
-                                    );
-                                  })()}
-                                </span>
-                              </div>
+                                    </div>
+                                  );
+                                });
+                              })()}
 
                               {/* Stat 8: Capacitor */}
                               <div style={statRowStyle}>
@@ -32827,7 +32916,7 @@ export default function App() {
                   const hullRenderWidth = 280;
                   const hullAspect =
                     curActiveDef.id === 'tern' ? (874 / 495) :
-                    curActiveDef.id === 'skirmisher' ? (875 / 471) :
+                    (curActiveDef.id === 'skirmisher' || curActiveDef.id === 'halberd') ? (875 / 471) :
                     (curActiveDef.id === 'lattice' || curActiveDef.id === 'gantry') ? (971 / 617) :
                     curActiveDef.id === 'shade' ? (977 / 445) :
                     (801 / 475);
@@ -34062,6 +34151,25 @@ export default function App() {
                                       whiteSpace: 'nowrap',
                                     }}>
                                     {hull.slots} slots
+                                  </div>
+                                  {/* One mark per slot, from SLOT_LAYOUTS: the Halberd's two weapons and no mining slot show here (4.6.1). */}
+                                  <div data-testid={`hangar-slots-${hull.id}`} style={{ display: 'flex', gap: '3px', marginTop: '3px' }}>
+                                    {layoutOf(hull.id).map((t, i) => (
+                                      <span
+                                        key={i}
+                                        data-slot-type={t}
+                                        title={SLOT_TYPE_LABELS[t]}
+                                        style={{
+                                          width: '9px',
+                                          height: '9px',
+                                          boxSizing: 'border-box',
+                                          border: '1.5px solid #0A0E1A',
+                                          borderRadius: t === 'extraction' ? '50%' : '2px',
+                                          transform: t === 'weapon' ? 'rotate(45deg) scale(0.85)' : undefined,
+                                          background: ({extraction: '#2EC4B6', utility: '#FFB547', weapon: '#FF5A5F'} as const)[t],
+                                        }}
+                                      />
+                                    ))}
                                   </div>
                                 </div>
                               </div>
@@ -38183,7 +38291,7 @@ export default function App() {
         } else if (!hasHostileTarget) {
           fireReason = "no hostile";
         } else {
-          if (p.capacitor < (weaponStats().capPerCycle ?? 8) && !moduleCannonActive) {
+          if (p.capacitor < cheapestShotCap() && !moduleCannonActive) {
             fireReason = "low cap";
           }
         }
@@ -38604,7 +38712,7 @@ export default function App() {
                   toggleLightCannon();
                 }}
                 disabled={fireDisabled && !moduleCannonActive}
-                title={fireReason ?? `Fire [2] — ${fittedWeapon().name} (${weaponStats().damage} dmg / ${weaponStats().cycleSec}s cycle, ${weaponStats().rangeKm} km, ${weaponStats().capPerCycle} Cap)`}
+                title={fireReason ?? `Fire [2] — ${fireTooltipWeapons()}`}
                 style={{
                   ...actionBtnBaseStyle,
                   position: 'relative',
@@ -38637,10 +38745,17 @@ export default function App() {
                     ? `cycling ${Math.min(weaponStats().cycleSec ?? 3, Math.max(1, actionCycleSecs.cannon || 1))}/${weaponStats().cycleSec ?? 3}s`
                     : (fireReason ?? 'ready')}
                 </div>
-                <CycleProgressBar
-                  active={moduleCannonActive}
-                  getProgress={() => (playerRef.current.weaponTimers[0] ?? 0) / (weaponStats().cycleSec ?? 3)}
-                />
+                {/* One thin cycle bar per fitted weapon, stacked; a one-weapon hull looks as before (4.6.1). */}
+                {(fittedWeapons(fitting.fitted).length > 1 ? fittedWeaponList() : [null]).map((w, k, all) => (
+                  <CycleProgressBar
+                    key={k}
+                    active={moduleCannonActive}
+                    lane={k}
+                    lanes={all.length}
+                    testId="fire-cycle-bar"
+                    getProgress={() => (playerRef.current.weaponTimers[k] ?? 0) / (w?.cycleSec ?? weaponStats().cycleSec ?? 3)}
+                  />
+                ))}
               </button>
 
               {/* SEPARATOR 2 */}
@@ -43681,7 +43796,7 @@ export default function App() {
                       Jettison [X]: deploys a 120s floating Cargo Canister. Scoop [E] within 2.0 km to recover.
                     </div>
                     <div style={{color: '#4CC9F0'}}>
-                      Ship Hangar [6]: Buy and board Ferrier (Mining), Tern (Hauler 1,200 m³), Skirmisher (Combat +25% dmg), Shade Skiff (Stealth 3.0 km sig), Lattice Tender (900 m³), and Gantry Command (2,000 m³ flagship, 5 drones, craft only). Switching occurs docked; excess modules un-fit to hangar.
+                      Ship Hangar [6]: Buy and board Ferrier (Mining), Tern (Hauler 1,200 m³), Skirmisher (Combat +25% dmg), Shade Skiff (Stealth 3.0 km sig), Lattice Tender (900 m³), Gantry Command (2,000 m³ flagship, 5 drones, craft only), and Halberd (Gunship, two weapons, needs Gunship Piloting I). Switching occurs docked; excess modules un-fit to hangar.
                     </div>
                     <div style={{color: '#FF4D4D', fontWeight: 600}}>
                       Notice [N]: mining heat; at 100 raiders arrive.
