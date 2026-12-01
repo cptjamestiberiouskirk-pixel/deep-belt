@@ -23,7 +23,7 @@
 </div>
 
 <p align="center">
-  <img src="docs/demo.gif" alt="Deep Belt space mining gameplay in Belt Two" width="720" />
+  <img src="docs/hero-reel.webp" alt="Live Deep Belt gameplay reel: frequency-matched laser mining with Extraction Drones in Belt One, walking the Harrow Station concourse into Ship Fitting, and fighting a kiting Raider Skiff in the Halberd gunship in Vael" width="880" />
 </p>
 
 Deep Belt runs entirely in the browser with no backend, no external asset requests, and no win or lose state. You start docked at Harrow Station Alpha in a single mining frigate and expand at your own pace through ore extraction, station industry, ship fitting, combat, planetary colonies, player outposts, cross-system hauling, and three-stage Rift anomalies.
@@ -214,7 +214,7 @@ The game plays with keyboard and mouse, or touch, in landscape orientation.
 | `design/` | Game design document (`game_design_document.json`), roadmap and balance log (`content-tree.md`), and asset manifest |
 | `dev/` | Development scripts (`lessons.mjs`, `code-mode.ps1`) and pre-push git hook (`dev/hooks/pre-push`) |
 | `tests/` | 59 Playwright spec files (`571` tests), `fast-check` property invariants (`properties.spec.ts`), balance probes (`balance-probe.spec.ts`), and archived real save fixtures (`fixtures/saves/`) |
-| `docs/` | Icon, animated gameplay demo (`demo.gif`), and the four showcase screens shown above |
+| `docs/` | Icon, animated gameplay reel (`hero-reel.webp`), legacy clip (`demo.gif`), and the four showcase screens shown above |
 
 ---
 
