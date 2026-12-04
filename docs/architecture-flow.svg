@@ -1,0 +1,342 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 500" width="880" height="500" role="img" aria-labelledby="archTitle archDesc">
+  <title id="archTitle">Deep Belt Architecture: 60 FPS Fixed-Step Browser Sandbox and Sharded CI Pipeline</title>
+  <desc id="archDesc">Four-tier animated data-flow diagram showing index.html strict offline CSP, 12 pure content catalogs, and constants.ts feeding App.tsx 60 FPS fixed-step simulation loop, driving HTML5 Canvas visuals, React 19 HUD and 9 station terminals, Web Audio SFX and voice lines, validated v4-to-v5 localStorage saves, and window.__DEEP_BELT_PROBE__ into 5-shard Playwright CI and GitHub Pages.</desc>
+  <defs>
+    <linearGradient id="archBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#080F1D"/>
+      <stop offset="55%" stop-color="#0C172B"/>
+      <stop offset="100%" stop-color="#101E38"/>
+    </linearGradient>
+    <linearGradient id="cardGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#13223C"/>
+      <stop offset="100%" stop-color="#0A1222"/>
+    </linearGradient>
+    <linearGradient id="engineGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0F2942"/>
+      <stop offset="50%" stop-color="#11223B"/>
+      <stop offset="100%" stop-color="#0D2538"/>
+    </linearGradient>
+    <linearGradient id="busCyan" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="50%" stop-color="#2DD4BF"/>
+      <stop offset="100%" stop-color="#818CF8"/>
+    </linearGradient>
+    <pattern id="archGrid" width="24" height="24" patternUnits="userSpaceOnUse">
+      <path d="M 24 0 L 0 0 0 24" fill="none" stroke="#182844" stroke-width="0.7" opacity="0.55"/>
+    </pattern>
+    <filter id="pktGlow" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur stdDeviation="2.2" result="b"/>
+      <feMerge>
+        <feMergeNode in="b"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+
+  <style>
+    @keyframes dashFlow {
+      from { stroke-dashoffset: 28; }
+      to { stroke-dashoffset: 0; }
+    }
+    @keyframes livePulse {
+      0%, 100% { opacity: 0.5; }
+      50% { opacity: 1; }
+    }
+    @keyframes engineBreath {
+      0%, 100% { stroke-opacity: 0.72; }
+      50% { stroke-opacity: 1; }
+    }
+    @keyframes pktInLeft {
+      0%, 8% { transform: translate(0px, 0px); opacity: 0; }
+      12% { opacity: 1; }
+      38% { transform: translate(0px, 16px); opacity: 1; }
+      72% { transform: translate(128px, 16px); opacity: 1; }
+      92% { transform: translate(128px, 32px); opacity: 1; }
+      100% { transform: translate(128px, 32px); opacity: 0; }
+    }
+    @keyframes pktInMid {
+      0%, 10% { transform: translate(0px, 0px); opacity: 0; }
+      15% { opacity: 1; }
+      90% { transform: translate(0px, 32px); opacity: 1; }
+      100% { transform: translate(0px, 32px); opacity: 0; }
+    }
+    @keyframes pktInRight {
+      0%, 8% { transform: translate(0px, 0px); opacity: 0; }
+      12% { opacity: 1; }
+      38% { transform: translate(0px, 16px); opacity: 1; }
+      72% { transform: translate(-128px, 16px); opacity: 1; }
+      92% { transform: translate(-128px, 32px); opacity: 1; }
+      100% { transform: translate(-128px, 32px); opacity: 0; }
+    }
+    @keyframes pktDrop {
+      0%, 15% { transform: translateY(0px); opacity: 0; }
+      22% { opacity: 1; }
+      88% { transform: translateY(32px); opacity: 1; }
+      100% { transform: translateY(32px); opacity: 0; }
+    }
+    @keyframes pktSaveUp {
+      0%, 48% { transform: translateY(32px); opacity: 0; }
+      56% { opacity: 1; }
+      92% { transform: translateY(0px); opacity: 1; }
+      100% { transform: translateY(0px); opacity: 0; }
+    }
+    @keyframes pktDeploy {
+      0%, 20% { transform: translateX(0px); opacity: 0; }
+      28% { opacity: 1; }
+      88% { transform: translateX(38px); opacity: 1; }
+      100% { transform: translateX(38px); opacity: 0; }
+    }
+    @keyframes pktProp {
+      0%, 5% { transform: translateY(0px); opacity: 0; }
+      12% { opacity: 1; }
+      90% { transform: translateY(336px); opacity: 1; }
+      100% { transform: translateY(336px); opacity: 0; }
+    }
+
+    .flow-line { stroke-dasharray: 5 9; animation: dashFlow 1.8s linear infinite; }
+    .live-dot { animation: livePulse 2.2s ease-in-out infinite; }
+    .engine-card { animation: engineBreath 3.2s ease-in-out infinite; }
+    .p-in-l { animation: pktInLeft 3.4s ease-in-out infinite; }
+    .p-in-m { animation: pktInMid 3.4s ease-in-out -0.4s infinite; }
+    .p-in-r { animation: pktInRight 3.4s ease-in-out -0.8s infinite; }
+    .p-out-1 { animation: pktDrop 2.8s ease-in-out -0.2s infinite; }
+    .p-out-2 { animation: pktDrop 2.8s ease-in-out -0.7s infinite; }
+    .p-out-3 { animation: pktDrop 2.8s ease-in-out -1.2s infinite; }
+    .p-out-4 { animation: pktDrop 2.8s ease-in-out -1.7s infinite; }
+    .p-save-up { animation: pktSaveUp 2.8s ease-in-out -1.7s infinite; }
+    .p-out-5 { animation: pktDrop 2.8s ease-in-out -2.2s infinite; }
+    .p-ci-1 { animation: pktDrop 3.0s ease-in-out -0.6s infinite; }
+    .p-ci-2 { animation: pktDrop 3.0s ease-in-out -1.5s infinite; }
+    .p-prop { animation: pktProp 4.6s linear infinite; }
+    .p-deploy { animation: pktDeploy 2.4s ease-in-out infinite; }
+
+    @media (prefers-reduced-motion: reduce) {
+      .flow-line, .live-dot, .engine-card,
+      .p-in-l, .p-in-m, .p-in-r,
+      .p-out-1, .p-out-2, .p-out-3, .p-out-4, .p-save-up, .p-out-5,
+      .p-ci-1, .p-ci-2, .p-prop, .p-deploy {
+        animation: none !important;
+      }
+      .p-in-l, .p-in-m, .p-in-r,
+      .p-out-1, .p-out-2, .p-out-3, .p-out-4, .p-save-up, .p-out-5,
+      .p-ci-1, .p-ci-2, .p-prop, .p-deploy {
+        opacity: 0 !important;
+      }
+    }
+  </style>
+
+  <!-- Outer Blueprint Frame -->
+  <rect x="2" y="2" width="876" height="496" rx="14" fill="url(#archBg)" stroke="#24385B" stroke-width="2"/>
+  <rect x="4" y="44" width="872" height="452" rx="12" fill="url(#archGrid)"/>
+
+  <!-- Top Telemetry Header -->
+  <rect x="3" y="3" width="874" height="40" rx="13" fill="#070D19"/>
+  <line x1="3" y1="43" x2="877" y2="43" stroke="#1E2F4D" stroke-width="1.5"/>
+  <circle class="live-dot" cx="22" cy="23" r="4.2" fill="#2DD4BF"/>
+  <circle cx="37" cy="23" r="4.2" fill="#38BDF8"/>
+  <circle cx="52" cy="23" r="4.2" fill="#F59E0B"/>
+  <text x="70" y="27" fill="#E2E8F0" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.2" font-weight="700" letter-spacing="0.9">DEEP BELT ARCHITECTURE // 60 FPS FIXED-STEP SANDBOX &amp; SHARDED CI</text>
+  <rect x="688" y="12" width="174" height="22" rx="11" fill="#0F223D" stroke="#0284C7" stroke-width="1"/>
+  <text x="775" y="26.5" text-anchor="middle" fill="#7DD3FC" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10" font-weight="700">TS 7.0 · REACT 19 · VITE 8.3</text>
+
+  <!-- ==================== TIER 1: INPUTS & PURE CATALOGS ==================== -->
+  <!-- Card 1 (Left): content/ Pure Catalogs (routes straight to Left Gutter CI Bypass + Engine) -->
+  <g transform="translate(28, 56)">
+    <rect width="260" height="88" rx="10" fill="url(#cardGrad)" stroke="#4F46E5" stroke-width="1.4"/>
+    <rect width="260" height="4" rx="2" fill="#818CF8"/>
+    <rect x="12" y="12" width="88" height="18" rx="4" fill="#1E1B4B" stroke="#4338CA" stroke-width="1"/>
+    <text x="56" y="24.5" text-anchor="middle" fill="#C7D2FE" font-family="ui-monospace, Consolas, monospace" font-size="9.5" font-weight="700">12 MODULES</text>
+    <text x="248" y="24.5" text-anchor="end" fill="#A5B4FC" font-family="ui-monospace, Consolas, monospace" font-size="9.5">pure TS</text>
+    <text x="12" y="45" fill="#F8FAFC" font-family="Segoe UI, -apple-system, sans-serif" font-size="13" font-weight="700">content/ Pure Catalogs</text>
+    <text x="12" y="63" fill="#CBD5E1" font-family="ui-monospace, Consolas, monospace" font-size="10">hulls, modules, skills, lenses, fitting</text>
+    <text x="12" y="78" fill="#94A3B8" font-family="ui-monospace, Consolas, monospace" font-size="10">weapons, flight, hostiles, inventory</text>
+  </g>
+
+  <!-- Card 2 (Center): index.html + index.tsx -->
+  <g transform="translate(310, 56)">
+    <rect width="260" height="88" rx="10" fill="url(#cardGrad)" stroke="#0284C7" stroke-width="1.4"/>
+    <rect width="260" height="4" rx="2" fill="#38BDF8"/>
+    <rect x="12" y="12" width="82" height="18" rx="4" fill="#0C2A44" stroke="#0369A1" stroke-width="1"/>
+    <text x="53" y="24.5" text-anchor="middle" fill="#7DD3FC" font-family="ui-monospace, Consolas, monospace" font-size="9.5" font-weight="700">HOST &amp; CSP</text>
+    <text x="248" y="24.5" text-anchor="end" fill="#64748B" font-family="ui-monospace, Consolas, monospace" font-size="9.5">index.tsx</text>
+    <text x="12" y="45" fill="#F8FAFC" font-family="Segoe UI, -apple-system, sans-serif" font-size="13" font-weight="700">index.html (Strict Offline CSP)</text>
+    <text x="12" y="63" fill="#94A3B8" font-family="ui-monospace, Consolas, monospace" font-size="10">default-src 'self' · no-referrer</text>
+    <text x="12" y="78" fill="#67E8F9" font-family="ui-monospace, Consolas, monospace" font-size="10">Local @fontsource · 0 external reqs</text>
+  </g>
+
+  <!-- Card 3: constants.ts -->
+  <g transform="translate(592, 56)">
+    <rect width="260" height="88" rx="10" fill="url(#cardGrad)" stroke="#D97706" stroke-width="1.4"/>
+    <rect width="260" height="4" rx="2" fill="#F59E0B"/>
+    <rect x="12" y="12" width="96" height="18" rx="4" fill="#3B2106" stroke="#B45309" stroke-width="1"/>
+    <text x="60" y="24.5" text-anchor="middle" fill="#FDE68A" font-family="ui-monospace, Consolas, monospace" font-size="9.5" font-weight="700">TUNING &amp; MAP</text>
+    <text x="248" y="24.5" text-anchor="end" fill="#FBBF24" font-family="ui-monospace, Consolas, monospace" font-size="9.5">shared</text>
+    <text x="12" y="45" fill="#F8FAFC" font-family="Segoe UI, -apple-system, sans-serif" font-size="13" font-weight="700">constants.ts</text>
+    <text x="12" y="63" fill="#CBD5E1" font-family="ui-monospace, Consolas, monospace" font-size="10">CONFIG, 14 Recipes, 4 Planets</text>
+    <text x="12" y="78" fill="#FDE68A" font-family="ui-monospace, Consolas, monospace" font-size="10">POIs, Outposts, 3 Rift Stages</text>
+  </g>
+
+  <!-- Connectors: Tier 1 -> Central Engine -->
+  <path d="M 158 144 L 158 160 L 286 160 L 286 176" fill="none" stroke="#312E81" stroke-width="2"/>
+  <path class="flow-line" d="M 158 144 L 158 160 L 286 160 L 286 176" fill="none" stroke="#818CF8" stroke-width="1.6"/>
+  <polygon points="282,172 286,179 290,172" fill="#818CF8"/>
+  <circle class="p-in-l" cx="158" cy="144" r="3.5" fill="#C7D2FE" filter="url(#pktGlow)"/>
+
+  <line x1="440" y1="144" x2="440" y2="176" stroke="#1E3A5F" stroke-width="2"/>
+  <line class="flow-line" x1="440" y1="144" x2="440" y2="176" stroke="#38BDF8" stroke-width="1.6"/>
+  <polygon points="436,172 440,179 444,172" fill="#38BDF8"/>
+  <circle class="p-in-m" cx="440" cy="144" r="3.5" fill="#7DD3FC" filter="url(#pktGlow)"/>
+
+  <path d="M 722 144 L 722 160 L 594 160 L 594 176" fill="none" stroke="#78350F" stroke-width="2"/>
+  <path class="flow-line" d="M 722 144 L 722 160 L 594 160 L 594 176" fill="none" stroke="#F59E0B" stroke-width="1.6"/>
+  <polygon points="590,172 594,179 598,172" fill="#F59E0B"/>
+  <circle class="p-in-r" cx="722" cy="144" r="3.5" fill="#FDE68A" filter="url(#pktGlow)"/>
+
+  <!-- Left Gutter Bypass: content/ Pure Catalogs (x=28) -> GitHub Actions CI (property tests) -->
+  <path d="M 28 106 L 13 106 L 13 452 L 26 452" fill="none" stroke="#312E81" stroke-width="1.8"/>
+  <path class="flow-line" d="M 28 106 L 13 106 L 13 452 L 26 452" fill="none" stroke="#818CF8" stroke-width="1.5"/>
+  <polygon points="22,448 29,452 22,456" fill="#818CF8"/>
+  <circle class="p-prop" cx="13" cy="112" r="3.3" fill="#A5B4FC" filter="url(#pktGlow)"/>
+
+  <!-- ==================== TIER 2: 60 FPS FIXED-STEP ENGINE ==================== -->
+  <g transform="translate(116, 178)">
+    <rect class="engine-card" width="648" height="72" rx="12" fill="url(#engineGrad)" stroke="#2DD4BF" stroke-width="2"/>
+    <rect x="16" y="13" width="102" height="20" rx="5" fill="#083330" stroke="#0D9488" stroke-width="1"/>
+    <text x="67" y="26.5" text-anchor="middle" fill="#99F6E4" font-family="ui-monospace, Consolas, monospace" font-size="10" font-weight="700">CORE ENGINE</text>
+    <text x="130" y="28" fill="#F8FAFC" font-family="Segoe UI, -apple-system, sans-serif" font-size="14.5" font-weight="800">App.tsx: 60 FPS Fixed-Step Simulation Loop (maxSubSteps: 5)</text>
+    <text x="16" y="53" fill="#BAE6FD" font-family="ui-monospace, Consolas, monospace" font-size="10.4">Flight &amp; Orbit Physics · Frequency Mining · Dual-Mount Weapons &amp; Standoff AI · Colony Grids · Cinder Rift</text>
+  </g>
+
+  <!-- Distribution Bus: Engine -> 5 Runtime Subsystems -->
+  <line x1="104" y1="264" x2="776" y2="264" stroke="#1E3A5F" stroke-width="2"/>
+  <line class="flow-line" x1="104" y1="264" x2="776" y2="264" stroke="url(#busCyan)" stroke-width="1.6"/>
+  <line x1="440" y1="250" x2="440" y2="264" stroke="#2DD4BF" stroke-width="2.2"/>
+
+  <!-- 5 Drop Connectors (x = 104, 272, 440, 608, 776) -->
+  <!-- 1: Canvas -->
+  <line x1="104" y1="264" x2="104" y2="284" stroke="#0284C7" stroke-width="1.8"/>
+  <polygon points="100,280 104,287 108,280" fill="#38BDF8"/>
+  <circle class="p-out-1" cx="104" cy="254" r="3.3" fill="#38BDF8" filter="url(#pktGlow)"/>
+
+  <!-- 2: React HUD -->
+  <line x1="272" y1="264" x2="272" y2="284" stroke="#D97706" stroke-width="1.8"/>
+  <polygon points="268,280 272,287 276,280" fill="#F59E0B"/>
+  <circle class="p-out-2" cx="272" cy="254" r="3.3" fill="#FBBF24" filter="url(#pktGlow)"/>
+
+  <!-- 3: Web Audio -->
+  <line x1="440" y1="264" x2="440" y2="284" stroke="#7C3AED" stroke-width="1.8"/>
+  <polygon points="436,280 440,287 444,280" fill="#A78BFA"/>
+  <circle class="p-out-3" cx="440" cy="254" r="3.3" fill="#C4B5FD" filter="url(#pktGlow)"/>
+
+  <!-- 4: Bidirectional localStorage (save down & validated load up) -->
+  <line x1="602" y1="250" x2="602" y2="284" stroke="#059669" stroke-width="1.8"/>
+  <polygon points="598,280 602,287 606,280" fill="#34D399"/>
+  <line x1="614" y1="254" x2="614" y2="286" stroke="#10B981" stroke-width="1.8" stroke-dasharray="3 3"/>
+  <polygon points="610,256 614,249 618,256" fill="#6EE7B7"/>
+  <circle class="p-out-4" cx="602" cy="254" r="3.3" fill="#34D399" filter="url(#pktGlow)"/>
+  <circle class="p-save-up" cx="614" cy="254" r="3.3" fill="#A7F3D0" filter="url(#pktGlow)"/>
+
+  <!-- 5: Window Probe -->
+  <line x1="776" y1="264" x2="776" y2="284" stroke="#E11D48" stroke-width="1.8"/>
+  <polygon points="772,280 776,287 780,280" fill="#FB7185"/>
+  <circle class="p-out-5" cx="776" cy="254" r="3.3" fill="#FDA4AF" filter="url(#pktGlow)"/>
+
+  <!-- ==================== TIER 3: RUNTIME OUTPUTS & PERSISTENCE ==================== -->
+  <!-- Sub-card 1: HTML5 Canvas -->
+  <g transform="translate(26, 288)">
+    <rect width="156" height="102" rx="9" fill="url(#cardGrad)" stroke="#0284C7" stroke-width="1.4"/>
+    <rect width="156" height="4" rx="2" fill="#38BDF8"/>
+    <text x="10" y="21" fill="#7DD3FC" font-family="ui-monospace, Consolas, monospace" font-size="9.2" font-weight="700">CANVAS 2D</text>
+    <text x="10" y="38" fill="#F8FAFC" font-family="Segoe UI, -apple-system, sans-serif" font-size="12.5" font-weight="700">HTML5 Canvas</text>
+    <rect x="8" y="46" width="140" height="48" rx="5" fill="#070E1B" stroke="#1B2E4B" stroke-width="1"/>
+    <text x="14" y="60" fill="#BAE6FD" font-family="ui-monospace, Consolas, monospace" font-size="9.5">SpriteRenderer.ts</text>
+    <text x="14" y="73" fill="#CBD5E1" font-family="ui-monospace, Consolas, monospace" font-size="9.5">ship &amp; mining visuals</text>
+    <text x="14" y="86" fill="#94A3B8" font-family="ui-monospace, Consolas, monospace" font-size="9.5">warp-visuals.ts</text>
+  </g>
+
+  <!-- Sub-card 2: React 19 HUD -->
+  <g transform="translate(194, 288)">
+    <rect width="156" height="102" rx="9" fill="url(#cardGrad)" stroke="#D97706" stroke-width="1.4"/>
+    <rect width="156" height="4" rx="2" fill="#F59E0B"/>
+    <text x="10" y="21" fill="#FDE68A" font-family="ui-monospace, Consolas, monospace" font-size="9.2" font-weight="700">UI OVERLAYS</text>
+    <text x="10" y="38" fill="#F8FAFC" font-family="Segoe UI, -apple-system, sans-serif" font-size="12.5" font-weight="700">React 19 HUD</text>
+    <rect x="8" y="46" width="140" height="48" rx="5" fill="#070E1B" stroke="#1B2E4B" stroke-width="1"/>
+    <text x="14" y="60" fill="#FDE68A" font-family="ui-monospace, Consolas, monospace" font-size="9.5">9 Station Terminals</text>
+    <text x="14" y="73" fill="#CBD5E1" font-family="ui-monospace, Consolas, monospace" font-size="9.5">CargoHoldPanel.tsx</text>
+    <text x="14" y="86" fill="#94A3B8" font-family="ui-monospace, Consolas, monospace" font-size="9.5">MarketPanel.tsx</text>
+  </g>
+
+  <!-- Sub-card 3: Web Audio API -->
+  <g transform="translate(362, 288)">
+    <rect width="156" height="102" rx="9" fill="url(#cardGrad)" stroke="#7C3AED" stroke-width="1.4"/>
+    <rect width="156" height="4" rx="2" fill="#A78BFA"/>
+    <text x="10" y="21" fill="#DDD6FE" font-family="ui-monospace, Consolas, monospace" font-size="9.2" font-weight="700">LAYERED AUDIO</text>
+    <text x="10" y="38" fill="#F8FAFC" font-family="Segoe UI, -apple-system, sans-serif" font-size="12.5" font-weight="700">Web Audio API</text>
+    <rect x="8" y="46" width="140" height="48" rx="5" fill="#070E1B" stroke="#1B2E4B" stroke-width="1"/>
+    <text x="14" y="60" fill="#DDD6FE" font-family="ui-monospace, Consolas, monospace" font-size="9.5">sound-effects.ts</text>
+    <text x="14" y="73" fill="#CBD5E1" font-family="ui-monospace, Consolas, monospace" font-size="9.5">51 WAV SFX cues</text>
+    <text x="14" y="86" fill="#94A3B8" font-family="ui-monospace, Consolas, monospace" font-size="9.5">76 MP3 Voices</text>
+  </g>
+
+  <!-- Sub-card 4: localStorage v5 -->
+  <g transform="translate(530, 288)">
+    <rect width="156" height="102" rx="9" fill="url(#cardGrad)" stroke="#059669" stroke-width="1.4"/>
+    <rect width="156" height="4" rx="2" fill="#34D399"/>
+    <text x="10" y="21" fill="#A7F3D0" font-family="ui-monospace, Consolas, monospace" font-size="9.2" font-weight="700">SAVE &lt;-&gt; LOAD</text>
+    <text x="10" y="38" fill="#F8FAFC" font-family="Segoe UI, -apple-system, sans-serif" font-size="12.5" font-weight="700">localStorage</text>
+    <rect x="8" y="46" width="140" height="48" rx="5" fill="#070E1B" stroke="#1B2E4B" stroke-width="1"/>
+    <text x="14" y="60" fill="#6EE7B7" font-family="ui-monospace, Consolas, monospace" font-size="9.3">deep_belt_session_v5</text>
+    <text x="14" y="73" fill="#CBD5E1" font-family="ui-monospace, Consolas, monospace" font-size="9.5">v4 -&gt; v5 validated</text>
+    <text x="14" y="86" fill="#94A3B8" font-family="ui-monospace, Consolas, monospace" font-size="9.5">parseFitting() guard</text>
+  </g>
+
+  <!-- Sub-card 5: Read-Only Probe -->
+  <g transform="translate(698, 288)">
+    <rect width="156" height="102" rx="9" fill="url(#cardGrad)" stroke="#E11D48" stroke-width="1.4"/>
+    <rect width="156" height="4" rx="2" fill="#FB7185"/>
+    <text x="10" y="21" fill="#FECDD3" font-family="ui-monospace, Consolas, monospace" font-size="9.2" font-weight="700">TELEMETRY</text>
+    <text x="10" y="38" fill="#F8FAFC" font-family="Segoe UI, -apple-system, sans-serif" font-size="12.5" font-weight="700">Browser Probe</text>
+    <rect x="8" y="46" width="140" height="48" rx="5" fill="#070E1B" stroke="#1B2E4B" stroke-width="1"/>
+    <text x="13" y="60" fill="#FDA4AF" font-family="ui-monospace, Consolas, monospace" font-size="9.0">window.__DEEP_BELT_</text>
+    <text x="13" y="73" fill="#FDA4AF" font-family="ui-monospace, Consolas, monospace" font-size="9.0">PROBE__ (read-only)</text>
+    <text x="13" y="86" fill="#94A3B8" font-family="ui-monospace, Consolas, monospace" font-size="9.5">Playwright assertions</text>
+  </g>
+
+  <!-- Connectors: localStorage & Probe -> GitHub Actions CI -->
+  <line x1="560" y1="390" x2="560" y2="418" stroke="#059669" stroke-width="1.8"/>
+  <polygon points="556,414 560,421 564,414" fill="#34D399"/>
+  <circle class="p-ci-1" cx="560" cy="390" r="3.2" fill="#6EE7B7" filter="url(#pktGlow)"/>
+
+  <path d="M 776 390 L 776 404 L 586 404 L 586 418" fill="none" stroke="#E11D48" stroke-width="1.8"/>
+  <path class="flow-line" d="M 776 390 L 776 404 L 586 404 L 586 418" fill="none" stroke="#FB7185" stroke-width="1.5"/>
+  <polygon points="582,414 586,421 590,414" fill="#FB7185"/>
+  <circle class="p-ci-2" cx="776" cy="390" r="3.2" fill="#FDA4AF" filter="url(#pktGlow)"/>
+
+  <!-- ==================== TIER 4: CI VERIFICATION & PAGES DEPLOY ==================== -->
+  <!-- GitHub Actions CI Card -->
+  <g transform="translate(28, 420)">
+    <rect width="582" height="64" rx="10" fill="url(#cardGrad)" stroke="#4F46E5" stroke-width="1.6"/>
+    <rect width="582" height="4" rx="2" fill="#818CF8"/>
+    <rect x="12" y="12" width="76" height="18" rx="4" fill="#1E1B4B" stroke="#4338CA" stroke-width="1"/>
+    <text x="50" y="24.5" text-anchor="middle" fill="#C7D2FE" font-family="ui-monospace, Consolas, monospace" font-size="9.5" font-weight="700">CI GATES</text>
+    <text x="98" y="25.5" fill="#F8FAFC" font-family="Segoe UI, -apple-system, sans-serif" font-size="13" font-weight="700">GitHub Actions CI (Sharded Chromium Suite)</text>
+    <text x="12" y="49" fill="#A7F3D0" font-family="ui-monospace, Consolas, monospace" font-size="10.2">tsc · oxlint · vite build · 8 fast-check suites · 5-shard Playwright: 408 CI / 571 defined</text>
+  </g>
+
+  <!-- Connector CI -> GitHub Pages -->
+  <line x1="610" y1="452" x2="648" y2="452" stroke="#0D9488" stroke-width="2.2"/>
+  <line class="flow-line" x1="610" y1="452" x2="648" y2="452" stroke="#2DD4BF" stroke-width="1.8"/>
+  <polygon points="643,447 651,452 643,457" fill="#2DD4BF"/>
+  <circle class="p-deploy" cx="612" cy="452" r="3.8" fill="#5EEAD4" filter="url(#pktGlow)"/>
+  <text x="629" y="443" text-anchor="middle" fill="#6EE7B7" font-family="ui-monospace, Consolas, monospace" font-size="8.8" font-weight="700">GREEN</text>
+
+  <!-- GitHub Pages Static Bundle Card -->
+  <g transform="translate(652, 420)">
+    <rect width="202" height="64" rx="10" fill="url(#cardGrad)" stroke="#0D9488" stroke-width="1.6"/>
+    <rect width="202" height="4" rx="2" fill="#2DD4BF"/>
+    <rect x="12" y="12" width="68" height="18" rx="4" fill="#083330" stroke="#0F766E" stroke-width="1"/>
+    <text x="46" y="24.5" text-anchor="middle" fill="#99F6E4" font-family="ui-monospace, Consolas, monospace" font-size="9.5" font-weight="700">LIVE WEB</text>
+    <text x="88" y="25.5" fill="#F8FAFC" font-family="Segoe UI, -apple-system, sans-serif" font-size="12.5" font-weight="700">GitHub Pages</text>
+    <text x="12" y="49" fill="#7DD3FC" font-family="ui-monospace, Consolas, monospace" font-size="10">Static Bundle (dist/ relative ./)</text>
+  </g>
+</svg>

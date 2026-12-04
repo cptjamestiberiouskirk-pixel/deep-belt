@@ -7,14 +7,14 @@
 **A self-contained 2D browser space mining, fitting, and industrial sandbox. Undock in the Ferrier mining frigate, tune lasers to asteroid frequencies, build up a fleet of 7 flyable hulls across Harrow and Vael, and run timed expeditions into the Cinder Rift.**
 
 [![CI](https://github.com/cptjamestiberiouskirk-pixel/deep-belt/actions/workflows/ci.yml/badge.svg)](https://github.com/cptjamestiberiouskirk-pixel/deep-belt/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![TypeScript](https://img.shields.io/badge/TypeScript-7.0-3178C6?logo=typescript&logoColor=white)](tsconfig.json)
-[![Vite](https://img.shields.io/badge/Vite-8.3-646CFF?logo=vite&logoColor=white)](vite.config.ts)
-[![Platform](https://img.shields.io/badge/Platform-Browser%20%7C%20Self--Contained-06B6D4)](#technical-notes)
+[![License: MIT](docs/badges/license-mit.svg)](LICENSE)
+[![TypeScript 7.0](docs/badges/typescript-7.0.svg)](tsconfig.json)
+[![Vite 8.3](docs/badges/vite-8.3.svg)](vite.config.ts)
+[![Platform: Browser | Self-Contained](docs/badges/platform-browser.svg)](#technical-notes)
 
 <br />
 
-[![Play Live in Browser](https://img.shields.io/badge/%E2%96%B6%EF%B8%8F%20Play%20Live%20in%20Browser-Launch%20Deep%20Belt-22d3ee?style=for-the-badge&labelColor=0f172a)](https://cptjamestiberiouskirk-pixel.github.io/deep-belt/)
+[![Play Live in Browser](docs/badges/cta-play-live.svg)](https://cptjamestiberiouskirk-pixel.github.io/deep-belt/)
 
 <br />
 
@@ -35,8 +35,8 @@ Deep Belt runs entirely in the browser with no backend, no external asset reques
 ### 1. Laser Frequency Mining, Crystal Lenses & Drones
 
 <div align="center">
-  <img src="docs/screen-1-mining-and-tuning.png" alt="Live Belt One laser frequency mining with Miner MK3, Silicate Lens, Extraction Drones, and Exotic Ore Compression modal" width="880" />
-  <p><em>Live Belt One extraction with a matched laser frequency, Miner MK3, active Extraction Drones, and the 10-to-1 Exotic Ore Compression panel.</em></p>
+  <img src="docs/screen-1-mining-and-tuning.webp" alt="Animated Belt One laser frequency mining reel with Miner MK3, Silicate Lens, orbiting Extraction Drones, and live Exotic Ore Compression" width="880" />
+  <p><em>Live Belt One extraction with a matched laser frequency, Miner MK3, orbiting Extraction Drones, and the 10-to-1 Exotic Ore Compression panel.</em></p>
 </div>
 
 - **Frequency tuning and thermal limits:** Every asteroid broadcasts an integer frequency (`1`, `2`, or `3`) shown as `FREQ <laser> / <rock>` in the Target panel. Match your mining laser frequency with `[` and `]` before cycling (`1`, max range `8.0 km`, `12 Cap` per cycle). Mining off-frequency overheats the laser into a cooling lockout and strains the asteroid until it shatters, destroying any Extraction Drones tethered to it.
@@ -51,7 +51,7 @@ Deep Belt runs entirely in the browser with no backend, no external asset reques
 ### 2. Harrow Station Corridor & 9 Interactive Terminals
 
 <div align="center">
-  <img src="docs/screen-2-station-and-fitting.png" alt="Harrow Station walkable corridor with Officer Vance next to live captures of Ship Fitting, Skills Matrix, and Fabricator terminals" width="880" />
+  <img src="docs/screen-2-station-and-fitting.webp" alt="Animated Harrow Station concourse walk past Officer Vance into live Ship Fitting, Skills Matrix, and Fabricator terminals" width="880" />
   <p><em>Walk the cel-shaded concourse with A/D or open any of the 9 station terminals directly by hotkey.</em></p>
 </div>
 
@@ -81,7 +81,7 @@ Docking at Harrow Station Alpha or Vael Station repairs shields, armor, and hull
 ### 3. Hostile Skiff Combat, 7 Flyable Hulls & Wreck Salvage
 
 <div align="center">
-  <img src="docs/screen-3-combat-and-hulls.png" alt="Halberd Gunship firing dual Lance Drivers at the kiting Raider Skiff in Vael, plus the 7-hull Hangar catalog and post-kill Wreck salvage" width="880" />
+  <img src="docs/screen-3-combat-and-hulls.webp" alt="Animated Vael combat reel with the Halberd gunship firing dual recoiling Lance Drivers at the kiting Raider Skiff, 7-hull Hangar showcase, and post-kill Wreck salvage" width="880" />
   <p><em>A Halberd gunship engaging Vael's kiting Raider Skiff with dual Lance Drivers, plus the 7-hull Hangar catalog and post-kill wreck salvage.</em></p>
 </div>
 
@@ -107,7 +107,7 @@ Docking at Harrow Station Alpha or Vael Station repairs shields, armor, and hull
 ### 4. Frontier Progression & Self-Contained Engineering
 
 <div align="center">
-  <img src="docs/screen-4-frontier-and-engineering.png" alt="Live captures of Player Outpost Hardpoints, Harrow Outer Jump Gate, and The Cinder Rift Stage 1 paired with CSP, save migration, fast-check, and Playwright CI engineering cards" width="880" />
+  <img src="docs/screen-4-frontier-and-engineering.webp" alt="Animated frontier and engineering reel showing Player Outpost Hardpoints, Harrow Outer Jump Gate, and The Cinder Rift Stage 1 pulse sweep with CSP, save migration, fast-check, and Playwright CI verification telemetry" width="880" />
   <p><em>Player outposts, the Jump Gate to Vael, and the three-stage Cinder Rift, with offline CSP, save migrations, and 408 browser tests in CI (571 defined with opt-in probes).</em></p>
 </div>
 
@@ -123,32 +123,9 @@ Docking at Harrow Station Alpha or Vael Station repairs shields, armor, and hull
 
 ## Architecture
 
-```mermaid
-flowchart TD
-    Entry["index.html (strict offline CSP) + index.tsx"]
-    Loop["App.tsx: 60 FPS fixed-step simulation loop (flight, mining, combat, colonies, Rift)"]
-    Catalogs["content/: pure catalogs & rules (hulls, modules, skills, lenses, fitting, weapons, flight, hostiles, inventory)"]
-    Config["constants.ts: CONFIG tuning, recipes, planets, POIs, Rift stages"]
-    Canvas["HTML5 Canvas: SpriteRenderer.ts + utils/ship-visuals.ts, mining-visuals.ts, warp-visuals.ts"]
-    HUD["React 19 HUD & 9 Station Terminals + CargoHoldPanel.tsx + MarketPanel.tsx"]
-    Audio["Web Audio: utils/sound-effects.ts (51 WAV SFX cues + 76 MP3 voice lines)"]
-    Save[("localStorage: deep_belt_session_v5 (migrated from v4 via fromLegacy & parseFitting)")]
-    Probe["window.__DEEP_BELT_PROBE__ (read-only telemetry for Playwright verification)"]
-    CI["GitHub Actions CI: tsc, oxlint, vite build, fast-check properties, 5-shard Playwright Chromium (408 CI tests; 571 defined)"]
-    Pages["GitHub Pages static deploy (dist/ with relative ./ paths)"]
-
-    Entry --> Loop
-    Catalogs --> Loop
-    Config --> Loop
-    Loop --> Canvas
-    Loop --> HUD
-    Loop --> Audio
-    Loop <-->|"autosave & validated load"| Save
-    Loop --> Probe
-    Probe --> CI
-    Catalogs -->|"property tests"| CI
-    CI -->|"main green"| Pages
-```
+<p align="center">
+  <img src="docs/architecture-flow.svg" width="880" alt="Animated Deep Belt architecture diagram: pure content/ catalogs, index.html strict offline CSP, and constants.ts feed App.tsx's 60 FPS fixed-step simulation loop, driving HTML5 Canvas visuals, React 19 HUD and 9 station terminals, Web Audio SFX and voice lines, validated v4-to-v5 localStorage saves, and window.__DEEP_BELT_PROBE__ into 5-shard Playwright CI and GitHub Pages" />
+</p>
 
 - **Simulation and pure catalogs:** `App.tsx` runs the `60 FPS` fixed-step game loop (`maxSubSteps: 5`), canvas coordination, React 19 terminal overlays, and autosave timer. Gameplay rules and balance tables live in `content/` (`fitting.ts`, `hulls.ts`, `modules.ts`, `skills.ts`, `skill-cards.ts`, `lenses.ts`, `weapons.ts`, `flight.ts`, `hostiles.ts` with `standoffTurn()` and `steerHeading()`, `inventory.ts`, `market.ts`, `dialogue-audio.ts`) and `constants.ts`, so the browser build and the Node-side `fast-check` property tests read the same files.
 - **Rendering and layered audio:** `SpriteRenderer.ts` drives fixed-cell (`512x512`) station corridor character animations (`captain`, `vance`, `osk`, `lin`) with clamped delta time (`<= 0.05s`). `utils/ship-visuals.ts`, `utils/mining-visuals.ts`, and `utils/warp-visuals.ts` draw per-hull engine plumes, recoiling turrets (including the Halberd's dual mounts), directional shield ripples, mining laser pulses, tractoring ore chunks, and warp-tunnel star streaks. `utils/sound-effects.ts` decodes and layers 51 local WAV cues (`assets/audio/effects/`) plus 13 ship-computer and 63 spoken character/coach lines (`assets/audio/voice/`).
@@ -214,7 +191,7 @@ The game plays with keyboard and mouse, or touch, in landscape orientation.
 | `design/` | Game design document (`game_design_document.json`), roadmap and balance log (`content-tree.md`), and asset manifest |
 | `dev/` | Development scripts (`lessons.mjs`, `code-mode.ps1`) and pre-push git hook (`dev/hooks/pre-push`) |
 | `tests/` | 59 Playwright spec files (`571` tests), `fast-check` property invariants (`properties.spec.ts`), balance probes (`balance-probe.spec.ts`), and archived real save fixtures (`fixtures/saves/`) |
-| `docs/` | Icon, animated gameplay reel (`hero-reel.webp`), legacy clip (`demo.gif`), and the four showcase screens shown above |
+| `docs/` | Animated header icon (`icon.svg`), local SVG badges (`badges/`), live gameplay hero reel (`hero-reel.webp`), four animated WebP feature screens (`screen-1..4-*.webp`), animated architecture diagram (`architecture-flow.svg`), and legacy preview assets |
 
 ---
 

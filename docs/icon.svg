@@ -1,4 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="96" height="96" role="img" aria-label="Deep Belt space mining icon">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="96" height="96" role="img" aria-label="Deep Belt animated space mining icon">
+  <title>Deep Belt space mining icon</title>
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0%" stop-color="#070b14"/>
@@ -23,42 +24,118 @@
     </filter>
   </defs>
 
+  <style>
+    @keyframes ringSpin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    @keyframes beamHalo {
+      0%, 100% { opacity: 0.28; stroke-width: 5.8; }
+      50% { opacity: 0.56; stroke-width: 8.2; }
+    }
+    @keyframes beamDash {
+      from { stroke-dashoffset: 18; }
+      to { stroke-dashoffset: 0; }
+    }
+    @keyframes flarePulse {
+      0%, 100% { transform: scale(0.88); opacity: 0.85; }
+      50% { transform: scale(1.18); opacity: 1; }
+    }
+    @keyframes veinGlow {
+      0%, 100% { opacity: 0.72; }
+      50% { opacity: 1; }
+    }
+    @keyframes rockDrift {
+      0%, 100% { transform: translate(88px, 38px) rotate(0deg); }
+      50% { transform: translate(88px, 36.5px) rotate(2.2deg); }
+    }
+    @keyframes chunkTractor {
+      0% { transform: translate(0px, 0px) scale(1.05); opacity: 0; }
+      15% { opacity: 1; }
+      85% { opacity: 0.95; }
+      100% { transform: translate(-24px, 30px) scale(0.65); opacity: 0; }
+    }
+    @keyframes thrusterPulse {
+      0%, 100% { opacity: 0.68; transform: scaleX(0.88); }
+      50% { opacity: 1; transform: scaleX(1.16); }
+    }
+    @keyframes starTwinkle {
+      0%, 100% { opacity: 0.45; }
+      50% { opacity: 0.95; }
+    }
+
+    .scan-ring { transform-origin: 64px 64px; animation: ringSpin 22s linear infinite; }
+    .rock-group { animation: rockDrift 5.4s ease-in-out infinite; }
+    .vein-seam { animation: veinGlow 2.8s ease-in-out infinite; }
+    .beam-halo { animation: beamHalo 1.9s ease-in-out infinite; }
+    .beam-stream { stroke-dasharray: 5 4; animation: beamDash 0.9s linear infinite; }
+    .impact-flare { transform-origin: 77px 43px; animation: flarePulse 1.5s ease-in-out infinite; }
+    .chunk-1 { animation: chunkTractor 2.4s linear infinite; }
+    .chunk-2 { animation: chunkTractor 2.4s linear -0.8s infinite; }
+    .chunk-3 { animation: chunkTractor 2.4s linear -1.6s infinite; }
+    .thruster { transform-origin: -20px 0px; animation: thrusterPulse 1.3s ease-in-out infinite; }
+    .star-a { animation: starTwinkle 3.2s ease-in-out infinite; }
+    .star-b { animation: starTwinkle 3.8s ease-in-out -1.5s infinite; }
+    .chunk-static { display: none; }
+
+    @media (prefers-reduced-motion: reduce) {
+      .scan-ring, .rock-group, .vein-seam, .beam-halo, .beam-stream,
+      .impact-flare, .chunk-1, .chunk-2, .chunk-3, .thruster, .star-a, .star-b {
+        animation: none !important;
+      }
+      .chunk-1, .chunk-2, .chunk-3 { opacity: 0 !important; }
+      .chunk-static { display: inline !important; }
+    }
+  </style>
+
   <!-- Outer badge -->
   <rect x="4" y="4" width="120" height="120" rx="26" fill="url(#bg)" stroke="#1e293b" stroke-width="2.5"/>
   <rect x="8" y="8" width="112" height="112" rx="22" fill="none" stroke="#22d3ee" stroke-opacity="0.22" stroke-width="1"/>
 
+  <!-- Subtle rotating orbital telemetry ring -->
+  <circle class="scan-ring" cx="64" cy="64" r="49" fill="none" stroke="#22d3ee" stroke-opacity="0.18" stroke-width="1.1" stroke-dasharray="14 10 4 10"/>
+
   <!-- Starfield -->
-  <circle cx="24" cy="28" r="1.3" fill="#cbd5e1" opacity="0.8"/>
+  <circle class="star-a" cx="24" cy="28" r="1.3" fill="#cbd5e1" opacity="0.8"/>
   <circle cx="46" cy="20" r="1" fill="#94a3b8" opacity="0.6"/>
-  <circle cx="19" cy="58" r="1.1" fill="#67e8f9" opacity="0.7"/>
-  <circle cx="104" cy="82" r="1.4" fill="#cbd5e1" opacity="0.75"/>
-  <circle cx="88" cy="104" r="1" fill="#fbbf24" opacity="0.65"/>
+  <circle class="star-b" cx="19" cy="58" r="1.1" fill="#67e8f9" opacity="0.7"/>
+  <circle class="star-a" cx="104" cy="82" r="1.4" fill="#cbd5e1" opacity="0.75"/>
+  <circle class="star-b" cx="88" cy="104" r="1" fill="#fbbf24" opacity="0.65"/>
   <circle cx="62" cy="98" r="1.1" fill="#94a3b8" opacity="0.55"/>
 
   <!-- Asteroid with aurite veins (top-right) -->
-  <g transform="translate(88, 38)">
+  <g class="rock-group" transform="translate(88, 38)">
+    <circle cx="0" cy="0" r="26" fill="none" stroke="#fbbf24" stroke-opacity="0.24" stroke-width="1" stroke-dasharray="5 5"/>
     <polygon points="-20,-10 -8,-22 11,-20 22,-8 19,10 6,21 -12,18 -23,5" fill="#334155" stroke="#1e293b" stroke-width="2.5" stroke-linejoin="round"/>
     <polygon points="-8,-22 11,-20 16,-7 -2,-4 -15,-8" fill="#475569"/>
     <polygon points="19,10 6,21 -12,18 -4,4 14,1" fill="#1e293b" opacity="0.55"/>
     <!-- Glowing aurite ore seams -->
-    <path d="M-8,-6 L3,-12 L10,-4 M-11,4 L-1,2 L5,11" fill="none" stroke="#fbbf24" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" filter="url(#glow)"/>
-    <circle cx="-11" cy="5" r="3" fill="#fef08a" filter="url(#glow)"/>
+    <path class="vein-seam" d="M-8,-6 L3,-12 L10,-4 M-11,4 L-1,2 L5,11" fill="none" stroke="#fbbf24" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" filter="url(#glow)"/>
+    <circle class="vein-seam" cx="-11" cy="5" r="3" fill="#fef08a" filter="url(#glow)"/>
   </g>
 
   <!-- Mining laser beam & tractoring ore chunks -->
   <g filter="url(#glow)">
-    <line x1="52" y1="74" x2="77" y2="43" stroke="#06b6d4" stroke-width="6.5" stroke-linecap="round" opacity="0.38"/>
-    <line x1="52" y1="74" x2="77" y2="43" stroke="url(#beam)" stroke-width="2.8" stroke-linecap="round"/>
-    <circle cx="77" cy="43" r="4.5" fill="#fef08a"/>
-    <circle cx="69" cy="53" r="2" fill="#fbbf24"/>
-    <circle cx="61" cy="63" r="1.8" fill="#67e8f9"/>
+    <line class="beam-halo" x1="52" y1="74" x2="77" y2="43" stroke="#06b6d4" stroke-width="6.5" stroke-linecap="round" opacity="0.38"/>
+    <line x1="52" y1="74" x2="77" y2="43" stroke="url(#beam)" stroke-width="2.6" stroke-linecap="round"/>
+    <line class="beam-stream" x1="52" y1="74" x2="77" y2="43" stroke="#fef08a" stroke-width="1.8" stroke-linecap="round" opacity="0.85"/>
+    <circle class="impact-flare" cx="77" cy="43" r="4.5" fill="#fef08a"/>
+    <!-- Animated tractoring chunks -->
+    <circle class="chunk-1" cx="76" cy="44" r="2.2" fill="#fbbf24"/>
+    <circle class="chunk-2" cx="76" cy="44" r="1.9" fill="#67e8f9"/>
+    <circle class="chunk-3" cx="76" cy="44" r="2.0" fill="#fef08a"/>
+    <!-- Reduced-motion fallback chunks -->
+    <circle class="chunk-static" cx="69" cy="53" r="2" fill="#fbbf24"/>
+    <circle class="chunk-static" cx="61" cy="63" r="1.8" fill="#67e8f9"/>
   </g>
 
   <!-- Ferrier mining frigate (angled toward asteroid) -->
   <g transform="translate(40, 88) rotate(-51)">
     <!-- Twin engine plumes -->
-    <ellipse cx="-24" cy="-8" rx="7" ry="3" fill="#38bdf8" opacity="0.85" filter="url(#glow)"/>
-    <ellipse cx="-24" cy="8" rx="7" ry="3" fill="#38bdf8" opacity="0.85" filter="url(#glow)"/>
+    <g class="thruster">
+      <ellipse cx="-24" cy="-8" rx="7.5" ry="3.1" fill="#38bdf8" opacity="0.88" filter="url(#glow)"/>
+      <ellipse cx="-24" cy="8" rx="7.5" ry="3.1" fill="#38bdf8" opacity="0.88" filter="url(#glow)"/>
+    </g>
     <!-- Engine pods -->
     <rect x="-20" y="-13" width="18" height="9" rx="3" fill="#334155" stroke="#0f172a" stroke-width="2"/>
     <rect x="-20" y="4" width="18" height="9" rx="3" fill="#334155" stroke="#0f172a" stroke-width="2"/>
