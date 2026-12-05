@@ -6370,13 +6370,13 @@ export default function App() {
       // Where each of the other hostiles is and which way it points (step 52's flight probe).
       ashPirate: () => {
         const q = ashPirateRef.current;
-        return {isAlive: q.isAlive, x: q.x, y: q.y, heading: q.heading, speed: Math.hypot(q.vx, q.vy)};
+        return {isAlive: q.isAlive, shield: q.shield, armor: q.armor, hull: q.hull, x: q.x, y: q.y, heading: q.heading, speed: Math.hypot(q.vx, q.vy)};
       },
       riftCorsair: () => {
         const q = riftPirateRef.current;
         return {isAlive: q.isAlive, x: q.x, y: q.y, heading: q.heading, speed: Math.hypot(q.vx, q.vy)};
       },
-      riftGuardians: () => riftGuardiansRef.current.filter((g) => g.isAlive).map((g) => ({name: g.name, kind: g.kind, x: g.x, y: g.y, heading: g.heading, speed: Math.hypot(g.vx, g.vy)})),
+      riftGuardians: () => riftGuardiansRef.current.filter((g) => g.isAlive).map((g) => ({name: g.name, kind: g.kind, shield: g.shield, armor: g.armor, hull: g.hull, x: g.x, y: g.y, heading: g.heading, speed: Math.hypot(g.vx, g.vy)})),
       corridor: () => ({
         ...lastRenderedCorridorRef.current,
         idleTime: corridorIdleTimeRef.current,
@@ -6406,7 +6406,7 @@ export default function App() {
         weaponAngle: shipFxRef.current.turrets[0]?.angle ?? 0,
         weaponId: getFittedWeaponId(fittingRef.current.fitted),
         // One entry per weapon slot (4.6.1): its weapon (null when empty) and its turret's angle.
-        weapons: getFittedWeaponIds(activeHullRef.current, fittingRef.current.fitted).map((id, k) => ({id, angle: shipFxRef.current.turrets[k]?.angle ?? null})),
+        weapons: getFittedWeaponIds(activeHullRef.current, fittingRef.current.fitted).map((id, k) => ({id, angle: shipFxRef.current.turrets[k]?.angle ?? null, shotCount: shipFxRef.current.turrets[k]?.shotCount ?? 0})),
         utilityIds: getFittedUtilityIds(fittingRef.current.fitted),
         fittedLens: fittedLensRef.current,
         shieldRipples: shipFxRef.current.shieldRipples.length,

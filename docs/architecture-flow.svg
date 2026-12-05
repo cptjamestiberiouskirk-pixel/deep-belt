@@ -320,7 +320,7 @@
     <rect x="12" y="12" width="76" height="18" rx="4" fill="#1E1B4B" stroke="#4338CA" stroke-width="1"/>
     <text x="50" y="24.5" text-anchor="middle" fill="#C7D2FE" font-family="ui-monospace, Consolas, monospace" font-size="9.5" font-weight="700">CI GATES</text>
     <text x="98" y="25.5" fill="#F8FAFC" font-family="Segoe UI, -apple-system, sans-serif" font-size="13" font-weight="700">GitHub Actions CI (Sharded Chromium Suite)</text>
-    <text x="12" y="49" fill="#A7F3D0" font-family="ui-monospace, Consolas, monospace" font-size="10.2">tsc · oxlint · vite build · 8 fast-check suites · 5-shard Playwright: 408 CI / 571 defined</text>
+    <text x="12" y="49" fill="#A7F3D0" font-family="ui-monospace, Consolas, monospace" font-size="10.2">tsc · oxlint · vite build · 8 fast-check suites · 5-shard Playwright: 408 CI / 667 defined</text>
   </g>
 
   <!-- Connector CI -> GitHub Pages -->

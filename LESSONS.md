@@ -13,6 +13,20 @@ Format, checked by `node dev/lessons.mjs --check`. A field's text may go on over
 - Status: open | promoted to PLAYBOOK "<section>" | closed: <why the rule no longer holds>
 ```
 
+## 2026-12-04: A pirate kill probe missed the bounty toast after the wallet had been credited
+- What went wrong: the Vael pilot finished its combat window but the post-fight assertion never saw the bounty banner. The failure snapshot showed the wreck and wallet at 500,600 after starting at 500,000.
+- Why: a toast is transient. Starting to look for it after the frame recorder finishes can miss a kill the game already recorded.
+- Rule going forward: confirm a pirate kill with the target's death and the exact wallet increase. Confirm a guardian kill with its id in the Rift run's done list.
+- Evidence: E:/DevTemp/deep-belt-step3-01a243ce/pilot2-error.md and pilot2.log.
+- Status: open
+
+## 2026-12-04: The Codex sandbox looked for Chromium in an empty per-command cache
+- What went wrong: Playwright built and served the game, then failed in browserType.launch before the first pilot fight.
+- Why: the sandbox resolved LocalAppData to a per-command package directory. The matching Chromium headless shell was already installed in the Windows user's ms-playwright cache.
+- Rule going forward: when launch reports a missing executable, compare its revision with playwright-core/browsers.json and the installed user cache. Set PLAYWRIGHT_BROWSERS_PATH to the matching cache for the run.
+- Evidence: Step 3 pilot, E:/DevTemp/deep-belt-step3-01a243ce/pilot-error.md, revision 1255.
+- Status: open
+
 ## 2026-11-29: The lessons gate never saw long Lessons checked lines and let the first of two calls through
 - What went wrong: in one session no "Lessons checked:" line reached the transcript, so the gate could not see it, while a Write of .github/CODEOWNERS before any such line got past the gate unchecked.
 - Why: Claude Code left out of the session .jsonl every mid-turn text block longer than about 200 characters (the longest kept was 180, the shortest dropped about 230; text that ends a turn is kept at any length). And the first tool call of a message holding several calls runs its PreToolUse hook before that call's record is on disk, so lessons-gate.mjs (0.4.0) waits its 300 ms (POLL_FOR), finds no record and lets the call through at line 1618.
