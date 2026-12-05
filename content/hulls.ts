@@ -183,7 +183,7 @@ export const HULL_DEFINITIONS: HullDefinition[] = [
     perkText: 'Drone bandwidth 5. 2,000 m³ hold.',
   },
   {
-    // 4.6.1: two weapon slots and no mining slot. Numbers are the design's proposals until the tuning step measures them.
+    // 4.6.1: two weapon slots and no mining slot. Price and Cap measured against the Skirmisher in design/content-tree.md, step 3.
     id: 'halberd',
     name: 'Halberd',
     hullClass: 'Gunship',

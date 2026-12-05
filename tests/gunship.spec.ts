@@ -14,7 +14,7 @@ import {enterGame, expectClean, flyTo, openWithSave, readSave, RICH, settle, tar
 const halberd = () => HULL_DEFINITIONS.find((h) => h.id === 'halberd')!;
 
 test('catalog: the Halberd is a Gunship with two weapon slots and no mining slot, behind Gunship Piloting I', () => {
-  // Numbers are the design's proposals until the tuning step measures them (rule 5).
+  // The 4.6.1 step 3 fights retained the proposed price and Cap (design/content-tree.md).
   expect(halberd()).toMatchObject({name: 'Halberd', hullClass: 'Gunship', cost: 6000, cargo: 250, baseCargo: 250, cap: 140, baseCap: 140, shield: 150, armor: 110, hull: 90, slots: 4, requires: {skill: 'gunshipPiloting', level: 1}});
   // No damage perk: its gain is the second weapon. Bought at the Hangar, not built.
   expect(halberd().weaponDamageMult).toBeUndefined();
@@ -259,6 +259,9 @@ test('flight: the Halberd fires both Light Cannons in one volley at the Belt Two
     requestAnimationFrame(step);
   }));
   expect(volley.hp).toBe(78);
+  const counts = await page.evaluate(() => (window as any).__DEEP_BELT_PROBE__.shipVisuals().weapons.map((w: {shotCount: number}) => w.shotCount) as number[]);
+  expect(counts[0]).toBeGreaterThan(0);
+  expect(counts[1]).toBe(counts[0]);
   expect(volley.cap).toBeGreaterThan(11.5);
   expect(volley.cap).toBeLessThanOrEqual(12);
   const [a, b] = await weapons(page);

@@ -1,3 +1,4 @@
+import {registerGunshipFights} from './gunship-balance';
 import {appendFileSync, mkdirSync} from 'node:fs';
 import {dirname} from 'node:path';
 import {expect, test, type Page} from '@playwright/test';
@@ -1403,3 +1404,5 @@ test('scan farm: rounds of a hit scan and an open, parked at the Data Cache spot
   const avg = rounds.reduce((a, b) => a + b, 0) / rounds.length;
   record({probe: 'scan farm', case: 'parked at the Data Cache, every scan hits', rounds, marksPerMinute: Math.round((600 / avg) * 60)});
 });
+
+registerGunshipFights(record);
