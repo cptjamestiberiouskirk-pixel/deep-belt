@@ -15,5 +15,13 @@
     "react/set-state-in-effect": "off",
     "no-unused-vars": ["error", {"caughtErrors": "none", "argsIgnorePattern": "^_", "varsIgnorePattern": "^_"}]
   },
+  "overrides": [
+    {
+      "files": ["dev/lessons.mjs"],
+      "rules": {
+        "no-unused-vars": ["error", {"caughtErrors": "none", "argsIgnorePattern": "^_", "varsIgnorePattern": "^_", "ignoreRestSiblings": true}]
+      }
+    }
+  ],
   "ignorePatterns": ["dist/**", "node_modules/**", "test-results/**", "playwright-report/**", ".adversarial-review/**", ".claude/**"]
 }
