@@ -140,6 +140,15 @@ test('hangar: untrained, the Halberd card costs 6,000, needs Gunship Piloting I,
   // Two weapon marks and no mining mark on the Halberd; every card from its own layout.
   expect(await marks('halberd')).toEqual(['utility', 'utility', 'weapon', 'weapon']);
   for (const h of HULL_DEFINITIONS) expect(await marks(h.id), h.id).toEqual(layoutOf(h.id));
+  for (const viewport of [{width: 800, height: 600}, {width: 1280, height: 800}]) {
+    await page.setViewportSize(viewport);
+    const buy = page.getByTestId('hangar-hull-skirmisher').getByRole('button', {name: /Buy/});
+    await expect(buy).toBeInViewport({ratio: 0.99});
+    await page.keyboard.press('ArrowUp');
+    await expect(card).toBeInViewport({ratio: 0.99});
+    await page.keyboard.press('ArrowDown');
+    await expect(page.getByTestId('hangar-hull-ferrier')).toBeInViewport({ratio: 0.99});
+  }
   await page.keyboard.press('Escape');
 
   // The market's description, shown on hover, says where a second weapon goes.
