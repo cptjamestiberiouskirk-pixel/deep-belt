@@ -223,6 +223,9 @@ test('fitting: at 800x600 the hangar list and Ship stats can be reached', async 
   // The last Ship stats row can be scrolled into view, inside the window.
   expect(await inView(page.getByText('Ship stats', {exact: true}))).toBe(true);
   expect(await inView(page.getByText('Capacitor', {exact: true}).last())).toBe(true);
+  await expect(page.getByText('switch tab ·', {exact: true}).locator('..')).toContainText('1–6');
+  await page.keyboard.press('6');
+  await expect(page.getByText(/^HANGAR$/).first()).toBeVisible();
   expectClean(problems);
 });
 

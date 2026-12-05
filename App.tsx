@@ -4427,6 +4427,11 @@ export default function App() {
   const [hangarFocusIndex, setHangarFocusIndex] = useState(0);
   const hangarFocusIndexRef = useRef(0);
   hangarFocusIndexRef.current = hangarFocusIndex;
+  const focusedHullCardRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    focusedHullCardRef.current?.scrollIntoView({block: 'nearest'});
+  }, [hangarFocusIndex, stationTab]);
 
   const updateHangarFocus = useCallback((next: number | ((prev: number) => number)) => {
     setHangarFocusIndex((prev) => {
@@ -26991,6 +26996,8 @@ export default function App() {
               initialOre?: number;
               shield?: number;
               maxShield?: number;
+              armor?: number;
+              maxArmor?: number;
               hull?: number;
               maxHull?: number;
               isLocked: boolean;
@@ -27034,6 +27041,8 @@ export default function App() {
                     distKm: calcDistanceKm(p.x, p.y, guardian.x, guardian.y),
                     shield: guardian.shield,
                     maxShield: guardian.maxShield,
+                    armor: guardian.armor,
+                    maxArmor: guardian.maxArmor,
                     hull: guardian.hull,
                     maxHull: guardian.maxHull,
                     isLocked: lockedTargetId === guardian.id,
@@ -27077,6 +27086,8 @@ export default function App() {
                     distKm: calcDistanceKm(p.x, p.y, ashPirateRef.current.x, ashPirateRef.current.y),
                     shield: ashPirateRef.current.shield,
                     maxShield: ashPirateRef.current.maxShield,
+                    armor: ashPirateRef.current.armor,
+                    maxArmor: ashPirateRef.current.maxArmor,
                     hull: ashPirateRef.current.hull,
                     maxHull: ashPirateRef.current.maxHull,
                     isLocked: lockedTargetId === ashPirateRef.current.id,
@@ -27091,6 +27102,8 @@ export default function App() {
                     distKm: calcDistanceKm(p.x, p.y, riftPirateRef.current.x, riftPirateRef.current.y),
                     shield: riftPirateRef.current.shield,
                     maxShield: riftPirateRef.current.maxShield,
+                    armor: riftPirateRef.current.armor,
+                    maxArmor: riftPirateRef.current.maxArmor,
                     hull: riftPirateRef.current.hull,
                     maxHull: riftPirateRef.current.maxHull,
                     isLocked: lockedTargetId === riftPirateRef.current.id,
@@ -27105,6 +27118,8 @@ export default function App() {
                     distKm: calcDistanceKm(p.x, p.y, pirate.x, pirate.y),
                     shield: pirate.shield,
                     maxShield: pirate.maxShield,
+                    armor: pirate.armor,
+                    maxArmor: pirate.maxArmor,
                     hull: pirate.hull,
                     maxHull: pirate.maxHull,
                     isLocked: lockedTargetId === pirate.id,
@@ -27119,6 +27134,8 @@ export default function App() {
                   distKm: calcDistanceKm(p.x, p.y, raiderObj.x, raiderObj.y),
                   shield: raiderObj.shield,
                   maxShield: raiderObj.maxShield,
+                  armor: raiderObj.armor,
+                  maxArmor: raiderObj.maxArmor,
                   hull: raiderObj.hull,
                   maxHull: raiderObj.maxHull,
                   isLocked: lockedTargetId === raiderObj.id,
@@ -27418,8 +27435,8 @@ export default function App() {
                           left: '16px',
                           top: !tutorialDone ? '432px' : '316px',
                           width: '260px',
-                          maxHeight: isAsteroid ? '244px' : !tutorialDone ? '160px' : undefined,
-                          height: isAsteroid ? 'auto' : !tutorialDone
+                          maxHeight: isAsteroid ? '244px' : !tutorialDone && !isPirate ? '160px' : undefined,
+                          height: isAsteroid || isPirate ? 'auto' : !tutorialDone
                             ? (effectiveTargetObj.type === 'Planet'
                                   ? '160px'
                                   : (effectiveTargetObj.type === 'Station' && effectiveTargetObj.distKm <= 2.0)
@@ -27735,46 +27752,26 @@ export default function App() {
                                 laserFreqRef={laserFreqRef}
                               />
                             </div>
-                          ) : effectiveTargetObj.type === 'Pirate' ? (
+                          ) : isPirate ? (
                             <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
-                              <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                                  <span style={{ fontFamily: "'Inter', sans-serif", fontWeight: 700, fontSize: '11px', color: '#4CC9F0' }}>
-                                    SHIELD
-                                  </span>
-                                  <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: '11px', fontWeight: 700, color: '#F6EED8' }}>
-                                    {Math.round(effectiveTargetObj.shield ?? 0)}/{effectiveTargetObj.maxShield ?? 100}
-                                  </span>
+                              {([
+                                ['SHIELD', effectiveTargetObj.shield, effectiveTargetObj.maxShield, '#4CC9F0'],
+                                ['ARMOR', effectiveTargetObj.armor, effectiveTargetObj.maxArmor, '#FFB547'],
+                                ['HULL', effectiveTargetObj.hull, effectiveTargetObj.maxHull, '#8BD17C'],
+                              ] as const).map(([label, current, maximum, color]) => (
+                                <div key={label} role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={maximum} aria-valuenow={current}
+                                  style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                    <span style={{ fontFamily: "'Inter', sans-serif", fontWeight: 700, fontSize: '11px', color }}>{label}</span>
+                                    <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: '11px', fontWeight: 700, color: '#F6EED8' }}>
+                                      {Math.round(current ?? 0)}/{maximum}
+                                    </span>
+                                  </div>
+                                  <div style={{ height: '8px', background: '#0F1424', border: '2px solid #0A0E1A', borderRadius: '8px', overflow: 'hidden' }}>
+                                    <div style={{ height: '100%', background: color, width: `${Math.max(0, Math.min(100, ((current ?? 0) / (maximum || 1)) * 100))}%` }} />
+                                  </div>
                                 </div>
-                                <div style={{ height: '8px', background: '#0F1424', border: '2px solid #0A0E1A', borderRadius: '8px', overflow: 'hidden' }}>
-                                  <div
-                                    style={{
-                                      height: '100%',
-                                      background: '#4CC9F0',
-                                      width: `${Math.max(0, Math.min(100, ((effectiveTargetObj.shield ?? 0) / (effectiveTargetObj.maxShield || 1)) * 100))}%`,
-                                    }}
-                                  />
-                                </div>
-                              </div>
-                              <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                                  <span style={{ fontFamily: "'Inter', sans-serif", fontWeight: 700, fontSize: '11px', color: '#8BD17C' }}>
-                                    HULL
-                                  </span>
-                                  <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: '11px', fontWeight: 700, color: '#F6EED8' }}>
-                                    {Math.round(effectiveTargetObj.hull ?? 0)}/{effectiveTargetObj.maxHull ?? 100}
-                                  </span>
-                                </div>
-                                <div style={{ height: '8px', background: '#0F1424', border: '2px solid #0A0E1A', borderRadius: '8px', overflow: 'hidden' }}>
-                                  <div
-                                    style={{
-                                      height: '100%',
-                                      background: '#8BD17C',
-                                      width: `${Math.max(0, Math.min(100, ((effectiveTargetObj.hull ?? 0) / (effectiveTargetObj.maxHull || 1)) * 100))}%`,
-                                    }}
-                                  />
-                                </div>
-                              </div>
+                              ))}
                             </div>
                           ) : effectiveTargetObj.type === 'Planet' ? (
                             (() => {
@@ -32442,7 +32439,7 @@ export default function App() {
                           color: '#AEB6CA',
                           flexShrink: 0,
                         }}>
-                        <KeyChip label="1–5" size="sm" />
+                        <KeyChip label="1–6" size="sm" />
                         <span>switch tab ·</span>
                         <KeyChip label="↑↓" size="sm" />
                         <span>choose ·</span>
@@ -33855,8 +33852,11 @@ export default function App() {
                             <div
                               key={hull.id}
                               data-testid={`hangar-hull-${hull.id}`}
+                              ref={isFocused ? focusedHullCardRef : undefined}
                               onClick={() => updateHangarFocus(idx)}
                               style={{
+                                flexShrink: 0,
+                                scrollMarginBlock: '6px',
                                 background: isCurrentActive ? '#252F47' : '#1A2133',
                                 border: '3px solid #0A0E1A',
                                 borderRadius: '12px',
@@ -38100,7 +38100,7 @@ export default function App() {
                           color: '#AEB6CA',
                           flexShrink: 0,
                         }}>
-                        <KeyChip label="1–5" size="sm" />
+                        <KeyChip label="1–6" size="sm" />
                         <span>switch tab ·</span>
                         <KeyChip label="C" size="sm" />
                         <span>contract ·</span>

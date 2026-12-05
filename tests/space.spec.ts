@@ -40,6 +40,13 @@ test('the Belt Two pirate has 84 shield and 42 hull, 1.4x the first tuning', asy
   };
   await expect.poll(() => maxOf('SHIELD')).toBe(84);
   await expect.poll(() => maxOf('HULL')).toBe(42);
+  await expect.poll(() => maxOf('ARMOR')).toBe(56);
+  for (const viewport of [{width: 800, height: 600}, {width: 1280, height: 800}]) {
+    await page.setViewportSize(viewport);
+    for (const label of ['SHIELD', 'ARMOR', 'HULL']) {
+      await expect(page.getByTestId('target-panel').getByRole('meter', {name: label})).toBeInViewport({ratio: 0.99});
+    }
+  }
   expectClean(problems);
 });
 
