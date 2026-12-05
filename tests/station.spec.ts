@@ -347,12 +347,17 @@ test('corridor: pressing E opens whichever terminal the pilot is standing next t
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('skill-card-mining')).toBeHidden();
 
-  // Walk left to the Market terminal (x = 295, stop spot x = 245) and press E.
-  await page.keyboard.down('a');
-  await expect
-    .poll(async () => (await page.evaluate(() => (window as any).__DEEP_BELT_PROBE__.corridor()?.captainX ?? 999)) <= 315, {timeout: 10_000})
-    .toBe(true);
-  await page.keyboard.up('a');
+  // Click the floor just below the Market sign so the pilot walks to its stop spot.
+  const floor = await page.getByTitle('Access Market [E]', {exact: true}).evaluate(sign => {
+    const rect = sign.getBoundingClientRect();
+    return {x: rect.left + rect.width / 2, y: rect.bottom + 4};
+  });
+  await page.mouse.click(floor.x, floor.y);
+  await expect.poll(() => page.evaluate(() => {
+    const {captainX} = (window as any).__DEEP_BELT_PROBE__.corridor();
+    return Math.abs(captainX - 245);
+  })).toBeLessThanOrEqual(8);
+  await expect(page.getByText('Sell cargo')).toBeHidden();
   await page.keyboard.press('e');
   await expect(page.getByText('Sell cargo')).toBeVisible();
   expectClean(problems);
