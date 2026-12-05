@@ -17,14 +17,14 @@ Format, checked by `node dev/lessons.mjs --check`. A field's text may go on over
 - What went wrong: the Vael pilot finished its combat window but the post-fight assertion never saw the bounty banner. The failure snapshot showed the wreck and wallet at 500,600 after starting at 500,000.
 - Why: a toast is transient. Starting to look for it after the frame recorder finishes can miss a kill the game already recorded.
 - Rule going forward: confirm a pirate kill with the target's death and the exact wallet increase. Confirm a guardian kill with its id in the Rift run's done list.
-- Evidence: E:/DevTemp/deep-belt-step3-01a243ce/pilot2-error.md and pilot2.log.
+- Evidence: In the Step 3 Vael pilot, the wallet rose from 500,000 to 500,600 MARKS while the wait for “VAEL BOUNTY CLAIMED” timed out (pilot2-error.md and pilot2.log). The probe in 1739b94 checks the wallet increase after a kill.
 - Status: open
 
 ## 2026-12-04: The Codex sandbox looked for Chromium in an empty per-command cache
 - What went wrong: Playwright built and served the game, then failed in browserType.launch before the first pilot fight.
 - Why: the sandbox resolved LocalAppData to a per-command package directory. The matching Chromium headless shell was already installed in the Windows user's ms-playwright cache.
 - Rule going forward: when launch reports a missing executable, compare its revision with playwright-core/browsers.json and the installed user cache. Set PLAYWRIGHT_BROWSERS_PATH to the matching cache for the run.
-- Evidence: Step 3 pilot, E:/DevTemp/deep-belt-step3-01a243ce/pilot-error.md, revision 1255.
+- Evidence: The Step 3 pilot stopped at browserType.launch before the first fight. Its missing executable path pointed into the sandbox’s per-command cache for chromium_headless_shell-1255 (pilot-error.md).
 - Status: open
 
 ## 2026-11-29: The lessons gate never saw long Lessons checked lines and let the first of two calls through
@@ -108,7 +108,7 @@ Format, checked by `node dev/lessons.mjs --check`. A field's text may go on over
 - What went wrong: an edit_file call targeting const basePois = getSystemPois( replaced all three occurrences in App.tsx (openWarpMenu, the warp menu key handler, and the warp menu JSX render IIFE) before an immediate Select-String check caught and reverted the two extra matches.
 - Why: edit_file replaces every occurrence of Target in the file, and a single common statement in a 43,000-line file is rarely unique.
 - Rule going forward: include at least 3 to 5 lines of surrounding function context in edit_file Target on App.tsx, and verify the returned replacement count is 1 unless multiple replacements were intended.
-- Evidence: step 762 response Made 3 replacements in e:\Code\Deep Belt\App.tsx starting at line 9381 on const basePois = getSystemPois(.
+- Evidence: Step 762 reported three replacements starting at line 9381. The repeated anchor can be found in `App.tsx`, search "const basePois = getSystemPois(".
 - Status: open
 
 ## 2026-11-28: Passing a file path directly to elevenlabs --json failed validation
@@ -442,16 +442,16 @@ Format, checked by `node dev/lessons.mjs --check`. A field's text may go on over
 
 ## 2026-11-21: A Code Mode session ran Bash with no Bash allow rule
 - What went wrong: in run ab-code-2 (check job, dontAsk, allow list with no Bash rule), the session's first REPL snippet ran `ls -la .code-mode-runs/ab-code-2/` through Bash and it succeeded. The launcher and the skill said no job has Bash.
-- Why: leaving a tool off the allow list doesn't deny it. Claude Code still approves its own read-only commands, such as `ls`, in dontAsk mode (the reason is INFERRED; the run is CONFIRMED).
+- Why: Omitting Bash from the allow list left it available in that run. The run log records the successful call but does not identify the internal permission decision that allowed it.
 - Rule going forward: a tool a launched session must not use goes on its deny list (`--disallowedTools Bash PowerShell`); a missing allow rule is not a denial.
-- Evidence: E:/DevTemp/deep-belt-code-mode-b0b996b7/ab-code-2/status.json (the worktree's git-ignored .code-mode-runs/, copied there 2026-11-22) `toolCalls` Bash 1; its transcript's tool_result for `ls -la` with is_error false; report.md "Commands run".
+- Evidence: Git commit 76eafca records both runs. In ab-code-2, Bash ran `ls -la` once. After the launcher explicitly denied Bash and PowerShell, deny-edit-1 showed that Bash was unavailable even inside the REPL.
 - Status: open
 
 ## 2026-11-19: The warp probe printed a pass before the runner stopped
 - What went wrong: the browser case printed its timing and passed, but the Windows sandbox runner stayed open during teardown until it was canceled.
 - Why: the command stalled after the case finished. The cause of the teardown stall was not confirmed.
 - Rule going forward: keep the case output as measurement evidence and require the runner summary and its exit code before counting the run as passed.
-- Evidence: E:/DevTemp/deep-belt-warp-01a1f6a4/before.log and the canceled Playwright command.
+- Evidence: The warp pilot’s before.log ends with “ok 1” for the Belt One browser case (7.1 s) and contains no suite summary. The runner was subsequently canceled during teardown.
 - Status: promoted to PLAYBOOK "A Windows test runner that does not exit"
 
 ## 2026-11-19: The warp probe ran before its browser-hook types passed
@@ -692,7 +692,7 @@ Format, checked by `node dev/lessons.mjs --check`. A field's text may go on over
 - What went wrong: `openWithSave` in `tests/helpers.ts` wrote a patched save to `localStorage` and reloaded the page, but the running game could write its own save over the patch before the reload.
 - Why: the helper treated the save as data at rest. The game rewrites it whenever any state in its save effect's dependency list changes.
 - Rule going forward: tests change the save only through `openWithSave`. A new helper that writes `localStorage` while the game runs first stops the page's writes, as `openWithSave` does.
-- Evidence: 6142f7e ("The save seeding helper no longer races the game's autosave"); `tests/helpers.ts`, search `Storage.prototype.setItem`.
+- Evidence: 6142f7e records the save-seeding fix in `tests/helpers.ts`, search "Storage.prototype.setItem".
 - Status: open
 
 ## 2026-11-15: More saved state was never read back
