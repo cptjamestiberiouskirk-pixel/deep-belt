@@ -1,4 +1,4 @@
-import {expect, type Page} from '@playwright/test';
+import {expect, type Locator, type Page} from '@playwright/test';
 
 export const SAVE_KEY = 'deep_belt_session_v5';
 /** Seeds go in as a v4 save, so every seeded test also runs the v4-to-v5 migration. */
@@ -94,6 +94,14 @@ export async function readSave(page: Page): Promise<Record<string, any> | null> 
     const raw = localStorage.getItem(key);
     return raw ? JSON.parse(raw) : null;
   }, SAVE_KEY);
+}
+
+/** From the first station row, wrap upward to a card using the order shown to the player. */
+export async function wrapUpToCard(page: Page, cards: Locator, targetId: string) {
+  const ids = await cards.evaluateAll(rows => rows.map(row => row.getAttribute('data-testid')));
+  const target = ids.indexOf(targetId);
+  expect(target, `missing station card ${targetId}`).toBeGreaterThan(0);
+  for (let step = target; step < ids.length; step++) await page.keyboard.press('ArrowUp');
 }
 
 export async function bodyText(page: Page): Promise<string> {

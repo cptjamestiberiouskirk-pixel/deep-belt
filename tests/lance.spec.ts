@@ -1,5 +1,5 @@
 import {expect, test, type Page} from '@playwright/test';
-import {enterGame, expectClean, expectTitle, flyTo, openWithSave, readSave, RICH, settle, targetPanel, undock, watch} from './helpers';
+import {enterGame, expectClean, expectTitle, flyTo, openWithSave, readSave, RICH, settle, targetPanel, undock, watch, wrapUpToCard} from './helpers';
 import {MARKET_MODULE_IDS, MODULES, missingSkill} from '../content/modules';
 import {toLegacy} from '../content/fitting';
 
@@ -53,10 +53,7 @@ test('market: the keyboard reaches the Lance Driver card and Enter buys it', asy
   await openWithSave(page, {...BASE, ...SKILLS_AT(2)});
   await enterGame(page);
   await openMarket(page);
-  // Focus starts on row 0 and wraps upward. After the module cards come the probe
-  // launcher, the deed and six buy rows, so the last card (Lance Driver II, step 38)
-  // is 9 presses up and the Lance Driver, the card before it, 10.
-  for (let i = 0; i < 10; i++) await page.keyboard.press('ArrowUp');
+  await wrapUpToCard(page, page.locator('[data-market-item]'), 'market-card-lance_driver');
   // Enter first finishes the officer's typed-out line, so wait for it.
   await settle(page);
   await page.keyboard.press('Enter');

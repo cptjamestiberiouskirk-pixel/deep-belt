@@ -970,6 +970,8 @@ export const STATION_PRICES: Record<'Harrow' | 'Vael', StationPriceSchedule> = {
   },
 };
 
+export const HULL_PLATE_COPY = { price: 500, runs: 2, recipeId: 'salvage_hull_plate' } as const;
+
 export interface FabricatorRecipe {
   id: string;
   name: string;
@@ -980,6 +982,7 @@ export interface FabricatorRecipe {
     auriteConc?: number;
     pyroxite?: number;
     scrap?: number;
+    hullPlateCopyRun?: number;
     latticeAlloy?: number;
     conductiveMesh?: number;
     thermalAlloy?: number;
@@ -1032,6 +1035,14 @@ export const FABRICATOR_RECIPES: Record<string, FabricatorRecipe> = {
     name: 'Hull Plate',
     inputs: { tritanium: 20, chromiteBar: 10 },
     duration: 8.0,
+    volume: 5,
+    sellPrice: 1600,
+  },
+  [HULL_PLATE_COPY.recipeId]: {
+    id: HULL_PLATE_COPY.recipeId,
+    name: 'Hull Plate (Salvage)',
+    inputs: { hullPlateCopyRun: 1, scrap: 8 },
+    duration: 8,
     volume: 5,
     sellPrice: 1600,
   },
@@ -1168,7 +1179,7 @@ export const FABRICATOR_RECIPES: Record<string, FabricatorRecipe> = {
   },
 };
 
-export const fabricatorRecipeOrder = [
+export const schematicsRecipeOrder = [
   'hull_plate',
   'thruster_coil',
   'sensor_core',
@@ -1185,6 +1196,7 @@ export const fabricatorRecipeOrder = [
   'gantry_command',
 ];
 
+export const fabricatorRecipeOrder = [...schematicsRecipeOrder, HULL_PLATE_COPY.recipeId];
 export const FABRICATOR_RECIPE_ORDER = fabricatorRecipeOrder;
 
 export function getRecipeCategory(recipeId: string): { chip: string; color: string; groupTitle: string } {
@@ -1200,6 +1212,7 @@ export function getRecipeCategory(recipeId: string): { chip: string; color: stri
   if (recipeId === 'lattice_tender' || recipeId === 'gantry_command' || recipeId === 'gantry_refit') {
     return { chip: 'HULL ASSEMBLY', color: '#FFD166', groupTitle: 'Hull Assembly' };
   }
+  if (recipeId === HULL_PLATE_COPY.recipeId) return { chip: 'COPY', color: '#4CC9F0', groupTitle: 'Blueprint Copies' };
   return { chip: 'COMPONENT', color: '#AEB6CA', groupTitle: 'Components' };
 }
 
@@ -1417,6 +1430,7 @@ export const EXOTIC_ORE_ASSETS = {
 export const FAB_ITEM_ASSETS = {
   celInk: {
     hull_plate: 'module_armor_plate',
+    [HULL_PLATE_COPY.recipeId]: 'module_armor_plate',
     thruster_coil: 'module_thruster',
     sensor_core: 'module_sensor',
     lattice_alloy: 'lattice_alloy',
@@ -1538,6 +1552,7 @@ export const ITEM_VOLUMES: Record<string, number> = {
   chromiteBar: 1,
   pyroxite: 1,
   scrap: 5,
+  hullPlateCopyRun: 0,
   hullPlate: 5,
   thrusterCoil: 5,
   sensorCore: 5,
@@ -1581,6 +1596,7 @@ export const INGREDIENT_NAMES: Record<string, string> = {
   chromiteBar: 'Chromite Bar',
   pyroxite: 'Pyroxite',
   scrap: 'Module Scrap',
+  hullPlateCopyRun: 'Hull Plate copy run',
   hullPlate: 'Hull Plate',
   thrusterCoil: 'Thruster Coil',
   sensorCore: 'Sensor Core',
@@ -1615,6 +1631,7 @@ export const INGREDIENT_NAMES: Record<string, string> = {
 
 export const RECIPE_OUTPUT_MAP: Record<string, string> = {
   hull_plate: 'hullPlate',
+  [HULL_PLATE_COPY.recipeId]: 'hullPlate',
   thruster_coil: 'thrusterCoil',
   sensor_core: 'sensorCore',
   lattice_alloy: 'latticeAlloy',
