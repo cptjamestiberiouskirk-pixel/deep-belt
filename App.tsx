@@ -139,7 +139,7 @@ import {
   weaponMountIndex,
 } from './utils/ship-visuals';
 import {armorMendRateAt, boosterCapAt, droneCycleAt, packedSalePriceAt, effectiveLoad, maxArmorAt, minerCycleAt, miningNoticePerSec, noticeFerrite, prerequisiteText, refineOutputAt, saleNotice, SCAN_BANDS, SCAN_SUCCESS_COOLDOWN_SEC, SCAN_SWEEP_RAD_PER_SEC, scanBandAt, scanLockoutSecAt, SKILL_CATEGORY_ORDER, skillLevels, SKILLS, unmetPrerequisites, weaponCycleAt} from './content/skills';
-import {formatSpeed, FULL_HOLD_THRUST_CUT, flightLimits, PIXELS_PER_KM, topSpeed} from './content/flight';
+import {formatSpeed, FULL_HOLD_THRUST_CUT, flightLimits, PIXELS_PER_KM, SPACE_DRAG, topSpeed} from './content/flight';
 import {SKILL_DEFINITIONS, speedBase} from './content/skill-cards';
 import {ASH_PIRATE, BELT_PIRATE, RAIDER, RIFT_CORSAIR, RIFT_SENTINEL, RIFT_WARDEN, SKIFF, skiffAggroKm, standoffTurn, steerHeading, VAEL_PIRATE, type HostileStats} from './content/hostiles';
 import {
@@ -1459,6 +1459,18 @@ const getSkillCost = (level: number) => 100 * level;
  */
 function hostileBaseSpeed() {
   return topSpeed({...speedBase(), navigation: 0, hullMult: 1, moduleMult: 1, load: 0});
+}
+
+// Rift guardians bank their reward in the manifest before either wallet payout path.
+function pirateBounty(id: string) {
+  switch (id) {
+    case SKIFF.id: return SKIFF.bounty;
+    case 'pirate_frigate_vael': return VAEL_PIRATE.bounty;
+    case 'pirate_frigate_ash': return ASH_PIRATE.bounty;
+    case 'rift_corsair': return RIFT_CORSAIR.bounty;
+    case 'pirate_frigate': return BELT_PIRATE.bounty;
+    default: return RAIDER.bounty;
+  }
 }
 
 const SAVE_SESSION_STORAGE_KEY = 'deep_belt_session_v5';
@@ -19445,10 +19457,11 @@ export default function App() {
         const dy = coords.y - p.y;
         const dist = Math.hypot(dx, dy);
         const desiredRadius = coords.type === 'pirate' ? (isVael ? 290 : 250) : (coords.type === 'wreck' ? 120 : (coords.type === 'PLANET' ? coords.radius + 200 : 240));
-        const directAngle = Math.atan2(p.y - coords.y, p.x - coords.x);
-        const tangentAngle = directAngle + Math.PI / 2;
-        const radialOffset = (desiredRadius - dist) * 0.005;
-
+        // Aim the thrust ahead of our velocity: under space drag the ship still
+        // coasts this far while turning. Positive correction bends the tangent inward.
+        const coastSeconds = SPACE_DRAG / (60 * (1 - SPACE_DRAG));
+        const tangentAngle = Math.atan2(-dy + p.vy * coastSeconds, -dx + p.vx * coastSeconds) + Math.PI / 2;
+        const radialOffset = Math.atan((dist - desiredRadius) * 0.005);
         autoSteerAngle = tangentAngle + radialOffset;
         autoThrust = true;
       } else {
@@ -19570,8 +19583,8 @@ export default function App() {
     }
 
     // Space drag (slow Newtonian drift)
-    p.vx *= Math.pow(0.96, dt * 60);
-    p.vy *= Math.pow(0.96, dt * 60);
+    p.vx *= Math.pow(SPACE_DRAG, dt * 60);
+    p.vy *= Math.pow(SPACE_DRAG, dt * 60);
 
     const currentSpeed = Math.hypot(p.vx, p.vy);
     if (currentSpeed > maxSpeed) {
@@ -20186,19 +20199,14 @@ export default function App() {
 
             gameAudio.playExplosion();
             const isSkiffTarget = activePirateTarget.id === SKIFF.id;
-            const isHeavyWreck = ((isVael && !isSkiffTarget) || isTargetAshPirate || isTargetRift || guardianTarget?.kind === 'warden');
+            const isVaelPirate = activePirateTarget.id === vaelPirateRef.current.id;
+            const isHeavyWreck = isVaelPirate || isTargetAshPirate || isTargetRift || guardianTarget?.kind === 'warden';
             createExplosion(activePirateTarget.x, activePirateTarget.y, isHeavyWreck ? 120 : 70, '#ef4444');
 
               if (guardianTarget) {
                 handleRiftGuardianDestroyedRef.current(guardianTarget, false);
               } else {
-                // In Vael any other kill pays the Vael pirate's bounty, a wave raider's too.
-                const bounty = isSkiffTarget ? SKIFF.bounty
-                  : isTargetRift ? RIFT_CORSAIR.bounty
-                  : isTargetAshPirate ? ASH_PIRATE.bounty
-                  : isVael ? VAEL_PIRATE.bounty
-                  : raiderTarget ? RAIDER.bounty
-                  : BELT_PIRATE.bounty;
+                const bounty = pirateBounty(activePirateTarget.id);
                 setMarks((prev) => {
                   const updated = prev + bounty;
                   setGameState((g) => ({...g, score: updated}));
@@ -20222,14 +20230,14 @@ export default function App() {
 
                 setToastNotice({
                   id: `toast_${Date.now()}`,
-                  title: `+${bounty} MARKS // ${isSkiffTarget ? 'SKIFF BOUNTY CLAIMED!' : isTargetRift ? 'RIFT CORSAIR BOUNTY CLAIMED!' : (isTargetAshPirate ? 'ASH DRIFT BOUNTY CLAIMED!' : (isVael ? 'VAEL BOUNTY CLAIMED!' : 'BOUNTY CLAIMED!'))}`,
+                  title: `+${bounty} MARKS // ${isSkiffTarget ? 'SKIFF BOUNTY CLAIMED!' : isTargetRift ? 'RIFT CORSAIR BOUNTY CLAIMED!' : (isTargetAshPirate ? 'ASH DRIFT BOUNTY CLAIMED!' : (isVaelPirate ? 'VAEL BOUNTY CLAIMED!' : 'BOUNTY CLAIMED!'))}`,
                   detail: isSkiffTarget
                     ? 'Raider Skiff neutralized at the Vael gate. Bounty transferred. Wreck detected on sensors.'
                     : isTargetRift
                     ? 'Rift Corsair neutralized in Cinder Rift. Bounty transferred. Wreck detected on sensors.'
                     : (isTargetAshPirate
                       ? 'Heavy Pirate Frigate neutralized in Ash Drift. Bounty transferred. Wreck detected on sensors.'
-                      : (isVael
+                      : (isVaelPirate
                         ? 'Heavy Pirate Frigate neutralized at Vael Belt. Bounty transferred. Wreck detected on sensors.'
                         : (raiderTarget
                           ? 'Hostile Raider Frigate neutralized. Bounty transferred. Wreck detected on sensors.'
@@ -20239,7 +20247,7 @@ export default function App() {
 
                 addFloatingText(`+${bounty} MARKS BOUNTY`, activePirateTarget.x, activePirateTarget.y - 40, '#ff9e1b');
 
-                if (!isVael && !isTargetAshPirate && !isTargetRift && missionIndexRef.current === 1 && missionStatusRef.current === 'active') {
+                if (activePirateTarget.id === pirateRef.current.id && missionIndexRef.current === 1 && missionStatusRef.current === 'active') {
                   setMissionPirateKills(1);
                   missionPirateKillsRef.current = 1;
                   setMissionStatus('ready_to_turn_in');
@@ -20621,13 +20629,20 @@ export default function App() {
         // probe found a Light Cannon at Navigation 0 then sat 2.3 km behind it). From 12 km,
         // not its 8.9 km band edge, because turning about from a homeward heading takes
         // about a second while the two close at up to 150 px/s (a test saw 4.7 km).
-        const keepOff = !isDocked && distanceKm < SKIFF.fireRangeKm;
+        // Allow one turn's closing distance to rejoin the patrol gradually. A hard
+        // switch sent the Skiff back across the same boundary every few seconds.
+        const avoidance = isDocked ? 0 : Math.max(0, Math.min(1, (SKIFF.fireRangeKm + 2 - distanceKm) / 2));
         const patrolPx = SKIFF.patrolRadiusKm * PIXELS_PER_KM;
         const awayFromPost = Math.hypot(raider.x - SKIFF.postX, raider.y - SKIFF.postY) > patrolPx + 40;
-        const goalX = keepOff ? raider.x + (raider.x - p.x) : awayFromPost ? SKIFF.postX : SKIFF.postX + Math.cos(raider.patrolAngle) * patrolPx;
-        const goalY = keepOff ? raider.y + (raider.y - p.y) : awayFromPost ? SKIFF.postY : SKIFF.postY + Math.sin(raider.patrolAngle) * patrolPx;
-        steerHeading(raider, Math.atan2(goalY - raider.y, goalX - raider.x), dt, SKIFF.turnRadS);
-        const cruise = raiderMaxSpeed * (keepOff ? 1 : awayFromPost ? 0.7 : 0.4);
+        const goalX = awayFromPost ? SKIFF.postX : SKIFF.postX + Math.cos(raider.patrolAngle) * patrolPx;
+        const goalY = awayFromPost ? SKIFF.postY : SKIFF.postY + Math.sin(raider.patrolAngle) * patrolPx;
+        const patrolHeading = Math.atan2(goalY - raider.y, goalX - raider.x);
+        const awayHeading = Math.atan2(raider.y - p.y, raider.x - p.x);
+        const patrolShare = (1 - avoidance) * (awayFromPost ? 0.7 : 0.4);
+        const vx = Math.cos(patrolHeading) * patrolShare + Math.cos(awayHeading) * avoidance;
+        const vy = Math.sin(patrolHeading) * patrolShare + Math.sin(awayHeading) * avoidance;
+        const cruise = raiderMaxSpeed * Math.hypot(vx, vy);
+        if (cruise > 0.01) steerHeading(raider, Math.atan2(vy, vx), dt, SKIFF.turnRadS);
         raider.vx = Math.cos(raider.heading) * cruise;
         raider.vy = Math.sin(raider.heading) * cruise;
         raider.x += raider.vx * dt;
@@ -21151,8 +21166,7 @@ export default function App() {
               createExplosion(nearestHostile.x, nearestHostile.y, 70, '#ef4444');
 
               // A drone kill counts for the mission just as a kill by the ship's own guns does.
-              const isBountyTarget = isVaelTarget || nearestHostile.id === ashPirateRef.current.id || nearestHostile.id === riftPirateRef.current.id;
-              if (!isBountyTarget && missionIndexRef.current === 1 && missionStatusRef.current === 'active') {
+              if (nearestHostile.id === pirateRef.current.id && missionIndexRef.current === 1 && missionStatusRef.current === 'active') {
                 setMissionPirateKills(1);
                 missionPirateKillsRef.current = 1;
                 setMissionStatus('ready_to_turn_in');
@@ -21168,12 +21182,7 @@ export default function App() {
                 beltTwoEncounterSpawnedRef.current = false;
               }
 
-              const bounty = nearestHostile.id === SKIFF.id ? SKIFF.bounty
-                : nearestHostile.id === 'pirate_frigate_vael' ? VAEL_PIRATE.bounty
-                : nearestHostile.id === 'pirate_frigate_ash' ? ASH_PIRATE.bounty
-                : nearestHostile.id === 'rift_corsair' ? RIFT_CORSAIR.bounty
-                : nearestHostile.id === 'pirate_frigate' ? BELT_PIRATE.bounty
-                : RAIDER.bounty;
+              const bounty = pirateBounty(nearestHostile.id);
               setMarks((prev) => {
                 const updated = prev + bounty;
                 setGameState((g) => ({ ...g, score: updated }));
@@ -21371,6 +21380,16 @@ export default function App() {
         } else if (g.kind === 'warden') {
           // Rift Warden (Stage 3 only, home post x: 0, y: 5400)
           const wardenSpeed = hostileBaseSpeed() * RIFT_WARDEN.speedShare;
+          const flyWarden = (heading: number, cruise: number) => {
+            steerHeading(g, heading, dt);
+            const speed = Math.hypot(g.vx, g.vy);
+            const maxChange = wardenSpeed * dt;
+            const next = speed + Math.max(-maxChange, Math.min(maxChange, cruise - speed));
+            g.vx = Math.cos(g.heading) * next;
+            g.vy = Math.sin(g.heading) * next;
+            g.x += g.vx * dt;
+            g.y += g.vy * dt;
+          };
           const gateX = 0;
           const gateY = 6000;
           const distToGatePx = Math.hypot(g.x - gateX, g.y - gateY);
@@ -21382,34 +21401,12 @@ export default function App() {
           // Stay within 10.0 km (500 px) of Collapse Gate [0, 6000]
           if (distToGateKm > 10.0 && !isRiftModalActive) {
             const angleToGate = Math.atan2(gateY - g.y, gateX - g.x);
-            steerHeading(g, angleToGate, dt);
-            g.vx = Math.cos(g.heading) * wardenSpeed;
-            g.vy = Math.sin(g.heading) * wardenSpeed;
-            g.x += g.vx * dt;
-            g.y += g.vy * dt;
+            flyWarden(angleToGate, wardenSpeed);
           } else if (isAggro && !isDocked && p.warpState === 'IDLE' && !isRiftModalActive) {
-            const angleToPlayer = Math.atan2(p.y - g.y, p.x - g.x);
             const angleFromPlayer = Math.atan2(g.y - p.y, g.x - p.x);
-            const standoffKm = RIFT_WARDEN.standoffKm;
-
-            // The Warden keeps its own targets (a plain tangent in its band, with no turn toward
-            // the standoff) and turns through steerHeading like every hostile (step 52).
-            if (distKm > standoffKm + RIFT_WARDEN.standoffBandKm) {
-              steerHeading(g, angleToPlayer, dt);
-              g.vx = Math.cos(g.heading) * wardenSpeed;
-              g.vy = Math.sin(g.heading) * wardenSpeed;
-            } else if (distKm < standoffKm - RIFT_WARDEN.standoffBandKm) {
-              steerHeading(g, angleFromPlayer, dt);
-              g.vx = Math.cos(g.heading) * wardenSpeed;
-              g.vy = Math.sin(g.heading) * wardenSpeed;
-            } else {
-              steerHeading(g, angleFromPlayer + Math.PI / 2, dt);
-              g.vx = Math.cos(g.heading) * (wardenSpeed * 0.7);
-              g.vy = Math.sin(g.heading) * (wardenSpeed * 0.7);
-            }
-
-            g.x += g.vx * dt;
-            g.y += g.vy * dt;
+            const turn = standoffTurn(distKm, RIFT_WARDEN.standoffKm, RIFT_WARDEN.standoffBandKm);
+            const inBand = Math.abs(distKm - RIFT_WARDEN.standoffKm) <= RIFT_WARDEN.standoffBandKm;
+            flyWarden(angleFromPlayer + Math.PI / 2 + turn, wardenSpeed * (inBand ? 0.7 : 1));
 
             // Attack 1 (Bolt): Heavy plasma bolt each fire cycle when within its fire range
             if (distKm <= RIFT_WARDEN.fireRangeKm && !isRiftModalActive) {
@@ -21506,11 +21503,7 @@ export default function App() {
             g.isTelegraphing = false;
             const distHome = Math.hypot(g.x - g.homeX, g.y - g.homeY);
             if (distHome > 80 && !isRiftModalActive) {
-              steerHeading(g, Math.atan2(g.homeY - g.y, g.homeX - g.x), dt);
-              g.vx = Math.cos(g.heading) * (wardenSpeed * 0.4);
-              g.vy = Math.sin(g.heading) * (wardenSpeed * 0.4);
-              g.x += g.vx * dt;
-              g.y += g.vy * dt;
+              flyWarden(Math.atan2(g.homeY - g.y, g.homeX - g.x), wardenSpeed * 0.4);
             } else {
               g.vx *= 0.95;
               g.vy *= 0.95;

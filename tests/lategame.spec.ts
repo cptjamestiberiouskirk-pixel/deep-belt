@@ -18,6 +18,8 @@ import {
   whereAmI,
 } from './helpers';
 
+import {PIXELS_PER_KM} from '../content/flight';
+
 const BASE = {...RICH, milestoneIndustrialistClaimed: true};
 const FIGHTER = {skills: {gunnery: 5, shieldOp: 5}};
 
@@ -701,7 +703,39 @@ test('rift: stage 3 sentinel and Warden fall, and the collapse gate extracts the
   // Warden as the nearest hostile, and then the Target panel shows the name too.
   await page.getByTitle('Rift Warden', {exact: true}).click();
   await expect.poll(() => targetPanel(page)).toMatch(/Warden/);
-  await fightSelected(page, /Elite Warden destroyed! Gate unlocked\./);
+  // Record the actual speed while crossing the Warden's combat band during the approach.
+  // Discard long browser frames and samples far from the band (patrol and gate return).
+  const [motion] = await Promise.all([page.evaluate(async (pixelsPerKm) => {
+    const probe = (window as any).__DEEP_BELT_PROBE__;
+    let previousSpeed = 0, previousTime = 0, maxJump = 0, frames = 0;
+    let minSpeed = Infinity, maxSpeed = 0;
+    await new Promise<void>(done => {
+      function step(now: number) {
+        const w = probe.riftGuardians().find((g: {kind: string}) => g.kind === 'warden');
+        if (!w || probe.player().docked) { done(); return; }
+        const p = probe.player();
+        const distance = Math.hypot(p.x - w.x, p.y - w.y) / pixelsPerKm;
+        if (distance >= 4 && distance <= 6) {
+          if (previousTime && now - previousTime <= 35) {
+            maxJump = Math.max(maxJump, Math.abs(w.speed - previousSpeed));
+            frames++;
+          }
+          previousTime = now;
+          previousSpeed = w.speed;
+          minSpeed = Math.min(minSpeed, w.speed);
+          maxSpeed = Math.max(maxSpeed, w.speed);
+        } else previousTime = 0;
+        requestAnimationFrame(step);
+      }
+      requestAnimationFrame(step);
+    });
+    return {frames, maxJump, minSpeed, maxSpeed};
+  }, PIXELS_PER_KM), fightSelected(page, /Elite Warden destroyed! Gate unlocked\./)]);
+  console.log('Warden band crossing', motion);
+  expect(motion.frames).toBeGreaterThan(10);
+  // The old band edge jumped 13.2 px/s in one frame. A 35 ms sample at the new
+  // 44 px/s² acceleration limit spans about 1.5 px/s (allow a third fixed step).
+  expect(motion.maxJump).toBeLessThan(3);
   // The run is saved every few seconds, so the toast can come before the save does.
   await expect.poll(async () => (await readSave(page))!.riftRun.manifest.marks, {timeout: 15_000}).toBeGreaterThanOrEqual(2750);
   const manifest = (await readSave(page))!.riftRun.manifest;

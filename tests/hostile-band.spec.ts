@@ -104,6 +104,15 @@ test('wave raiders: with the ship parked after a sale they hold near their 5.0 k
   }, 5.0, 0.6);
 });
 
+test('Vael pirate: provoked, with the ship parked it holds near its 5.8 km standoff', async ({page}) => {
+  await openWithSave(page, {...BASE, ...STURDY, currentSystem: 'Vael', hasGatePermit: true, isDocked: true});
+  await enterGame(page);
+  await undock(page);
+  await flyTo(page, 'Vael Belt');
+  await selectShip(page, 'Heavy Pirate Frigate');
+  await expectHolds(page, async () => [km(await probe<Xy>(page, 'vaelPirate'), await player(page))], 5.8, 0.6);
+});
+
 test('Ash Drift pirate: provoked, with the ship parked it holds near its 5.8 km standoff', async ({page}) => {
   test.setTimeout(300_000);
   await openWithSave(page, {...BASE, ...STURDY, hasGatePermit: true});
