@@ -33,6 +33,8 @@ import {
   THEME,
   FABRICATOR_RECIPES,
   fabricatorRecipeOrder,
+  schematicsRecipeOrder,
+  HULL_PLATE_COPY,
   getRecipeCategory,
   getRecipeTierMultiplier,
   meQty,
@@ -4882,6 +4884,8 @@ export default function App() {
   const [cargoAurite, setCargoAurite] = useState(0);
   const [cargoChromite, setCargoChromite] = useState(0);
   const [cargoPyrox, setCargoPyrox] = useState(0);
+  const [hullPlateCopyRuns, setHullPlateCopyRuns] = useState(0);
+  const hullPlateCopyRunsRef = useRef(0);
   const [cargoScrap, setCargoScrap] = useState(0); // Module Scrap (150 Marks, 5 weight each)
   const [cargoTritanium, setCargoTritanium] = useState(0); // Refined Tritanium (20 Marks)
   const [cargoAuriteConc, setCargoAuriteConc] = useState(0); // Refined Aurite Concentrate (38 Marks)
@@ -5232,6 +5236,7 @@ export default function App() {
       case 'auriteConc': return cargoAuriteConcRef.current;
       case 'chromiteBar': return cargoChromiteBarRef.current;
       case 'pyroxite': return cargoPyroxiteRef.current;
+      case 'hullPlateCopyRun': return hullPlateCopyRunsRef.current;
       case 'scrap': return cargoScrapRef.current;
       case 'hullPlate': return cargoHullPlateRef.current;
       case 'thrusterCoil': return cargoThrusterCoilRef.current;
@@ -5278,6 +5283,10 @@ export default function App() {
       case 'auriteConc': cargoAuriteConcRef.current += delta; setCargoAuriteConc(cargoAuriteConcRef.current); break;
       case 'chromiteBar': cargoChromiteBarRef.current += delta; setCargoChromiteBar(cargoChromiteBarRef.current); break;
       case 'pyroxite': cargoPyroxiteRef.current += delta; setCargoPyroxite(cargoPyroxiteRef.current); break;
+      case 'hullPlateCopyRun':
+        hullPlateCopyRunsRef.current += delta;
+        setHullPlateCopyRuns(hullPlateCopyRunsRef.current);
+        break;
       case 'scrap': cargoScrapRef.current += delta; setCargoScrap(cargoScrapRef.current); break;
       case 'hullPlate': cargoHullPlateRef.current += delta; setCargoHullPlate(cargoHullPlateRef.current); break;
       case 'thrusterCoil': cargoThrusterCoilRef.current += delta; setCargoThrusterCoil(cargoThrusterCoilRef.current); break;
@@ -8056,6 +8065,9 @@ export default function App() {
         setAshDriftVisited(data.ashDriftVisited);
         ashDriftVisitedRef.current = data.ashDriftVisited;
       }
+      const savedRuns = data.hullPlateCopyRuns;
+      hullPlateCopyRunsRef.current = Number.isSafeInteger(savedRuns) && savedRuns > 0 ? savedRuns : 0;
+      setHullPlateCopyRuns(hullPlateCopyRunsRef.current);
       const loadedScrap = readItem(data, 'scrap');
       if (loadedScrap !== null) {
         setCargoScrap(loadedScrap);
@@ -8490,7 +8502,7 @@ export default function App() {
             if (typeof qty === 'number' && Number.isFinite(qty) && qty > 0) fabInputs[itemKey] = qty;
           }
         }
-        if (fabRecipe && data.isDocked === true && typeof af.remainingMs === 'number' && af.remainingMs > 0) {
+        if (fabRecipe && data.isDocked === true && typeof af.remainingMs === 'number' && Number.isFinite(af.remainingMs) && af.remainingMs >= 0) {
           const now = Date.now();
           const totalDurationMs = Math.max(af.remainingMs, fabRecipe.duration * 1000);
           const task = {
@@ -8575,6 +8587,7 @@ export default function App() {
       const data = {
         currentSystem,
         marks,
+        hullPlateCopyRuns,
         // The whole hold (content/inventory.ts): lenses, drones, colony goods, Rift goods, Vael ores, components, refined bars, raw ores, scrap and the Station Core.
         inventory: {
           silicateLens: cargoSilicateLensRef.current,
@@ -8693,7 +8706,7 @@ export default function App() {
       };
       localStorage.setItem(SAVE_SESSION_STORAGE_KEY, JSON.stringify(data));
     } catch (e) {}
-  }, [isDocked, currentSystem, marks, cargoFerrite, cargoRare, cargoAurite, cargoChromite, cargoPyrox, cargoScrap, cargoTritanium, cargoAuriteConc, cargoChromiteBar, cargoPyroxite, cargoHullPlate, cargoThrusterCoil, cargoSensorCore, cargoLatticeAlloy, cargoConductiveMesh, cargoThermalAlloy, cargoQuantumCore, cargoIntegritySeal, cargoThermalGrid, cargoPrismite, cargoNimbus, cargoRadflux, cargoPackedPrismite, cargoPackedNimbus, cargoPackedRadflux, cargoSilicateLens, cargoMetallicLens, cargoExoticLens, cargoExtractDrone, cargoDefenseDrone, cargoSalvageDrone, cargoCommandHub, cargoPolymer, cargoChemical, cargoPolymerComposite, cargoRiftSync, cargoPristinePrismite, cargoPristineNimbus, cargoPristineRadflux, riftRun, riftStats, gantryRefit, colonies, colonySaveCount, cargoStationCore, outpostDeployed, outpostModules, outpostStorage, dockedStationId, cargoMax, fitting, hullLayouts, skills, trainingQueue, missionIndex, missionStatus, missionPirateKills, hasGatePermit, beltRunActive, activeHaulContractId, tutorialDone, tutorialStep, tutorialBonusClaimed, milestoneIndustrialistClaimed, ashDriftVisited, hasProbeLauncher, firstCacheOpened, capBatteryInstalled, capBatteryCount, agentStanding, chartTheDriftStatus, ownedHulls, activeHull, activeFabricate, schematicLevels, activeResearch, dataCache, shipCapacitor, scanCooldownSec, laserFreq, fittedLens, lensCharges, dronesTick]);
+  }, [isDocked, currentSystem, marks, hullPlateCopyRuns, cargoFerrite, cargoRare, cargoAurite, cargoChromite, cargoPyrox, cargoScrap, cargoTritanium, cargoAuriteConc, cargoChromiteBar, cargoPyroxite, cargoHullPlate, cargoThrusterCoil, cargoSensorCore, cargoLatticeAlloy, cargoConductiveMesh, cargoThermalAlloy, cargoQuantumCore, cargoIntegritySeal, cargoThermalGrid, cargoPrismite, cargoNimbus, cargoRadflux, cargoPackedPrismite, cargoPackedNimbus, cargoPackedRadflux, cargoSilicateLens, cargoMetallicLens, cargoExoticLens, cargoExtractDrone, cargoDefenseDrone, cargoSalvageDrone, cargoCommandHub, cargoPolymer, cargoChemical, cargoPolymerComposite, cargoRiftSync, cargoPristinePrismite, cargoPristineNimbus, cargoPristineRadflux, riftRun, riftStats, gantryRefit, colonies, colonySaveCount, cargoStationCore, outpostDeployed, outpostModules, outpostStorage, dockedStationId, cargoMax, fitting, hullLayouts, skills, trainingQueue, missionIndex, missionStatus, missionPirateKills, hasGatePermit, beltRunActive, activeHaulContractId, tutorialDone, tutorialStep, tutorialBonusClaimed, milestoneIndustrialistClaimed, ashDriftVisited, hasProbeLauncher, firstCacheOpened, capBatteryInstalled, capBatteryCount, agentStanding, chartTheDriftStatus, ownedHulls, activeHull, activeFabricate, fabricatorUiState.remainingSec, schematicLevels, activeResearch, dataCache, shipCapacitor, scanCooldownSec, laserFreq, fittedLens, lensCharges, dronesTick]);
 
   // Master Industrialist milestone threshold trigger (>= 1,000 MARKS)
   useEffect(() => {
@@ -9029,6 +9042,8 @@ export default function App() {
     setScanFailed(false);
     setDataCache(null);
     dataCacheRef.current = null;
+    hullPlateCopyRunsRef.current = 0;
+    setHullPlateCopyRuns(0);
     cargoFerriteRef.current = 0;
     cargoRareRef.current = 0;
     cargoAuriteRef.current = 0;
@@ -12959,12 +12974,13 @@ export default function App() {
     gameAudio.playPurchaseConfirmed();
   };
 
-  const buyCommodity = useCallback((key: 'silicateLens' | 'metallicLens' | 'exoticLens' | 'extractDrone' | 'defenseDrone' | 'salvageDrone' | 'commandHub' | 'polymer' | 'chemical' | 'polymerComposite') => {
+  const buyCommodity = useCallback((key: 'hullPlateCopyRun' | 'silicateLens' | 'metallicLens' | 'exoticLens' | 'extractDrone' | 'defenseDrone' | 'salvageDrone' | 'commandHub' | 'polymer' | 'chemical' | 'polymerComposite') => {
     if (!isDockedRef.current) return;
     const prices = getStationPrices(currentSystemRef.current);
-    const price = prices[key];
-    const vol = ITEM_VOLUMES[key] || 1;
-    const name = INGREDIENT_NAMES[key] || key;
+    const isCopy = key === 'hullPlateCopyRun';
+    const price = isCopy ? HULL_PLATE_COPY.price : prices[key];
+    const vol = ITEM_VOLUMES[key] ?? 1;
+    const name = isCopy ? 'Hull Plate Blueprint Copy' : INGREDIENT_NAMES[key] || key;
 
     if (marksRef.current < price) {
       gameAudio.playErrorBuzz();
@@ -12977,7 +12993,7 @@ export default function App() {
       return;
     }
 
-    if (getCurrentCargoVolume() + vol > cargoMaxRef.current) {
+    if (vol > 0 && getCurrentCargoVolume() + vol > cargoMaxRef.current) {
       gameAudio.playErrorBuzz();
       setToastNotice({
         id: `toast_cargofull_${Date.now()}`,
@@ -12993,12 +13009,12 @@ export default function App() {
     setMarks(newMarks);
     setGameState((prev) => ({...prev, score: newMarks}));
 
-    addCargoItemQty(key, 1);
+    addCargoItemQty(key, isCopy ? HULL_PLATE_COPY.runs : 1);
     gameAudio.playPurchaseConfirmed();
     setToastNotice({
       id: `toast_bought_${key}_${Date.now()}`,
       title: `Purchased 1 ${name}`,
-      detail: `Purchased 1 ${name} (-${price} MARKS, +${vol} m³).`,
+      detail: isCopy ? `Added ${HULL_PLATE_COPY.runs} fabrication runs for ${price} MARKS.` : `Purchased 1 ${name} (-${price} MARKS, +${vol} m³).`,
       type: 'success',
     });
   }, [getCurrentCargoVolume, addCargoItemQty, setToastNotice]);
@@ -13092,8 +13108,9 @@ export default function App() {
       }
     }
 
-    const meLevel = schematicLevelsRef.current[recipeId]?.me ?? 0;
-    const teLevel = schematicLevelsRef.current[recipeId]?.te ?? 0;
+    const levels = recipeId === HULL_PLATE_COPY.recipeId ? undefined : schematicLevelsRef.current[recipeId];
+    const meLevel = levels?.me ?? 0;
+    const teLevel = levels?.te ?? 0;
     const reservedInputsSnapshot: Record<string, number> = {};
     let reservedVolume = 0;
 
@@ -13193,6 +13210,7 @@ export default function App() {
     const recipe = FABRICATOR_RECIPES[recipeId];
     if (!recipe) return;
 
+    if (recipeId === HULL_PLATE_COPY.recipeId) return;
     const curLevels = schematicLevelsRef.current[recipeId] || { me: 0, te: 0 };
     const curLevel = curLevels[track] || 0;
     if (curLevel >= 5) {
@@ -15658,6 +15676,8 @@ export default function App() {
       buyCommodity('defenseDrone');
     } else if (idx === MARKET_AFTER_MODULES + 7) {
       buyCommodity('salvageDrone');
+    } else if (idx === MARKET_AFTER_MODULES + 8) {
+      buyCommodity('hullPlateCopyRun');
     }
   }, [upgrades, marks, hasProbeLauncher, outpostDeployed, cargoStationCore, sellFerriteOre, sellAuriteOre, sellChromiteOre, sellPyroxOre, sellRareOre, sellModuleScrap, sellTritanium, sellAuriteConc, sellChromiteBar, sellPyroxite, sellHullPlate, sellThrusterCoil, sellSensorCore, sellLatticeAlloy, sellConductiveMesh, sellThermalAlloy, sellQuantumCore, sellIntegritySeal, sellThermalGrid, sellPrismite, sellNimbus, sellRadflux, sellPackedPrismite, sellPackedNimbus, sellPackedRadflux, sellSilicateLens, sellMetallicLens, sellExoticLens, sellExtractDrone, sellDefenseDrone, sellSalvageDrone, sellCommandHub, sellPolymer, sellChemical, sellPolymerComposite, buyCommodity, buyUpgrade, buyProbeLauncher, buyStationCore]);
 
@@ -17012,7 +17032,7 @@ export default function App() {
           (e.target as HTMLElement)?.tagName !== 'INPUT' &&
           (e.target as HTMLElement)?.tagName !== 'TEXTAREA'
         ) {
-          const totalRecipes = fabricatorRecipeOrder.length;
+          const totalRecipes = schematicsRecipeOrder.length;
 
           if (e.key === 'ArrowUp') {
             e.preventDefault();
@@ -17060,7 +17080,7 @@ export default function App() {
               finishTypewriterDialogue();
               return;
             }
-            const curRecipeId = fabricatorRecipeOrder[schematicsFocusRowRef.current];
+            const curRecipeId = schematicsRecipeOrder[schematicsFocusRowRef.current];
             if (curRecipeId) {
               startResearch(curRecipeId, schematicsFocusTrackRef.current);
             }
@@ -17445,7 +17465,7 @@ export default function App() {
 
         if (isMarketOrFitting) {
           if (stationTab === 'MARKET') {
-            const totalMarketCount = MARKET_AFTER_MODULES + 1 + 1 + 6; // module cards, probe launcher, deed, 6 buy rows
+            const totalMarketCount = MARKET_AFTER_MODULES + 2 + 7; // probe launcher, deed, and seven buy rows
             if (e.key === 'ArrowUp') {
               e.preventDefault();
               e.stopPropagation();
@@ -31071,6 +31091,7 @@ export default function App() {
                               { key: 'extractDrone' as const, name: 'Extraction Drone', price: extractDronePrice, vol: 5, held: cargoExtractDrone },
                               { key: 'defenseDrone' as const, name: 'Defense Drone', price: defenseDronePrice, vol: 5, held: cargoDefenseDrone },
                               { key: 'salvageDrone' as const, name: 'Salvage Drone', price: salvageDronePrice, vol: 5, held: cargoSalvageDrone },
+                              { key: 'hullPlateCopyRun' as const, name: 'Hull Plate Blueprint Copy', price: HULL_PLATE_COPY.price, vol: 0, held: hullPlateCopyRuns },
                             ];
 
                             return (
@@ -31084,7 +31105,7 @@ export default function App() {
                                       color: '#4CC9F0',
                                       margin: 0,
                                     }}>
-                                    Buy Lenses &amp; Drones
+                                    Buy Lenses, Drones &amp; Blueprints
                                   </h3>
                                   <span style={{ fontFamily: "'Inter', sans-serif", fontSize: '11px', color: '#AEB6CA' }}>
                                     Industrial commodities
@@ -31094,8 +31115,8 @@ export default function App() {
                                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
                                   {p3Items.map((cItem, cIdx) => {
                                     const canAfford = marks >= cItem.price;
-                                    const hasRoom = getCurrentCargoVolume() + cItem.vol <= cargoMax;
-                                    const isFocused = marketFocusIndex === commodityItems.length + purchasableModules.length + 1 + cIdx;
+                                    const hasRoom = cItem.vol === 0 || getCurrentCargoVolume() + cItem.vol <= cargoMax;
+                                    const isFocused = marketFocusIndex === MARKET_AFTER_MODULES + 2 + cIdx;
 
                                     return (
                                       <div
@@ -31132,7 +31153,7 @@ export default function App() {
                                               overflow: 'hidden',
                                               flexShrink: 0,
                                             }}>
-                                            <MarketItemIcon itemKey={cItem.key} assetsRecord={assets} unkeyedUrls={keyedModuleDataUrls} />
+                                            <MarketItemIcon itemKey={cItem.key === 'hullPlateCopyRun' ? HULL_PLATE_COPY.recipeId : cItem.key} assetsRecord={assets} unkeyedUrls={keyedModuleDataUrls} />
                                           </div>
                                           <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
                                             <span
@@ -31149,7 +31170,7 @@ export default function App() {
                                               {cItem.name}
                                             </span>
                                             <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: '11px', color: '#AEB6CA' }}>
-                                              {cItem.vol} m³ · Held: {cItem.held}
+                                              {cItem.key === 'hullPlateCopyRun' ? `${HULL_PLATE_COPY.runs} runs/copy · ${cItem.held} left` : `${cItem.vol} m³ · Held: ${cItem.held}`}
                                             </span>
                                           </div>
                                         </div>
@@ -35131,7 +35152,7 @@ export default function App() {
                               overflow: 'hidden',
                               textOverflow: 'ellipsis',
                             }}>
-                            · {Object.keys(FABRICATOR_RECIPES).length} blueprints across 4 tiers · ME/TE live efficiency · Outputs require free hold volume
+                            · {Object.keys(FABRICATOR_RECIPES).length} recipes · ME/TE on researchable recipes · Outputs require free hold volume
                           </span>
                         </div>
                         <div
@@ -35201,7 +35222,7 @@ export default function App() {
                               color: '#AEB6CA',
                               zIndex: 1,
                             }}>
-                            Jobs continue in background while flying or docked
+                            <button type="button" onClick={abortActiveFabricate}>Cancel job &amp; refund inputs</button>
                           </span>
                           <CycleProgressBar
                             active={isCurrentlyFabricating}
@@ -35228,8 +35249,10 @@ export default function App() {
                           const category = getRecipeCategory(recipeId);
                           const iconSrc = getFabricatorAssetSrc(recipeId, assets, keyedModuleDataUrls);
 
-                          const meLvl = schematicLevels[recipe.id]?.me ?? 0;
-                          const teLvl = schematicLevels[recipe.id]?.te ?? 0;
+                          const isCopy = recipe.id === HULL_PLATE_COPY.recipeId;
+                          const levels = isCopy ? undefined : schematicLevels[recipe.id];
+                          const meLvl = levels?.me ?? 0;
+                          const teLvl = levels?.te ?? 0;
 
                           const inputsList = Object.entries(recipe.inputs).map(([key, baseReq]) => {
                             const req = meQty(baseReq as number, meLvl);
@@ -35256,7 +35279,7 @@ export default function App() {
                           const isFocused = fabricatorFocusIndex === idx;
                           const isThisRecipeFabricating = isCurrentlyFabricating && activeFabricate?.recipeId === recipe.id;
 
-                          const showGroupHeader = idx === 0 || idx === 3 || idx === 6 || idx === 10;
+                          const showGroupHeader = isCopy || idx === 0 || idx === 3 || idx === 6 || idx === 10;
 
                           // Button styling and content
                           let btnContent: React.ReactNode;
@@ -35425,7 +35448,7 @@ export default function App() {
                                           fontSize: '10px',
                                           fontWeight: 700,
                                         }}>
-                                        ME {meLvl}/5 · TE {teLvl}/5
+                                        {isCopy ? 'Fixed recipe' : `ME ${meLvl}/5 · TE ${teLvl}/5`}
                                       </span>
                                     </div>
 
@@ -35814,7 +35837,7 @@ export default function App() {
                           overflowY: 'auto',
                           boxSizing: 'border-box',
                         }}>
-                        {fabricatorRecipeOrder.map((recipeId, idx) => {
+                        {schematicsRecipeOrder.map((recipeId, idx) => {
                           const recipe = FABRICATOR_RECIPES[recipeId];
                           if (!recipe) return null;
 

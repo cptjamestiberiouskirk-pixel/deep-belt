@@ -197,6 +197,87 @@ test('fabricator: a recipe with materials on hand can be built', async ({page}) 
   expectClean(problems);
 });
 
+test('salvage copy: buy two runs, resume an eight-second job, and exhaust the copy', async ({page}, testInfo) => {
+  const problems = await docked(page, {
+    ...RICH, marks: 500, milestoneIndustrialistClaimed: true, cargoScrap: 24,
+    hullPlateCopyRuns: undefined, schematicLevels: {hull_plate: {me: 5, te: 5}},
+  });
+  const copy = page.getByTestId('market-card-hullPlateCopyRun');
+  const recipe = page.getByTestId('fab-recipe-salvage_hull_plate');
+  const jobButton = recipe.getByRole('button');
+  await page.keyboard.press('f');
+  await expect(jobButton).toBeDisabled();
+  await expect(page.getByTestId('fab-recipe-hull_plate')).toContainText('ME 5/5');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('1');
+  await expect(copy).toContainText('0 left');
+  await expect.poll(() => copy.locator('img').evaluateAll(images => images.some(image => (image as HTMLImageElement).naturalWidth > 0))).toBe(true);
+  await copy.scrollIntoViewIfNeeded();
+  await page.screenshot({path: testInfo.outputPath('market-1280.png')});
+  await copy.getByRole('button').click();
+  await expect(copy).toContainText('2 left');
+  await expect(copy.getByRole('button')).toBeDisabled();
+  await expect.poll(async () => (await readSave(page))?.marks).toBe(0);
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('f');
+  await expect(recipe).toContainText('8.0s');
+  await recipe.scrollIntoViewIfNeeded();
+  await page.screenshot({path: testInfo.outputPath('fabricator-1280.png')});
+  await jobButton.click();
+  await expect.poll(async () => (await readSave(page))?.activeFabricate?.inputs).toEqual({scrap: 8, hullPlateCopyRun: 1});
+  await expect.poll(async () => (await readSave(page))?.activeFabricate?.remainingMs).toBeLessThan(6500);
+  const running = (await readSave(page))!;
+  expect(running.inventory.scrap).toBe(16);
+  expect(running.hullPlateCopyRuns).toBe(1);
+  await page.reload();
+  await enterGame(page);
+  await expect.poll(async () => (await readSave(page))?.activeFabricate?.remainingMs).toBeLessThanOrEqual(running.activeFabricate.remainingMs);
+  await expect.poll(async () => (await readSave(page))?.inventory.hullPlate).toBe(1);
+  await page.keyboard.press('f');
+  await jobButton.click();
+  await expect.poll(async () => (await readSave(page))?.inventory.hullPlate).toBe(2);
+  await expect(jobButton).toBeDisabled();
+  await page.reload();
+  await enterGame(page);
+  await expect.poll(() => readSave(page)).toMatchObject({
+    marks: 0, hullPlateCopyRuns: 0, inventory: {scrap: 8, hullPlate: 2}, activeFabricate: null,
+    schematicLevels: {hull_plate: {me: 5, te: 5}},
+  });
+  expectClean(problems);
+});
+
+test('salvage copy: purchases stack and canceling a resumed job refunds its run and scrap once', async ({page}, testInfo) => {
+  await page.setViewportSize({width: 800, height: 600});
+  const problems = await docked(page, {...RICH, marks: 1000, milestoneIndustrialistClaimed: true, cargoScrap: 8});
+  await page.keyboard.press('1');
+  const copy = page.getByTestId('market-card-hullPlateCopyRun');
+  await copy.getByRole('button').click();
+  await copy.getByRole('button').click();
+  await expect(copy).toContainText('4 left');
+  await page.screenshot({path: testInfo.outputPath('market-800.png')});
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('f');
+  const recipe = page.getByTestId('fab-recipe-salvage_hull_plate');
+  await recipe.scrollIntoViewIfNeeded();
+  await page.screenshot({path: testInfo.outputPath('fabricator-800.png')});
+  await recipe.getByRole('button').click();
+  await expect.poll(() => readSave(page)).toMatchObject({
+    hullPlateCopyRuns: 3, inventory: {scrap: 0}, activeFabricate: {recipeId: 'salvage_hull_plate'},
+  });
+  await page.reload();
+  await enterGame(page);
+  await page.keyboard.press('f');
+  const cancel = page.getByRole('button', {name: 'Cancel job & refund inputs'});
+  await cancel.click();
+  await expect(cancel).toHaveCount(0);
+  await page.reload();
+  await enterGame(page);
+  await expect.poll(() => readSave(page)).toMatchObject({
+    marks: 0, hullPlateCopyRuns: 4, inventory: {scrap: 8, hullPlate: 0}, activeFabricate: null,
+  });
+  expectClean(problems);
+});
+
 test('hangar: a new hull can be bought', async ({page}) => {
   // The Tern, a Hauler, needs Hauler Piloting I to buy (step 27); its hold takes the stocked cargo.
   const problems = await docked(page, {...STOCKED, skills: {haulerPiloting: 1}});
