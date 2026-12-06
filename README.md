@@ -55,7 +55,7 @@ Deep Belt runs entirely in the browser with no backend, no external asset reques
   <p><em>Walk the cel-shaded concourse with A/D or open any of the 9 station terminals directly by hotkey.</em></p>
 </div>
 
-Docking at Harrow Station Alpha or Vael Station repairs shields, armor, and hull for free and sheds active raider waves. Walk the corridor (`A` / `D` or click the floor) past Officer Vance and press `E` beside any bay, or jump straight to any terminal by shortcut:
+Docking at Harrow Station Alpha or Vael Station repairs shields, armor, and hull for free and sheds active raider waves. Officer Vance greets you once per visit to Harrow. Click him in the corridor to hear him again. Opening or closing terminals leaves his voice quiet. Walk the corridor (`A` / `D` or click the floor) past Officer Vance and press `E` beside any bay, or jump straight to any terminal by shortcut:
 
 | Key | Terminal | What It Does |
 | --- | --- | --- |
