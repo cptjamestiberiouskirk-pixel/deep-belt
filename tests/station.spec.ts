@@ -1,5 +1,5 @@
 import {expect, test, type Page} from '@playwright/test';
-import {enterGame, expectClean, expectTitle, openWithSave, readSave, RICH, settle, watch} from './helpers';
+import {enterGame, expectClean, expectTitle, openWithSave, readSave, RICH, settle, undock, watch} from './helpers';
 import {LENSES} from '../content/lenses';
 import {MODULES} from '../content/modules';
 
@@ -31,6 +31,50 @@ const TERMINALS: Array<[key: string, heading: string | RegExp]> = [
   ['f', /^FABRICATOR$/],
   ['k', /^SCHEMATICS$/],
 ];
+
+test('leaving Agent returns to the corridor without replaying Vance', async ({page}) => {
+  const problems = await docked(page, {...RICH, milestoneIndustrialistClaimed: true});
+  const plays = () => page.evaluate(() => (window as any).__DEEP_BELT_PROBE__.dialoguePlayCount());
+  await expect.poll(plays).toBe(1);
+  await page.locator('[data-tut-target="agent-tab"]').click();
+  await expect(page.getByText('OPERATIONS (OSK)').first()).toBeVisible();
+  await expect.poll(plays).toBe(2); // Osk speaks on entering his terminal.
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('button', {name: 'Talk to Officer Vance'})).toBeVisible();
+  expect(await plays()).toBe(2);
+  expectClean(problems);
+});
+
+test('Vance speaks once per visit and when addressed, even after browsing terminals', async ({page}) => {
+  const problems = await docked(page, {...RICH, milestoneIndustrialistClaimed: true});
+  const plays = () => page.evaluate(() => (window as any).__DEEP_BELT_PROBE__.dialoguePlayCount());
+  await expect.poll(plays).toBe(1);
+  await page.getByRole('button', {name: 'Dismiss dialogue'}).click();
+  for (const [key, heading] of TERMINALS.filter(([key]) => key !== '4')) {
+    await page.keyboard.press(key);
+    await expect(page.getByText(heading).first()).toBeVisible();
+    expect(await plays(), `opened terminal ${key}`).toBe(1);
+    await page.keyboard.press('Escape');
+    await expect(page.getByText(heading).first()).toBeHidden();
+    expect(await plays(), `closed terminal ${key}`).toBe(1);
+  }
+  const vance = page.getByRole('button', {name: 'Talk to Officer Vance'});
+  await vance.click();
+  await expect.poll(plays).toBe(2);
+  await expect(page.getByText(/Try not to scratch the paint\./)).toBeVisible();
+  await vance.click();
+  await expect.poll(plays).toBe(3);
+  await expect(page.getByText(/Standard tariff applies\./)).toBeVisible();
+
+  await undock(page);
+  await expect(async () => {
+    await page.keyboard.press('f');
+    await expect(page.getByText('Docked · safe')).toBeVisible({timeout: 1500});
+  }).toPass({timeout: 30_000});
+  await expect.poll(plays).toBe(4);
+  await expect(page.getByText(/Try not to scratch the paint\./)).toBeVisible();
+  expectClean(problems);
+});
 
 test('every station terminal opens and closes', async ({page}) => {
   const problems = await docked(page);

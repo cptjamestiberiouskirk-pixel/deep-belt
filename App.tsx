@@ -2247,6 +2247,11 @@ export const DOCK_OFFICER_LINES = [
   "Long-range sensors keep picking up subspace tremors from the Cinder Rift south-west of here. Only a Rift-synchronized hull survives inside that horizon.",
 ];
 
+function speakVanceLine(index: number) {
+  const clip = characterClip(DOCK_OFFICER_LINES[index]);
+  if (clip && gameAudio.getVoiceVolume() > 0) gameAudio.sayDialogue(clip, 'character');
+}
+
 // The player's own outpost has no dock officer; its core AI speaks instead.
 export const OUTPOST_CORE_AI_LINES = [
   "Outpost core online. Dock clamps engaged. You are the only pilot on the manifest.",
@@ -5716,6 +5721,7 @@ export default function App() {
 
   // Dock Officer dialogue - initialized to 0 ("Welcome to Harrow Station, Captain...")
   const [dialogueIndex, setDialogueIndex] = useState(0);
+  const atHarrowStation = gameState.status === 'PLAYING' && isDocked && currentSystem === 'Harrow' && dockedStationId !== 'outpost';
 
   // Navigational Waypoint & Warp Destination Menu
   const [waypoint, setWaypoint] = useState<{x: number; y: number} | null>(null);
@@ -10039,10 +10045,26 @@ export default function App() {
     // Guard 8: 0.3s input debounce on dialogue
     if (!canStationInput()) return;
     gameAudio.playDialogueAdvance();
-    setDialogueIndex((prev) => (prev + 1) % DOCK_OFFICER_LINES.length);
+    const next = (dialogueIndex + 1) % DOCK_OFFICER_LINES.length;
+    setDialogueIndex(next);
+    if (atHarrowStation && stationTab === 'DOCK') speakVanceLine(next);
     if (!tutorialDoneRef.current && tutorialStepRef.current === 0) {
       setTutorialStep(1);
       tutorialStepRef.current = 1;
+    }
+  };
+
+  const talkToCorridorOfficer = (clickedOfficer = false) => {
+    if (isCommsDismissed && dockedStationId !== 'outpost') {
+      setIsCommsDismissed(false);
+      if (atHarrowStation) speakVanceLine(dialogueIndex);
+    } else if (typedDialogueLen < currentDialogueFullTextRef.current.length) {
+      finishTypewriterDialogue();
+      if (clickedOfficer && atHarrowStation) speakVanceLine(dialogueIndex);
+    } else if (currentSystem === 'Vael') {
+      setVaelDialogueIndex((prev) => (prev + 1) % VAEL_DOCK_OFFICER_LINES.length);
+    } else {
+      advanceDialogue();
     }
   };
 
@@ -17590,19 +17612,7 @@ export default function App() {
               handleCompleteTutorial();
               return;
             }
-            if (isCommsDismissed && dockedStationIdRef.current !== 'outpost') {
-              setIsCommsDismissed(false);
-              return;
-            }
-            if (typedDialogueLen < currentCorridorSpeechText.length) {
-              finishTypewriterDialogue();
-              return;
-            }
-            if (currentSystem === 'Vael') {
-              setVaelDialogueIndex((prev) => (prev + 1) % VAEL_DOCK_OFFICER_LINES.length);
-            } else {
-              advanceDialogue();
-            }
+            talkToCorridorOfficer();
             return;
           }
           return;
@@ -18096,6 +18106,8 @@ export default function App() {
     lockedTargetId,
     isDocked,
     isCommsDismissed,
+    typedDialogueLen,
+    dialogueIndex,
     isCargoHoldOpen,
     stationTab,
     isWarpMenuOpen,
@@ -25227,7 +25239,14 @@ export default function App() {
       (stationTab !== 'DOCK' || isOutpostBuildOpen || corridorSpeechVisible)
         ? characterClip(currentCorridorSpeechText)
         : undefined;
-    useSpokenLine(activeCharacterClip, 'character', dialogueEnabled);
+    // Terminal strips also display Vance's text. Only arrival and addressing him should voice it.
+    useSpokenLine(activeCharacterClip?.startsWith('vance-') ? undefined : activeCharacterClip, 'character', dialogueEnabled);
+    useEffect(() => {
+      if (!atHarrowStation) return;
+      setDialogueIndex(0);
+      speakVanceLine(0);
+      return () => gameAudio.stopDialogue('character');
+    }, [atHarrowStation]);
 
     const stationAmbience = gameState.status === 'PLAYING' && isDocked && sfxVolume > 0 && !isSfxMuted;
     useEffect(() => {
@@ -29259,11 +29278,7 @@ export default function App() {
                     aria-expanded={!isCommsDismissed}
                     onClick={(e) => {
                       e.stopPropagation();
-                      if (isCommsDismissed) {
-                        setIsCommsDismissed(false);
-                      } else {
-                        handleAdvanceDialogue();
-                      }
+                      talkToCorridorOfficer(true);
                     }}
                     style={{
                       position: 'absolute',
@@ -29364,17 +29379,7 @@ export default function App() {
                     <div
                       ref={speechBubbleRef}
                       key="dock-speech-bubble"
-                      onClick={() => {
-                        if (isTyping) {
-                          finishTypewriterDialogue();
-                        } else {
-                          if (currentSystem === 'Vael') {
-                            setVaelDialogueIndex((prev) => (prev + 1) % VAEL_DOCK_OFFICER_LINES.length);
-                          } else {
-                            advanceDialogue();
-                          }
-                        }
-                      }}
+                      onClick={() => talkToCorridorOfficer()}
                       title={isTyping ? "Click to show full text" : "Click to advance dialogue"}
                       style={{
                         background: '#FFFDF5',
@@ -29415,6 +29420,7 @@ export default function App() {
                         <button
                           onClick={(e) => {
                             e.stopPropagation();
+                            if (atHarrowStation) gameAudio.stopDialogue('character');
                             setIsCommsDismissed(true);
                           }}
                           aria-label="Dismiss dialogue"
