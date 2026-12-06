@@ -13,6 +13,20 @@ Format, checked by `node dev/lessons.mjs --check`. A field's text may go on over
 - Status: open | promoted to PLAYBOOK "<section>" | closed: <why the rule no longer holds>
 ```
 
+## 2026-12-06: A new station card shifted three keyboard test routes
+- What went wrong: the Lance Driver purchase and two Gantry build tests selected neighboring cards after the Market and Fabricator gained a blueprint copy.
+- Why: the tests counted upward from the first row using the previous length of each list.
+- Rule going forward: when testing wraparound navigation, derive the key count from the rendered list and target card. Verify the purchase or build through the save.
+- Evidence: tests/lance.spec.ts and tests/lategame.spec.ts call wrapUpToCard. The initial full-suite.log in E:/DevTemp/deep-belt-hull-copy-20261206 records the three failures.
+- Status: open
+
+## 2026-12-06: The Hull Plate copy showed a placeholder in the Market
+- What went wrong: the copy could be bought and fabricated, but the Market card showed a dark square at both viewport sizes.
+- Why: the card passed the inventory key hullPlate to an icon lookup indexed by Fabricator recipe ID.
+- Rule going forward: give MarketItemIcon the recipe asset key when a Market card reuses Fabricator art, and check that its image decoded on the scrolled card.
+- Evidence: tests/station.spec.ts, “salvage copy: buy two runs”; the first focused run's market-1280.png and market-800.png in E:/DevTemp/deep-belt-hull-copy-20261206/focused.
+- Status: open
+
 ## 2026-12-04: A pirate kill probe missed the bounty toast after the wallet had been credited
 - What went wrong: the Vael pilot finished its combat window but the post-fight assertion never saw the bounty banner. The failure snapshot showed the wreck and wallet at 500,600 after starting at 500,000.
 - Why: a toast is transient. Starting to look for it after the frame recorder finishes can miss a kill the game already recorded.

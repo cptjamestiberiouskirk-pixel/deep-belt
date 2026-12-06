@@ -16,6 +16,7 @@ import {
   warpTo,
   watch,
   whereAmI,
+  wrapUpToCard,
 } from './helpers';
 
 import {PIXELS_PER_KM} from '../content/flight';
@@ -324,8 +325,7 @@ test('flagship: the Gantry hold refit raises the hold to 2,500 m³ and survives 
   await page.keyboard.press('f');
   await expect(page.getByText(/^FABRICATOR$/).first()).toBeVisible();
   await settle(page);
-  // The list wraps: three steps up from the first recipe is the refit.
-  for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowUp');
+  await wrapUpToCard(page, page.getByTestId(/^fab-recipe-/), 'fab-recipe-gantry_refit');
   await page.keyboard.press('Enter');
   await expect.poll(async () => (await readSave(page))!.activeFabricate?.recipeId).toBe('gantry_refit');
   expect((await readSave(page))!.inventory.polymerComposite).toBe(0);
@@ -802,8 +802,7 @@ test('flagship: a build survives a reload, and the Gantry can be boarded', async
   await page.keyboard.press('f');
   await expect(page.getByText(/^FABRICATOR$/).first()).toBeVisible();
   await settle(page);
-  // The list wraps, so one step up from the first recipe is the last: the flagship.
-  await page.keyboard.press('ArrowUp');
+  await wrapUpToCard(page, page.getByTestId(/^fab-recipe-/), 'fab-recipe-gantry_command');
   await page.keyboard.press('Enter');
   await expect.poll(async () => (await readSave(page))!.activeFabricate?.recipeId).toBe('gantry_command');
   expect((await readSave(page))!.inventory.quantumCore).toBe(0);
