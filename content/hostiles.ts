@@ -116,8 +116,7 @@ export const BELT_PIRATE = {
  * A wave raider, two of which a Notice heat wave sends after the ship: the Belt Two pirate's
  * flight and fire (80% speed, 5.0 km standoff, an 8-damage bolt every 3.0 s within 8.0 km)
  * on its first tuning's HP. It does not respawn. Its 250 MARKS bounty is the Belt Two
- * pirate's; App.tsx's kill by the ship's guns pays by system, so a raider killed that way in
- * Vael pays the Vael pirate's 600.
+ * pirate's, whether a weapon or defense drone makes the kill in Harrow or Vael.
  */
 export const RAIDER = {
   shield: 60,

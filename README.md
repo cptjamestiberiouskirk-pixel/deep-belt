@@ -99,9 +99,9 @@ Docking at Harrow Station Alpha or Vael Station repairs shields, armor, and hull
 
 **Hostiles, Notice & Salvage:**
 
-- **Standoff steering AI:** Engaged hostiles (other than the Rift Warden's plain orbit) fly smooth turn-rate-capped arcs and hold their preferred standoff distance instead of twitching on range edges.
+- **Standoff steering AI:** Engaged hostiles fly smooth turn-rate-capped arcs and hold their preferred standoff distance instead of twitching on range edges.
 - **Belt pirates & kiting Skiffs:** Select a hostile to see its current and maximum shield, armor, and hull in the Target panel. Belt Two holds an outlaw Pirate Frigate (`84/56/42` HP, `5.0 km` orbit, `250 MARKS` bounty). Crossing into Vael introduces Heavy Pirate Frigates (`200/200/200` HP, `22` dmg bolts, `600 MARKS`) and the **Raider Skiff** patrolling the Vael gate (`60/40/30` HP, `100%` base Ferrier speed, `3.5 rad/s` turn cap, `9.5 km` orbit, `12 km` fire range, `300 MARKS`). The Skiff stays outside a `Light Cannon`'s `8 km` reach unless you bring `Navigation` speed or a `12 km` `Lance Driver` (the Overview highlights out-of-reach hostiles in amber).
-- **Notice & raider waves:** Laser mining (`0.8 Notice/s`) and selling more than `200` Ferrite at once (with each refined `Tritanium` counted as `2` Ferrite) raise your `Notice` meter (`0-100`). Hitting `100` dispatches two wave raiders after your ship; training `Low Profile` expands the safe sale cap up to `600` Ferrite and halves mining Notice.
+- **Notice & raider waves:** Laser mining (`0.8 Notice/s`) and selling more than `200` Ferrite at once (with each refined `Tritanium` counted as `2` Ferrite) raise your `Notice` meter (`0-100`). Hitting `100` dispatches two wave raiders after your ship. Each pays `250 MARKS` in either system for a weapon or defense-drone kill; training `Low Profile` expands the safe sale cap up to `600` Ferrite and halves mining Notice.
 - **Wreck salvage, scanning & insurance:** Destroying a hostile pays its bounty and selects its wreck for salvaging (`E` or a Salvage Drone) to recover `Module Scrap`. In open space, a `Core Probe Launcher` (`P`) runs a 3-ring timing sweep (`2` hits of `3`, widened by `Signal Analysis`, lockout shortened by `Signal Recovery`) to uncover `Data Cache` containers (`600 MARKS` plus a capacitor battery, `60s` cooldown). If your ship is destroyed, cargo is lost and you are towed back to Harrow for a flat insurance fee while fitted modules remain intact.
 
 ### 4. Frontier Progression & Self-Contained Engineering
@@ -148,7 +148,7 @@ The game plays with keyboard and mouse, or touch, in landscape orientation.
 | Left-click an object, or `Tab` | Select a target; `Tab` cycles the nearest ones |
 | `L` | Lock the selected target |
 | `1` / `2` / `3` | Mine / fire fitted weapon(s) / toggle shield booster |
-| `Q` / `O` | Approach / orbit target |
+| `Q` / `O` | Approach / hold an orbit around the selected target |
 | `[` / `]` | Tune the mining laser to the rock's frequency (a mismatch overheats it) |
 | `M` | Open the warp menu; `1` to `9`, `0`, `-` warp to a destination |
 | `F` | Dock when in range of a station or deployed outpost |
