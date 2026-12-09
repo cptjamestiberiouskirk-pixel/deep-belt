@@ -24,6 +24,28 @@ test('combat: a pirate can be locked, destroyed and its wreck salvaged', async (
   expectClean(problems);
 });
 
+test('the selected rare crystal reaches Harrow Market after mining with an old Ferrite lock', async ({page}) => {
+  await launch(page, {tutorialDone: false, tutorialStep: 3});
+  await flyTo(page, 'Belt Two');
+  await page.getByText('Ore', {exact: true}).click();
+  await page.getByText('Ferrite Asteroid B-2', {exact: true}).last().click();
+  await page.keyboard.press('l');
+  const target = page.getByTestId('target-panel');
+  await expect(target).toContainText('Locked');
+  await page.getByText('Rare Crystal Asteroid B-1', {exact: true}).last().click();
+  await tuneLaser(page);
+  await page.keyboard.press('1');
+  await expect(target).toContainText('Locked');
+  await expect.poll(async () => (await readSave(page))!.inventory.rare, {timeout: 25_000}).toBe(50);
+  await page.keyboard.press('1');
+  await flyTo(page, 'Harrow Station Alpha');
+  await page.keyboard.press('f');
+  await expect(page.getByText('Docked · safe')).toBeVisible();
+  await page.keyboard.press('1');
+  await expect(page.getByTestId('market-row-rare').getByText('50', {exact: true})).toBeVisible();
+  expect((await readSave(page))!.inventory.ferrite).toBe(0);
+});
+
 test('the Belt Two pirate has 84 shield and 42 hull, 1.4x the first tuning', async ({page}) => {
   const problems = await launch(page);
   await flyTo(page, 'Belt Two');

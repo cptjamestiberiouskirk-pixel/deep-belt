@@ -1,5 +1,54 @@
 import {expect, test} from '@playwright/test';
-import {coachStep, enterGame, expectClean, mineUntil, openFresh, readSave, settle, tuneLaser, undock, warpTo, watch} from './helpers';
+import {coachStep, enterGame, expectClean, mineUntil, openFresh, openWithSave, readSave, settle, tuneLaser, undock, warpTo, watch} from './helpers';
+
+test('the flight coach clears the selected target and keeps planet actions visible', async ({page}) => {
+  await openWithSave(page, {tutorialStep: 3, tutorialDone: false});
+  await enterGame(page);
+  await undock(page);
+  await page.getByText('Harrow V', {exact: true}).last().click();
+  const coach = page.getByTestId('tutorial-coach');
+  const target = page.getByTestId('target-panel');
+  for (const viewport of [{width: 1280, height: 800}, {width: 800, height: 600}]) {
+    await page.setViewportSize(viewport);
+    await expect(coach).toContainText('Warp to Belt One');
+    const coachBox = (await coach.boundingBox())!;
+    const targetBox = (await target.boundingBox())!;
+    expect(targetBox.y).toBeGreaterThan(coachBox.y + coachBox.height);
+    expect(await coach.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await expect(target.getByText('Out of Range (8.0 km)', {exact: true})).toBeInViewport({ratio: 0.99});
+  }
+});
+
+test('station narration waits for Fitting and Repair, and the Repair callout clears the open terminal', async ({page}) => {
+  const clips: string[] = [];
+  page.on('request', req => { if (req.url().includes('/voice/coach-')) clips.push(req.url().split('/').pop()!); });
+  await page.addInitScript(() => localStorage.setItem('deep_belt_voice_volume', '0.5'));
+  await openWithSave(page, {marks: 1000, tutorialStep: 9, tutorialDone: false});
+  await enterGame(page);
+  await page.keyboard.press('3');
+  await page.getByTestId('skill-card-mining').getByRole('button').click();
+  const coach = page.getByTestId('tutorial-coach');
+  await expect(coach).toContainText('STEP 11 OF 15');
+  await expect(coach).not.toContainText('Ship stats');
+  expect(clips).not.toContain('coach-23.mp3');
+  await page.keyboard.press('2');
+  await expect(coach).toContainText('Ship stats');
+  await expect.poll(() => clips).toContain('coach-23.mp3');
+  await coach.getByRole('button', {name: 'Next', exact: true}).click();
+  const pill = page.getByText('REPAIR [5]', {exact: true});
+  await expect(pill).toBeVisible();
+  expect(await pill.evaluate(el => {
+    const prior = el.style.pointerEvents;
+    el.style.pointerEvents = 'auto';
+    try {
+      const r = el.getBoundingClientRect();
+      return [0.15, 0.5, 0.85].every(y => document.elementFromPoint(r.x + r.width / 2, r.y + r.height * y) === el);
+    } finally { el.style.pointerEvents = prior; }
+  })).toBe(true);
+  expect(clips).not.toContain('coach-24.mp3');
+  await page.keyboard.press('5');
+  await expect.poll(() => clips).toContain('coach-24.mp3');
+});
 
 test('a new pilot can finish the whole 15-step training and storyline loop without premature advances or clipping', async ({page}) => {
   test.setTimeout(480_000);

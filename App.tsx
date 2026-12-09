@@ -1603,7 +1603,16 @@ export const TUTORIAL_STEPS_CONFIG: TutorialStepConfig[] = [
   },
 ];
 
+const categoriesWithSkills = SKILL_CATEGORY_ORDER.filter(category => SKILL_DEFINITIONS.some(skill => SKILLS[skill.id].category === category));
+const skillCategoryPairs = categoriesWithSkills.filter((_, index) => index % 2 === 0).map((_, index) => {
+  const categories = categoriesWithSkills.slice(index * 2, index * 2 + 2);
+  const rows = 1 + Math.max(...categories.map(category => SKILL_DEFINITIONS.filter(skill => SKILLS[skill.id].category === category).length));
+  return {categories, rows};
+});
+
 export interface CoachStepData {
+  terminals?: string[];
+  openPrompt?: string;
   title: string;
   lines: string[];
 }
@@ -1643,26 +1652,38 @@ export const COACH_STEPS_DATA: CoachStepData[] = [
   },
   {
     title: 'Trade at Market',
+    terminals: ['MARKET'],
+    openPrompt: 'Open Market [1].',
     lines: ['Open Market [1] and Sell All [S] (+100 MARKS).'],
   },
   {
     title: 'Queue Skill Training',
+    terminals: ['SKILLS'],
+    openPrompt: 'Open Skills [3].',
     lines: ['Open Skills [3] and Train a Rank 1 skill.', 'Skills train in real time while you fly.'],
   },
   {
     title: 'Ship Fitting',
+    terminals: ['FITTING'],
+    openPrompt: 'Open Fitting [2].',
     lines: ['Open Fitting [2] to view slots & Ship stats.', 'Press Next [Enter] when ready to continue.'],
   },
   {
     title: 'Repair & Fleet Hangar',
+    terminals: ['REPAIR', 'HANGAR'],
+    openPrompt: 'Visit Repair [5] and Fleet Hangar [6].',
     lines: ['Visit Repair [5] and Fleet Hangar [6].', 'Inspect hulls, then press Next [Enter].'],
   },
   {
     title: 'Station Industry',
+    terminals: ['REFINERY', 'FABRICATOR', 'SCHEMATICS'],
+    openPrompt: 'Visit Refinery [R], Fabricator [F] and Schematics [K].',
     lines: ['Visit Refinery [R], Fabricator [F] & Schematics [K].', 'Tour all 3 bays, then press Next [Enter].'],
   },
   {
     title: 'Meet Agent Osk',
+    terminals: ['AGENT'],
+    openPrompt: 'Open Agent [4].',
     lines: ['Open Agent [4] and Accept Contract 1.', '3 contracts unlock the Vael Gate Permit.'],
   },
   {
@@ -1764,11 +1785,13 @@ const TutorialCoachCard = React.memo(({
   const totalSteps = COACH_STEPS_DATA.length;
 
   let spokenClip = coachClip(tutorialStep);
-  let title = COACH_STEPS_DATA[tutorialStep]?.title ?? 'Training';
-  let lines: string[] = COACH_STEPS_DATA[tutorialStep]?.lines ?? [];
+  const step = COACH_STEPS_DATA[tutorialStep];
+  const inStepMenu = !step?.terminals || (isDocked && step.terminals.includes(stationTab));
+  let title = step?.title ?? 'Training';
+  let lines = !inStepMenu && step.openPrompt ? [step.openPrompt] : step?.lines ?? [];
 
   if (tutorialStep === 5) {
-    const targetRockId = lockedTargetId || selectedTargetId || playerRef.current.targetLockedId || playerRef.current.miningTargetId;
+    const targetRockId = playerRef.current.miningTargetId || selectedTargetId || lockedTargetId;
     const targetRock = targetRockId ? asteroidsRef.current.find((a) => a.id === targetRockId) : null;
     const isMismatched = Boolean(targetRock && targetRock.stabilityFreq !== laserFreq);
     spokenClip = coachClip(tutorialStep, targetRock?.stabilityFreq, laserFreq);
@@ -1784,7 +1807,7 @@ const TutorialCoachCard = React.memo(({
     }
   }
 
-  useSpokenLine(spokenClip, 'coach', voiceEnabled);
+  useSpokenLine(inStepMenu ? spokenClip : undefined, 'coach', voiceEnabled);
 
   const renderInstructionLine = (text: string) => {
     const parts = text.split(/(\[[^\]]+\])/);
@@ -1829,12 +1852,14 @@ const TutorialCoachCard = React.memo(({
 
   return (
     <div
+      data-testid="tutorial-coach"
       onClick={(e) => e.stopPropagation()}
       onPointerDown={(e) => e.stopPropagation()}
       style={{
-        position: 'absolute',
-        left: isGutterMode ? '8px' : '16px',
-        top: isDocked ? '56px' : '312px',
+        position: isDocked ? 'absolute' : 'relative',
+        left: isDocked ? (isGutterMode ? '8px' : '16px') : undefined,
+        top: isDocked ? '56px' : undefined,
+        flexShrink: 0,
         width: isGutterMode ? '80px' : '260px',
         height: 'auto',
         minHeight: '116px',
@@ -1853,13 +1878,14 @@ const TutorialCoachCard = React.memo(({
         gap: isGutterMode ? '5px' : '4px',
         userSelect: 'none',
       }}>
-      {/* Header: Title text + 7 progress pips */}
+      {/* Training step and progress pips */}
       <div style={{
         display: 'flex',
         flexDirection: isGutterMode ? 'column' : 'row',
         alignItems: isGutterMode ? 'flex-start' : 'center',
         justifyContent: 'space-between',
         gap: isGutterMode ? '3px' : '6px',
+        flexWrap: 'wrap',
       }}>
         <span
           style={{
@@ -1874,7 +1900,7 @@ const TutorialCoachCard = React.memo(({
           }}>
           {isGutterMode ? `STEP ${tutorialStep + 1} OF ${totalSteps}` : `TRAINING STEP ${tutorialStep + 1} OF ${totalSteps}`}
         </span>
-        <div style={{ display: 'flex', gap: isGutterMode ? '2px' : '2px', alignItems: 'center', flexWrap: isGutterMode ? 'wrap' : 'nowrap' }}>
+        <div style={{ display: 'flex', gap: '2px', alignItems: 'center', flexWrap: 'wrap' }}>
           {Array.from({ length: totalSteps }, (_, pipIdx) => {
             const pipColor =
               pipIdx < tutorialStep
@@ -4692,13 +4718,13 @@ export default function App() {
       } else if (tutorialStep === 9) {
         targetKey = stationTab === 'SKILLS' ? 'skill-train-mining' : 'skills-tab';
       } else if (tutorialStep === 10) {
-        targetKey = tutVisitedTabs.fitting ? 'next-tut-btn' : 'fitting-tab';
+        targetKey = stationTab === 'FITTING' ? 'next-tut-btn' : 'fitting-tab';
       } else if (tutorialStep === 11) {
         targetKey = !tutVisitedTabs.repair
           ? 'repair-tab'
           : !tutVisitedTabs.hangar
             ? 'hangar-tab'
-            : 'next-tut-btn';
+            : COACH_STEPS_DATA[tutorialStep].terminals?.includes(stationTab) ? 'next-tut-btn' : 'repair-tab';
       } else if (tutorialStep === 12) {
         targetKey = !tutVisitedTabs.refinery
           ? 'refinery-tab'
@@ -4706,7 +4732,7 @@ export default function App() {
             ? 'fabricator-tab'
             : !tutVisitedTabs.schematics
               ? 'schematics-tab'
-              : 'next-tut-btn';
+              : COACH_STEPS_DATA[tutorialStep].terminals?.includes(stationTab) ? 'next-tut-btn' : 'refinery-tab';
       } else if (tutorialStep === 13) {
         targetKey = stationTab === 'AGENT' ? 'agent-accept-btn' : 'agent-tab';
       } else if (tutorialStep === 14) {
@@ -12219,7 +12245,7 @@ export default function App() {
       return;
     }
 
-    const currentTargetId = p.targetLockedId || selectedTargetId;
+    const currentTargetId = selectedTargetId || p.targetLockedId;
     let ast = asteroidsRef.current.find((a) => a.id === currentTargetId);
     if (!currentTargetId || !ast) {
       gameAudio.playErrorBuzz();
@@ -14771,7 +14797,7 @@ export default function App() {
           tutHint = 'Select an asteroid [Tab], Lock [L], then press Approach [Q] or Orbit [O].';
           break;
         case 5: {
-          const targetRockId = lockedTargetIdRef.current || selectedTargetIdRef.current || playerRef.current.targetLockedId;
+          const targetRockId = playerRef.current.miningTargetId || selectedTargetIdRef.current || lockedTargetIdRef.current;
           const targetRock = targetRockId ? asteroidsRef.current.find((a) => a.id === targetRockId) : null;
           const isMismatched = Boolean(targetRock && targetRock.stabilityFreq !== laserFreqRef.current);
           tutGoal = isMismatched ? 'Tune laser frequency' : 'Mine 50 Ferrite Ore';
@@ -16878,7 +16904,7 @@ export default function App() {
             (curTutStep === 10 && vTabs.fitting) ||
             (curTutStep === 11 && vTabs.repair && vTabs.hangar) ||
             (curTutStep === 12 && vTabs.refinery && vTabs.fabricator && vTabs.schematics);
-          if (canAdvanceStationStep) {
+          if (canAdvanceStationStep && COACH_STEPS_DATA[curTutStep].terminals?.includes(stationTabRef.current)) {
             if (e.repeat) return;
             e.preventDefault();
             e.stopPropagation();
@@ -19859,8 +19885,8 @@ export default function App() {
                     setCargoFerrite(cargoFerriteRef.current);
                   }
 
-                  // Floating green/cyan "+50 ORE" rising and fading above Ferrier
-                  addFloatingText(`+${extractionAmount} ORE${isLensMatched ? ` [LENS +${Math.round((lensBonus - 1) * 100)}%]` : ''}`, p.x, p.y - 25, '#00f0ff');
+                  const minedItem = ast.type === 'ore' ? 'rare' : ast.type;
+                  addFloatingText(`+${extractionAmount} ${INGREDIENT_NAMES[minedItem]}${isLensMatched ? ` [LENS +${Math.round((lensBonus - 1) * 100)}%]` : ''}`, p.x, p.y - 25, '#00f0ff');
                   gameAudio.cycleClick();
 
                   // Lens wear: exactly -1 charge per matching completed cycle
@@ -26163,13 +26189,13 @@ export default function App() {
           } else if (tutorialStep === 9) {
             calloutLabel = stationTab === 'SKILLS' ? 'TRAIN SKILL' : 'SKILLS [3]';
           } else if (tutorialStep === 10) {
-            calloutLabel = tutVisitedTabs.fitting ? 'NEXT [ENTER]' : 'FITTING [2]';
+            calloutLabel = stationTab === 'FITTING' ? 'NEXT [ENTER]' : 'FITTING [2]';
           } else if (tutorialStep === 11) {
             calloutLabel = !tutVisitedTabs.repair
               ? 'REPAIR [5]'
               : !tutVisitedTabs.hangar
                 ? 'HANGAR [6]'
-                : 'NEXT [ENTER]';
+                : COACH_STEPS_DATA[tutorialStep].terminals?.includes(stationTab) ? 'NEXT [ENTER]' : 'REPAIR [5]';
           } else if (tutorialStep === 12) {
             calloutLabel = !tutVisitedTabs.refinery
               ? 'REFINERY [R]'
@@ -26177,7 +26203,7 @@ export default function App() {
                 ? 'FABRICATOR [F]'
                 : !tutVisitedTabs.schematics
                   ? 'SCHEMATICS [K]'
-                  : 'NEXT [ENTER]';
+                  : COACH_STEPS_DATA[tutorialStep].terminals?.includes(stationTab) ? 'NEXT [ENTER]' : 'REFINERY [R]';
           } else if (tutorialStep === 13) {
             calloutLabel = stationTab === 'AGENT' ? 'ACCEPT [ENTER]' : 'AGENT [4]';
           } else if (tutorialStep === 14) {
@@ -26235,7 +26261,7 @@ export default function App() {
                     boxShadow: '0 0 0 6px rgba(255, 181, 71, 0.27)',
                     transition: 'all 0.2s ease',
                     pointerEvents: 'none',
-                    zIndex: 48,
+                    zIndex: isDocked && stationTab !== 'DOCK' ? 58 : 48,
                   }}
                 />
               )}
@@ -26259,7 +26285,7 @@ export default function App() {
                     justifyContent: 'center',
                     boxShadow: '2px 2px 0 #0A0E1A',
                     pointerEvents: 'none',
-                    zIndex: 49,
+                    zIndex: isDocked && stationTab !== 'DOCK' ? 59 : 49,
                     whiteSpace: 'nowrap',
                     ...calloutStyle,
                   }}>
@@ -26764,7 +26790,7 @@ export default function App() {
           />
         )}
 
-          {/* TOAST NOTIFICATIONS (TUTORIAL: TOP-CENTER; STANDARD: LEFT COLUMN STACK OR DOCKED RIGHT) */}
+          {/* TOAST NOTIFICATIONS (TUTORIAL: TOP-CENTER; STANDARD: BESIDE THE FLIGHT HUD OR DOCKED RIGHT) */}
           {/* Not on the title screen: a toast still running when the pilot quits would draw over it. */}
           {toasts.length > 0 && gameState.status !== 'START' && (() => {
             const isTutorialToast = (t: ToastNotice) =>
@@ -26872,7 +26898,7 @@ export default function App() {
                       pointerEvents: 'none',
                       ...(isDocked
                         ? { right: '16px', bottom: '88px', left: 'auto', top: 'auto', width: '320px', maxWidth: '320px', alignItems: 'flex-end' }
-                        : { left: '16px', bottom: '116px', top: 'auto', right: 'auto', width: '260px', maxWidth: '260px', alignItems: 'flex-start' }),
+                        : { left: '292px', bottom: '150px', top: 'auto', right: 'auto', width: '260px', maxWidth: '260px', alignItems: 'flex-start' }),
                       display: 'flex',
                       flexDirection: 'column',
                       gap: '4px',
@@ -27232,17 +27258,17 @@ export default function App() {
             }
 
             return (
-              <>
+              <div style={{
+                position: 'absolute', left: '16px', top: '52px', bottom: '120px', width: '260px',
+                display: 'flex', flexDirection: 'column', gap: '10px', pointerEvents: 'none',
+              }}>
                 {/* 1. SHIP STATUS PANEL */}
                 <div
                   onClick={(e) => e.stopPropagation()}
                   onPointerDown={(e) => e.stopPropagation()}
                   style={{
-                    position: 'absolute',
-                    left: '16px',
-                    top: '52px',
-                    width: '260px',
-                    height: '256px',
+                    position: 'relative',
+                    flexShrink: 0,
                     boxSizing: 'border-box',
                     background: '#1A2133',
                     border: '3px solid #0A0E1A',
@@ -27463,26 +27489,8 @@ export default function App() {
                         onClick={(e) => e.stopPropagation()}
                         onPointerDown={(e) => e.stopPropagation()}
                         style={{
-                          position: 'absolute',
-                          left: '16px',
-                          top: !tutorialDone ? '432px' : '316px',
-                          width: '260px',
-                          maxHeight: isAsteroid ? '244px' : !tutorialDone && !isPirate ? '160px' : undefined,
-                          height: isAsteroid || isPirate ? 'auto' : !tutorialDone
-                            ? (effectiveTargetObj.type === 'Planet'
-                                  ? '160px'
-                                  : (effectiveTargetObj.type === 'Station' && effectiveTargetObj.distKm <= 2.0)
-                                    ? '160px'
-                                    : effectiveTargetObj.type === 'Depot'
-                                      ? '160px'
-                                      : '140px')
-                            : (effectiveTargetObj.type === 'Planet'
-                                  ? '186px'
-                                  : (effectiveTargetObj.type === 'Station' && effectiveTargetObj.distKm <= 2.0)
-                                    ? '164px'
-                                    : effectiveTargetObj.type === 'Depot'
-                                      ? '164px'
-                                      : '140px'),
+                          position: 'relative',
+                          minHeight: 0,
                           boxSizing: 'border-box',
                           background: '#1A2133',
                           border: '3px solid #0A0E1A',
@@ -27561,7 +27569,7 @@ export default function App() {
                             flex: 1,
                             justifyContent: isAsteroid ? 'flex-start' : 'space-between',
                             minHeight: 0,
-                            overflowY: isAsteroid ? 'auto' : 'hidden',
+                            overflowY: 'auto',
                           }}>
                           {/* Target Header Row */}
                           <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
@@ -28302,11 +28310,8 @@ export default function App() {
                     onClick={(e) => e.stopPropagation()}
                     onPointerDown={(e) => e.stopPropagation()}
                     style={{
-                      position: 'absolute',
-                      left: '16px',
-                      top: !tutorialDone ? '432px' : '316px',
-                      width: '260px',
-                      height: '70px',
+                      flexShrink: 0,
+                      minHeight: '70px',
                       boxSizing: 'border-box',
                       background: 'rgba(26, 33, 51, 0.7)',
                       border: '2px dashed #AEB6CA',
@@ -28326,7 +28331,7 @@ export default function App() {
                     No target selected. Click something in space or Overview.
                   </div>
                 )}
-              </>
+              </div>
             );
           })()}
 
@@ -29326,7 +29331,7 @@ export default function App() {
                       isDocked={true}
                       stationTab={stationTab}
                       voiceEnabled={dialogueEnabled}
-                      canAdvanceStep={canAdv}
+                      canAdvanceStep={canAdv && COACH_STEPS_DATA[tutorialStep]?.terminals?.includes(stationTab)}
                       onAdvanceStep={() => {
                         gameAudio.playConfirmSelect();
                         const next = tutorialStep + 1;
@@ -34647,8 +34652,8 @@ export default function App() {
                       </div>
 
                       {/* Active Refining Banner (if currently refining) */}
-                      {isCurrentlyRefining && activeRefine && (
-                        <div
+                      {isCurrentlyRefining && activeRefine ? (
+                        <div className="station-job-status"
                           style={{
                             background: '#252F47',
                             borderBottom: '3px solid #0A0E1A',
@@ -34704,7 +34709,7 @@ export default function App() {
                             getProgress={() => refineryUiStateRef.current.progress}
                           />
                         </div>
-                      )}
+                      ) : <div className="station-job-status" aria-hidden="true" />}
 
                       {/* 4 Refinable Ore Rows List */}
                       <div
@@ -35178,8 +35183,8 @@ export default function App() {
                       </div>
 
                       {/* Active Fabrication Banner (if currently fabricating) */}
-                      {isCurrentlyFabricating && activeFabricate && (
-                        <div
+                      {isCurrentlyFabricating && activeFabricate ? (
+                        <div className="station-job-status"
                           style={{
                             background: '#252F47',
                             borderBottom: '3px solid #0A0E1A',
@@ -35235,7 +35240,7 @@ export default function App() {
                             getProgress={() => fabricatorUiStateRef.current.progress}
                           />
                         </div>
-                      )}
+                      ) : <div className="station-job-status" aria-hidden="true" />}
 
                       {/* Component Recipe Cards List (10 recipes dynamically generated) */}
                       <div
@@ -35773,8 +35778,8 @@ export default function App() {
                       </div>
 
                       {/* Active Research Banner (if currently researching) */}
-                      {isCurrentlyResearching && activeResearch && (
-                        <div
+                      {isCurrentlyResearching && activeResearch ? (
+                        <div className="station-job-status"
                           style={{
                             background: '#252F47',
                             borderBottom: '3px solid #0A0E1A',
@@ -35830,7 +35835,7 @@ export default function App() {
                             getProgress={() => researchUiStateRef.current.progress}
                           />
                         </div>
-                      )}
+                      ) : <div className="station-job-status" aria-hidden="true" />}
 
                       {/* 10 Recipe Schematics Cards List */}
                       <div
@@ -37239,7 +37244,7 @@ export default function App() {
 
                     <div className="p-3 md:p-3.5 flex flex-col gap-2.5 text-xs md:text-sm overflow-y-auto flex-1 min-h-0">
                       {stationTab === 'SKILLS' && (
-                        <div className="space-y-3.5">
+                        <div data-testid="skill-matrix" className="space-y-3.5">
                           {/* Queue Header & Active Status Banner */}
                           <div className="bg-[#252F47] p-3 rounded-xl border-[3px] border-[#0A0E1A] shadow-[3px_3px_0_#0A0E1A] flex flex-col gap-2">
                             <div className="flex items-center justify-between text-xs font-fredoka font-bold">
@@ -37253,11 +37258,11 @@ export default function App() {
                             </div>
 
                             {trainingQueue.length === 0 ? (
-                              <div className="text-xs text-[#AEB6CA] italic py-1 font-inter">
+                              <div className="skill-queue-slots text-xs text-[#AEB6CA] italic py-1 font-inter">
                                 Neural queue idle. Select a pilot skill below to commence real-time training.
                               </div>
                             ) : (
-                              <div className="space-y-2 pt-1 font-inter">
+                              <div className="skill-queue-slots grid grid-cols-3 items-start gap-2 pt-1 font-inter">
                                 {trainingQueue.map((item, idx) => {
                                   const def = SKILL_DEFINITIONS.find((s) => s.id === item.skillId);
                                   const isFirst = idx === 0;
@@ -37311,9 +37316,11 @@ export default function App() {
                         </div>
 
                         {/* Skills by category: a header per category that has a skill (design/content-tree.md 4.5) */}
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-1.5">
-                          {SKILL_CATEGORY_ORDER.filter((cat) => SKILL_DEFINITIONS.some((d) => SKILLS[d.id].category === cat)).map((cat) => (
-                          <div key={cat} data-testid={`skill-category-${cat}`} className="flex flex-col gap-2">
+                        <div className="grid gap-3 p-1.5">
+                          {skillCategoryPairs.map(({categories, rows}) => (
+                          <div key={categories[0]} className="skill-category-pair" style={{'--skill-rows': rows} as React.CSSProperties}>
+                          {categories.map(cat => (
+                          <div key={cat} data-testid={`skill-category-${cat}`} className="skill-category">
                           <div className="font-inter text-[11px] font-extrabold tracking-[1.5px] text-[#4CC9F0]">{cat.toUpperCase()}</div>
                           {SKILL_DEFINITIONS.map((def, sIdx) => {
                             if (SKILLS[def.id].category !== cat) return null;
@@ -37395,8 +37402,8 @@ export default function App() {
                                   </div>
 
                                   {/* Active Training Progress Bar */}
-                                  {isCurrentlyTraining && (
-                                    <div className="pt-1">
+                                  <div className="skill-progress pt-1">
+                                    {isCurrentlyTraining && (<>
                                       <div className="flex items-center justify-between text-[10px] font-mono-val text-[#2EC4B6] mb-1">
                                         <span>Training {ROMAN_NUMERALS[activeItem.targetLevel]}...</span>
                                         <span>{formatTime(Math.max(0, activeItem.duration - trainingElapsed))}</span>
@@ -37409,12 +37416,12 @@ export default function App() {
                                           }}
                                         />
                                       </div>
-                                    </div>
-                                  )}
+                                    </>)}
+                                  </div>
                                 </div>
 
                                 {/* Queue / Train Action Button */}
-                                <div className="pt-3">
+                                <div className="skill-action pt-3">
                                   {isMaxed ? (
                                     <button
                                       disabled
@@ -37461,6 +37468,8 @@ export default function App() {
                               </div>
                             );
                           })}
+                          </div>
+                          ))}
                           </div>
                           ))}
                         </div>
@@ -38226,7 +38235,7 @@ export default function App() {
 
         if (!tutorialDone) {
           if (tutorialStep === 5) {
-            const targetRockId = lockedTargetId || selectedTargetId || p.targetLockedId || p.miningTargetId;
+            const targetRockId = p.miningTargetId || selectedTargetId || lockedTargetId;
             const targetRock = targetRockId ? asteroidsRef.current.find((a) => a.id === targetRockId) : null;
             if (targetRock && targetRock.stabilityFreq !== laserFreq) {
               currentHintText = "Tune Laser [ / ] to match rock FREQ (prevents rapid strain)";
@@ -38273,7 +38282,7 @@ export default function App() {
         let isMineOutOfRange = false;
         let isMinePausedOutOfRange = false;
 
-        const targetAstId = lockedTargetId || selectedTargetId;
+        const targetAstId = p.miningTargetId || selectedTargetId || lockedTargetId;
         const targetAst = targetAstId
           ? asteroidsRef.current.find((a) => a.id === targetAstId && a.oreReserve > 0)
           : null;
