@@ -136,7 +136,7 @@ Docking at Harrow Station Alpha or Vael Station repairs shields, armor, and hull
 
 ## Controls
 
-The game plays with keyboard and mouse, or touch, in landscape orientation.
+The game plays with keyboard and mouse, or touch, in landscape orientation. In flight, the left HUD stacks ship status, active training instructions, and the selected target. Scroll inside the Target panel when its details extend below the available space. Starting the miner locks the selected asteroid and reports the ore delivered to your hold. Station skill cards reserve space for training progress. Refinery, Fabricator, and Schematics lists stay in place when jobs start or finish. Terminal-specific instructions and narration start when you open the indicated terminal.
 
 ### In Space
 

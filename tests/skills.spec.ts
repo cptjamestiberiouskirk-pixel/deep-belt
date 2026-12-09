@@ -65,6 +65,35 @@ test('skills: the Skills screen has a header per category, and training time and
   expectClean(problems);
 });
 
+test('training, queueing and canceling preserve skill card and button alignment', async ({page}) => {
+  await openWithSave(page, {...RICH, milestoneIndustrialistClaimed: true});
+  await enterGame(page);
+  await page.keyboard.press('3');
+  const matrix = page.getByTestId('skill-matrix');
+  const bounds = () => matrix.evaluate(el => {
+    const top = el.getBoundingClientRect().top;
+    return Array.from(el.querySelectorAll('[data-testid^="skill-card-"]'), card => {
+      const r = card.getBoundingClientRect();
+      return [r.x, r.y - top, r.width, r.height, card.querySelector('button')!.getBoundingClientRect().bottom - top].map(Math.round);
+    });
+  });
+  for (const width of [1280, 800]) {
+    await page.setViewportSize({width, height: width === 800 ? 600 : 800});
+    const initial = await bounds();
+    const mining = page.getByTestId('skill-card-mining');
+    const gunnery = page.getByTestId('skill-card-gunnery');
+    expect((await mining.boundingBox())!.height).toBe((await gunnery.boundingBox())!.height);
+    for (const card of [mining, gunnery, mining]) {
+      await card.getByRole('button').click();
+      expect(await bounds()).toEqual(initial);
+    }
+    for (let i = 0; i < 3; i++) {
+      await page.getByTitle('Cancel and refund MARKS').last().click();
+      expect(await bounds()).toEqual(initial);
+    }
+  }
+});
+
 test('skills screen: each card gives its numbers for the fitted miner and weapon', async ({page}) => {
   const problems = watch(page);
   await openWithSave(page, {

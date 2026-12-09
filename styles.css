@@ -5,3 +5,22 @@
  * layouts were written against.
  */
 @import 'tailwindcss';
+
+.skill-category-pair, .skill-category {
+  display: grid;
+  gap: 0.5rem 0.75rem;
+}
+
+@media (min-width: 40rem) {
+  .skill-category-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .skill-category {
+    grid-row: 1 / span var(--skill-rows);
+    grid-template-rows: subgrid;
+  }
+}
+
+/* Reserve the active row and button height through training, queueing and cancellation. */
+.station-job-status { box-sizing: border-box; flex: 0 0 44px; }
+.skill-progress { min-height: calc(0.25rem + 15px + 0.25rem + 0.5rem); }
+.skill-action > button { min-height: 2.25rem; }
+.skill-queue-slots { min-height: 4rem; }

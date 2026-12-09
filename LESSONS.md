@@ -13,6 +13,13 @@ Format, checked by `node dev/lessons.mjs --check`. A field's text may go on over
 - Status: open | promoted to PLAYBOOK "<section>" | closed: <why the rule no longer holds>
 ```
 
+## 2026-12-08: A matching lock and selection hid a mining target bug
+- What went wrong: the first mining check delivered 50 Rare Ore Crystal and missed the reported zero in Market.
+- Why: the check locked the same asteroid it selected. With Ferrite locked first, selecting a Rare Crystal updated the Target card while Mine still harvested Ferrite.
+- Rule going forward: start a mining target-change test with another ore locked, select the new asteroid, and check both ore quantities after docking.
+- Evidence: tests/space.spec.ts covers the selected rare crystal with a previous Ferrite lock and reads the Harrow Market row.
+- Status: open
+
 ## 2026-12-06: A new station card shifted three keyboard test routes
 - What went wrong: the Lance Driver purchase and two Gantry build tests selected neighboring cards after the Market and Fabricator gained a blueprint copy.
 - Why: the tests counted upward from the first row using the previous length of each list.
