@@ -189,7 +189,7 @@ The game plays with keyboard and mouse, or touch, in landscape orientation. In f
 | `utils/` | Rendering, UI, and audio helpers: `ship-visuals.ts`, `mining-visuals.ts`, `warp-visuals.ts`, `sound-effects.ts`, `CargoHoldPanel.tsx`, `MarketPanel.tsx`, and `helper.tsx` |
 | `assets/` | Runtime sprites, nebula backgrounds, 51 WAV effect cues, and 80 MP3 voice recordings |
 | `design/` | Game design document (`game_design_document.json`), roadmap and balance log (`content-tree.md`), and asset manifest |
-| `dev/` | Development scripts (`lessons.mjs`, `code-mode.ps1`) and pre-push git hook (`dev/hooks/pre-push`) |
+| `dev/` | Development scripts (`lessons.mjs`, `code-mode.ps1`), pre-push git hook (`dev/hooks/pre-push`), and the automated pull request review's scripts and rules (`tier.js`, `review-gate.js`, `risk-tiers.json`, with a `package.json` that makes Node read them as CommonJS) |
 | `tests/` | Playwright specs and probe cases (`667` tests listed across `60` files), `fast-check` property invariants (`properties.spec.ts`), balance probes (`balance-probe.spec.ts`), and archived real save fixtures (`fixtures/saves/`) |
 | `docs/` | Animated header icon (`icon.svg`), local SVG badges (`badges/`), live gameplay hero reel (`hero-reel.webp`), four animated WebP feature screens (`screen-1..4-*.webp`), animated architecture diagram (`architecture-flow.svg`), and legacy preview assets |
 
@@ -229,6 +229,8 @@ npm test
 `npm test` builds `dist/`, serves it locally on port `4173` (override with `PW_PORT`), and runs `408` headless Chromium tests across `57` spec files (`667` total listed across `60` files, with `259` balance and performance probe tests behind `PROBE=1`). The suite plays through the 15-step training loop, all 9 station terminals, v4-to-v5 save migrations, combat and hostile steering, destruction recovery, the Jump Gate to Vael, planetary colonies, player outposts, all three Rift stages, `fast-check` property invariants, and multiple viewport resolutions (`800x600` and `1280x800`). Balance measurements run via `PROBE=1 npx playwright test tests/balance-probe.spec.ts`. To measure just the Gunship fights in PowerShell, set `$env:PROBE='1'` and run `npx playwright test tests/balance-probe.spec.ts --grep 'gunship fight:'`. Each JSON line includes fight time, Cap, HP, per-mount shot counts and any weapon wait. Set `PROBE_OUT` to a fresh path to preserve the rows outside `test-results/`; the recorder appends to that file. Remove the flag with `Remove-Item Env:PROBE` before running the default suite.
 
 Every push to `main` and every pull request runs `npm run typecheck`, `npm run lint` (`oxlint --deny-warnings`), `npm run build`, and five sharded Playwright Chromium jobs via GitHub Actions ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)). Pushes to `main` that pass all jobs deploy `dist/` to GitHub Pages.
+
+Every pull request to `main` from a branch of this repository also gets an automated Claude review ([`.github/workflows/auto-review.yml`](.github/workflows/auto-review.yml), rules in [`REVIEW.md`](REVIEW.md) and [`dev/risk-tiers.json`](dev/risk-tiers.json)). It needs the owner's token in the `auto-review` environment. Pull requests from forks get no Claude review: the workflow gives no secret to code from outside. The gate runs in observe mode: it posts the status `auto-review/observe`, always success, saying whether it would pass. It is not a required check.
 
 ---
 

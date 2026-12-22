@@ -1,0 +1,5 @@
+{
+  "description": "The .js files in dev/ (tier.js, review-gate.js) are CommonJS; the repo's own package.json says ES modules.",
+  "private": true,
+  "type": "commonjs"
+}
