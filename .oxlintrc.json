@@ -21,6 +21,13 @@
       "rules": {
         "no-unused-vars": ["error", {"caughtErrors": "none", "argsIgnorePattern": "^_", "varsIgnorePattern": "^_", "ignoreRestSiblings": true}]
       }
+    },
+    {
+      "files": ["dev/tier.js", "dev/review-gate.js"],
+      "rules": {
+        "no-useless-escape": "off",
+        "unicorn/no-useless-fallback-in-spread": "off"
+      }
     }
   ],
   "ignorePatterns": ["dist/**", "node_modules/**", "test-results/**", "playwright-report/**", ".adversarial-review/**", ".claude/**"]
