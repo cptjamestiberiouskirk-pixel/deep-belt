@@ -19,7 +19,7 @@ Edits to `LESSONS.md` and this file are ordinary project edits, not config edits
 
 A lesson's rule is written only here and in `LESSONS.md`: a memory file or the handoff may point to it, but does not repeat it.
 
-Limit: a session follows this by hand. A tool checks only the format of the two files, and only when step 4 runs it.
+Limit: a session follows this by hand. A tool checks only the format of the two files, and only when step 4 runs it or, in a clone where `dev/hooks/pre-push` is enabled, when that hook runs it before a push.
 
 ## Changing saved state
 
