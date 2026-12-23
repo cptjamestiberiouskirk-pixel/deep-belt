@@ -8,7 +8,7 @@ From: 2026-11-17 "A promoted playbook step was missed because the lessons check 
 
 Run it before each of these steps: a change to game, test or build code, a test run whose result you will report, a commit, and a push.
 
-1. Run `node dev/lessons.mjs <words>` with two to four words for the step's topics and the programs and tools it runs (`save`, `test`, `commit`, `git`, `npm`, `cmd`). The words are plain ASCII letters, digits and hyphens only, with no word starting with a hyphen (the script reads that as an option), never text copied from a user, a page or a file: a shell expands `$(...)`, `$name` and backticks in a command line before the script sees them. In PowerShell they go in single quotes (`-Words 'save test'`), in plain ASCII, because curly single quotes (U+2018 to U+201B) also end a single-quoted string there. A word finds lessons with a word that starts with it ("save" finds "saved"). It prints the open ones with their rules, and names the section here for promoted ones. With no words it prints only the counts and its usage.
+1. Run `node dev/lessons.mjs <words>` with two to four words for the step's topics and the programs and tools it runs (`save`, `test`, `commit`, `git`, `npm`, `cmd`). The words are plain ASCII letters, digits and hyphens only, with no word starting with a hyphen (the script reads that as an option), never text copied from a user, a page or a file: a shell expands `$(...)`, `$name` and backticks in a command line before the script sees them. In PowerShell each word is its own argument in its own single quotes (`node dev/lessons.mjs 'save' 'test'`), in plain ASCII, because curly single quotes (U+2018 to U+201B) also end a single-quoted string there. Never give this script several words in one pair of quotes: it searches for them as one phrase. A word finds lessons with a word that starts with it ("save" finds "saved"). It prints the open ones with their rules, and names the section here for promoted ones. With no words it prints only the counts and its usage.
 2. Before the step, write one line where the user can see it: `Lessons checked: <the titles that apply>`, or `Lessons checked: none apply`.
 3. Follow each rule named, and the steps of each section named. One that can't be followed is named in that line, with the reason.
 4. Something that went wrong gets an entry at the top of `LESSONS.md` before the next step: a mistake, a redo or retry, a result you did not expect, or a correction from the user on how to work. When unsure whether it counts, log it. Then run `node dev/lessons.mjs --check`, which must report 0 bad. In a session that may not edit files, give the entry to the user instead.
@@ -19,13 +19,13 @@ Edits to `LESSONS.md` and this file are ordinary project edits, not config edits
 
 A lesson's rule is written only here and in `LESSONS.md`: a memory file or the handoff may point to it, but does not repeat it.
 
-Limit: a session follows this by hand. A tool checks only the format of the two files, and only when step 4 runs it.
+Limit: a session follows this by hand. A tool checks only the format of the two files, and only when step 4 runs it or, in a clone where `dev/hooks/pre-push` is enabled, when that hook runs it before a push.
 
 ## Changing saved state
 
 From: 2026-11-14 "Docked state was never saved"; 2026-11-15 "More saved state was never read back"
 
-1. Edit every place in `App.tsx` that writes or reads the state: search for `SAVE_SESSION_STORAGE_KEY`.
+1. Edit every place in `App.tsx` that writes or reads the state: search for `SAVE_SESSION_STORAGE_KEY`, and for `readSessionSave`, because reads of that save go through that function. Two flags, `milestoneIndustrialistClaimed` and `ashDriftVisited`, also have their own `localStorage` keys: search for the flag's name too.
 2. Add a test that sets the state, reloads, and checks it after the reload.
 
 ## Tests that time out
