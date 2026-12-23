@@ -25,7 +25,7 @@ Limit: a session follows this by hand. A tool checks only the format of the two 
 
 From: 2026-11-14 "Docked state was never saved"; 2026-11-15 "More saved state was never read back"
 
-1. Edit every place in `App.tsx` that writes or reads the state: search for `SAVE_SESSION_STORAGE_KEY`.
+1. Edit every place in `App.tsx` that writes or reads the state: search for `SAVE_SESSION_STORAGE_KEY`, and for `readSessionSave(`, because reads go through that function.
 2. Add a test that sets the state, reloads, and checks it after the reload.
 
 ## Tests that time out
