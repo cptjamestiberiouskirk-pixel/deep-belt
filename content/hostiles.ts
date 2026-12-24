@@ -243,8 +243,8 @@ export const PARKED_PX_S = 5;
  * Whether the Skiff, out of a fight, keeps an undocked ship beyond its fire range on its way to
  * its post (skiffCourse). It does, unless the ship is one it fights on sight at 12 km and is
  * parked inside its leash: then it flies straight to its post, and fights that ship if it comes
- * within 12 km of it on the way or on its patrol. So it keeps off a ship past its leash, one that is warping, one too quiet for it to see at its fire
- * range (the Shade), and one on the move.
+ * within 12 km of it on the way or on its patrol. So it keeps off a ship past its leash, one that
+ * is warping, one too quiet for it to see at its fire range (the Shade), and one on the move.
  *
  * When it kept off a parked ship too, 8 of 120 recorded arrivals at the Vael gate had no fight.
  * The ship came out of its warp at 11.1 to 11.5 km while the Skiff faced away on its patrol. The

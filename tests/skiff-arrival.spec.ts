@@ -1,6 +1,6 @@
 import {readFileSync} from 'node:fs';
 import {expect, test} from '@playwright/test';
-import {PIXELS_PER_KM} from '../content/flight';
+import {PIXELS_PER_KM, SPACE_DRAG} from '../content/flight';
 import {SKIFF, skiffAggroKm, skiffCourse, skiffKeepsOff, standoffTurn, steerHeading} from '../content/hostiles';
 
 // A ship that warps to the Vael gate and stays there meets the Skiff every time. tests/skiff.spec.ts
@@ -12,7 +12,7 @@ import {SKIFF, skiffAggroKm, skiffCourse, skiffKeepsOff, standoffTurn, steerHead
 const DT = 1 / 60;
 /** A plain Ferrier's top speed at Navigation 0, px/s (content/flight.ts), which is the Skiff's own. */
 const TOP = 88;
-/** Every hull's signature but the Shade's, and the Shade's (constants.ts signatureRadiusKm). */
+/** Every hull's signature but the Shade's, and the Shade's (constants.ts getShipSignatureKm). */
 const [PLAIN_KM, SHADE_KM] = [8, 3];
 type Skiff = {x: number; y: number; heading: number; patrolAngle: number};
 type Ship = {x: number; y: number; vx: number; vy: number};
@@ -174,6 +174,60 @@ test('moving: a ship that flies about at any speed does not send the Skiff back 
   expect(back).toEqual([]);
   // The same flights show the fault when the Skiff keeps off no ship it would fight.
   expect(worstFirstTry).toBe(63);
+});
+
+test('grazing: from every start on its patrol circle the Skiff fights a ship parked 13.19 km from its post, and crosses 12 km 7 times at most', () => {
+  // 13.19 km, not 13.2: the patrol circle has a radius of 1.2 km, so for a ship at 13.2 km it only
+  // just touches 12 km, and a small difference in the start decides whether the Skiff fights.
+  let firedBefore = 0;
+  let most = 0;
+  const idle: string[] = [];
+  const headings: [string, (at: number) => number][] = [['along the circle', (at) => at + Math.PI / 2], ['outward', (at) => at], ['0 rad', () => 0]];
+  for (const at of angles(128)) for (const [name, heading] of headings) {
+    const start = () => {
+      const skiff = {x: SKIFF.postX + Math.cos(at) * SKIFF.patrolRadiusKm * PIXELS_PER_KM, y: SKIFF.postY + Math.sin(at) * SKIFF.patrolRadiusKm * PIXELS_PER_KM, heading: heading(at), patrolAngle: at};
+      return [skiff, {x: SKIFF.postX + 13.19 * PIXELS_PER_KM, y: SKIFF.postY, vx: 0, vy: 0}] as const;
+    };
+    const now = meet(...start(), 120, skiffKeepsOff);
+    if (now.shots === 0) idle.push(`from ${at.toFixed(2)} facing ${name}`);
+    most = Math.max(most, now.crossings);
+    if (meet(...start(), 120, always).shots > 0) firedBefore++;
+  }
+  expect(idle).toEqual([]);
+  expect(most).toBeLessThanOrEqual(7);
+  // With the old rule it fought from only some of the 384 starts.
+  expect(firedBefore).toBe(81);
+});
+
+test('charge: a ship that parks until the Skiff is 12.5 or 13 km off and then flies at it never gets nearer than 7.9 km', () => {
+  // The ship builds up to its top speed as in the game (content/flight.ts): each frame the thrust
+  // adds speed, then the drag takes its share, and the thrust is the one that settles at TOP.
+  // This guards a floor. The old rule holds it too, with a charge from 14 km, because the Skiff
+  // came no nearer than 13.18 km to a parked ship.
+  const drag = SPACE_DRAG ** (DT * 60);
+  const thrustPerFrame = (TOP * (1 - drag)) / drag;
+  const nearest = (keepsOff: KeepsOff, chargeKm: number) => {
+    const found: number[] = [];
+    let charged = 0;
+    for (const postKm of [6, 10.5]) for (const at of angles(8)) for (const from of angles(16)) {
+      const ship = {x: SKIFF.postX + Math.cos(at) * postKm * PIXELS_PER_KM, y: SKIFF.postY + Math.sin(at) * postKm * PIXELS_PER_KM, vx: 0, vy: 0};
+      const skiff = {x: ship.x + Math.cos(from) * 16 * PIXELS_PER_KM, y: ship.y + Math.sin(from) * 16 * PIXELS_PER_KM, heading: from + Math.PI, patrolAngle: 0};
+      let go = false;
+      const r = meet(skiff, ship, 40, keepsOff, PLAIN_KM, (s) => {
+        go ||= kmApart(skiff, s) <= chargeKm;
+        if (!go) return;
+        const course = Math.atan2(skiff.y - s.y, skiff.x - s.x);
+        s.vx = (s.vx + Math.cos(course) * thrustPerFrame) * drag;
+        s.vy = (s.vy + Math.sin(course) * thrustPerFrame) * drag;
+      });
+      if (go) charged++;
+      found.push(r.nearestKm);
+    }
+    expect(charged, 'every ship got to charge').toBe(256);
+    return Math.min(...found);
+  };
+  for (const chargeKm of [12.5, 13]) expect(nearest(skiffKeepsOff, chargeKm)).toBeGreaterThanOrEqual(7.9);
+  expect(nearest(always, 14)).toBeGreaterThanOrEqual(7.9);
 });
 
 test('quiet: it still keeps off a parked Shade, beyond its 12 km fire range, as before', () => {
