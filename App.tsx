@@ -143,7 +143,7 @@ import {
 import {armorMendRateAt, boosterCapAt, droneCycleAt, packedSalePriceAt, effectiveLoad, maxArmorAt, minerCycleAt, miningNoticePerSec, noticeFerrite, prerequisiteText, refineOutputAt, saleNotice, SCAN_BANDS, SCAN_SUCCESS_COOLDOWN_SEC, SCAN_SWEEP_RAD_PER_SEC, scanBandAt, scanLockoutSecAt, SKILL_CATEGORY_ORDER, skillLevels, SKILLS, unmetPrerequisites, weaponCycleAt} from './content/skills';
 import {formatSpeed, FULL_HOLD_THRUST_CUT, flightLimits, PIXELS_PER_KM, SPACE_DRAG, topSpeed} from './content/flight';
 import {SKILL_DEFINITIONS, speedBase} from './content/skill-cards';
-import {ASH_PIRATE, BELT_PIRATE, RAIDER, RIFT_CORSAIR, RIFT_SENTINEL, RIFT_WARDEN, SKIFF, skiffAggroKm, standoffTurn, steerHeading, VAEL_PIRATE, type HostileStats} from './content/hostiles';
+import {ASH_PIRATE, BELT_PIRATE, RAIDER, RIFT_CORSAIR, RIFT_SENTINEL, RIFT_WARDEN, SKIFF, skiffAggroKm, skiffCourse, standoffTurn, steerHeading, VAEL_PIRATE, type HostileStats} from './content/hostiles';
 import {
   buy as buyModule,
   canBuyMore,
@@ -20684,23 +20684,11 @@ export default function App() {
         raider.patrolAngle += 0.25 * dt;
         // Out of a fight it still keeps an undocked ship beyond its own fire range, at full
         // speed: a ship that chases it past the leash must not meet it on its way home (the
-        // probe found a Light Cannon at Navigation 0 then sat 2.3 km behind it). From 12 km,
-        // not its 8.9 km band edge, because turning about from a homeward heading takes
-        // about a second while the two close at up to 150 px/s (a test saw 4.7 km).
-        // Allow one turn's closing distance to rejoin the patrol gradually. A hard
-        // switch sent the Skiff back across the same boundary every few seconds.
-        const avoidance = isDocked ? 0 : Math.max(0, Math.min(1, (SKIFF.fireRangeKm + 2 - distanceKm) / 2));
-        const patrolPx = SKIFF.patrolRadiusKm * PIXELS_PER_KM;
-        const awayFromPost = Math.hypot(raider.x - SKIFF.postX, raider.y - SKIFF.postY) > patrolPx + 40;
-        const goalX = awayFromPost ? SKIFF.postX : SKIFF.postX + Math.cos(raider.patrolAngle) * patrolPx;
-        const goalY = awayFromPost ? SKIFF.postY : SKIFF.postY + Math.sin(raider.patrolAngle) * patrolPx;
-        const patrolHeading = Math.atan2(goalY - raider.y, goalX - raider.x);
-        const awayHeading = Math.atan2(raider.y - p.y, raider.x - p.x);
-        const patrolShare = (1 - avoidance) * (awayFromPost ? 0.7 : 0.4);
-        const vx = Math.cos(patrolHeading) * patrolShare + Math.cos(awayHeading) * avoidance;
-        const vy = Math.sin(patrolHeading) * patrolShare + Math.sin(awayHeading) * avoidance;
-        const cruise = raiderMaxSpeed * Math.hypot(vx, vy);
-        if (cruise > 0.01) steerHeading(raider, Math.atan2(vy, vx), dt, SKIFF.turnRadS);
+        // probe found a Light Cannon at Navigation 0 then sat 2.3 km behind it). How it does
+        // that and turns for home in one turn: content/hostiles.ts skiffCourse.
+        const course = skiffCourse(raider, isDocked ? null : p, raiderMaxSpeed);
+        const cruise = raiderMaxSpeed * course.speedShare;
+        if (cruise > 0.01) steerHeading(raider, course.heading, dt, SKIFF.turnRadS);
         raider.vx = Math.cos(raider.heading) * cruise;
         raider.vy = Math.sin(raider.heading) * cruise;
         raider.x += raider.vx * dt;
