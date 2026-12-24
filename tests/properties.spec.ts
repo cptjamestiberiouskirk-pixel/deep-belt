@@ -4,6 +4,7 @@ import {buy, canBuyMore, fit, layoutOf, newGameFitting, owned, parseFitting, SLO
 import type {HullId} from '../content/hulls';
 import {MARKET_MODULE_IDS, MINER_IDS, MODULES, type ModuleId} from '../content/modules';
 import {formatSpeed, PIXELS_PER_KM, topSpeed} from '../content/flight';
+import {PARKED_PX_S, SKIFF, skiffKeepsOff} from '../content/hostiles';
 import {effectiveLoad, minerCycleAt, miningNoticePerSec, saleNotice, skillLevels, SKILL_IDS, weaponCycleAt} from '../content/skills';
 
 // Property tests (TESTING.md): each states something that must always hold, and
@@ -193,6 +194,28 @@ test('flight: the speed shown in km/s reads back to the speed flown, to the show
       expect(shown).toMatch(/^\d+\.\d\d km\/s$/);
       expect(Math.abs(parseFloat(shown) - px / PIXELS_PER_KM)).toBeLessThanOrEqual(0.005 + 1e-9);
     }),
+  );
+});
+
+test('Skiff: a warping ship is always kept off, and more distance, more speed or a smaller signature never ends the keep-off', () => {
+  // Each is drawn half the time from near its own limit (25 km, 8 km, 5 px/s), so that pairs on both sides of it come up.
+  const around = (limit: number, max: number) => fc.oneof(fc.double({min: 0, max: 2 * limit, noNaN: true}), fc.double({min: 0, max, noNaN: true}));
+  const km = around(SKIFF.leashKm, 100);
+  const signature = around(8, 20);
+  const speed = around(PARKED_PX_S, 200);
+  fc.assert(
+    fc.property(km, km, signature, signature, speed, speed, fc.boolean(), (d1, d2, s1, s2, v1, v2, warping) => {
+      const [near, far] = d1 <= d2 ? [d1, d2] : [d2, d1];
+      const [quiet, loud] = s1 <= s2 ? [s1, s2] : [s2, s1];
+      const [slow, fast] = v1 <= v2 ? [v1, v2] : [v2, v1];
+      const ship = {fromPostKm: near, signatureKm: loud, warping, speedPx: slow};
+      expect(skiffKeepsOff({...ship, warping: true})).toBe(true);
+      if (!skiffKeepsOff(ship)) return;
+      expect(skiffKeepsOff({...ship, fromPostKm: far})).toBe(true);
+      expect(skiffKeepsOff({...ship, speedPx: fast})).toBe(true);
+      expect(skiffKeepsOff({...ship, signatureKm: quiet})).toBe(true);
+    }),
+    {numRuns: 2000},
   );
 });
 
