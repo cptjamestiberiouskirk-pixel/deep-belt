@@ -59,7 +59,17 @@ test('q80: record the Skiff case', async ({page}) => {
   await enterGame(page);
   await undock(page);
   await flyTo(page, 'Gate (Harrow)');
-  await expect.poll(async () => (await probe(page, 'skiff')).shots, {timeout: 60_000}).toBeGreaterThan(0);
+  try {
+    await expect.poll(async () => (await probe(page, 'skiff')).shots, {timeout: 60_000}).toBeGreaterThan(0);
+  } catch (e) {
+    // Where the two are when it never fired (run 04 of the first 24, and tests/skiff.spec.ts line 141 on main).
+    for (let i = 0; i < 5; i++) {
+      const [s, p] = [await probe(page, 'skiff'), await probe(page, 'player')];
+      console.log('Q80NOSHOT', JSON.stringify({km: km(s, p), shipToPostKm: km(p, {x: SKIFF.postX, y: SKIFF.postY}), skiffToPostKm: km(s, {x: SKIFF.postX, y: SKIFF.postY}), skiff: s, ship: {x: p.x, y: p.y, warpState: p.warpState, docked: p.docked, speed: p.speed}}));
+      await page.waitForTimeout(1000);
+    }
+    throw e;
+  }
   await expect.poll(async () => km(await probe(page, 'skiff'), await probe(page, 'player')), {timeout: 60_000}).toBeLessThan(10.1);
   await page.waitForTimeout(3000);
   const post = {x: SKIFF.postX, y: SKIFF.postY};
