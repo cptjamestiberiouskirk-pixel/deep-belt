@@ -236,12 +236,39 @@ export function skiffAggroKm(signatureKm: number): number {
   return SKIFF.fireRangeKm * (signatureKm / 8);
 }
 
+/** At or below this speed, in px/s, the Skiff takes a ship for parked (skiffKeepsOff): 0.1 km/s. */
+export const PARKED_PX_S = 5;
+
+/**
+ * Whether the Skiff, out of a fight, keeps an undocked ship beyond its fire range on its way to
+ * its post (skiffCourse). It does, unless the ship is one it fights on sight at 12 km and is
+ * parked inside its leash: then it flies straight to its post and meets that ship again. So it
+ * keeps off a ship past its leash, one that is warping, one too quiet for it to see at its fire
+ * range (the Shade), and one on the move.
+ *
+ * When it kept off a parked ship too, 8 of 120 recorded arrivals at the Vael gate had no fight.
+ * The ship came out of its warp at 11.1 to 11.5 km while the Skiff faced away on its patrol. The
+ * fight began, the Skiff passed 12 km as it turned about, and the fight ended. Then "to the post"
+ * and "away from the ship" cancelled out at 13.18 km, and it hung still there for as long as the
+ * ship stayed parked.
+ *
+ * It still keeps off a ship on the move, because flying home past one sent it back and forth
+ * across 12 km again: up to 51 times in 60 s in a simulation of ships at 5 to 88 px/s. At
+ * PARKED_PX_S and below, the same simulation crossed 12 km 3 times at most. Fading the keep-off
+ * with the ship's speed instead was worse: each of the six fades tried had a speed at which it
+ * crossed 99 times or more.
+ */
+export function skiffKeepsOff(ship: {fromPostKm: number; signatureKm: number; warping: boolean; speedPx: number}): boolean {
+  return ship.fromPostKm > SKIFF.leashKm || ship.warping || skiffAggroKm(ship.signatureKm) < SKIFF.fireRangeKm || ship.speedPx > PARKED_PX_S;
+}
+
 /** Where the Skiff steers and how fast it flies out of a fight: a heading in radians and a share of its top speed. */
 export type SkiffCourse = {heading: number; speedShare: number};
 
 /**
  * The Skiff's course out of a fight: back to its post, then round its patrol circle, while it
- * keeps an undocked ship beyond its own fire range. `ship` is null while the ship is docked.
+ * keeps `ship` beyond its own fire range. `ship` is null when there is none to keep off: the ship
+ * is docked, or is parked where the Skiff would fight it (skiffKeepsOff).
  *
  * It blends two directions, "to the post" and "away from the ship". Away from the ship counts
  * in full within the 12 km fire range and not at all past 14 km: a hard switch at 12 km sent

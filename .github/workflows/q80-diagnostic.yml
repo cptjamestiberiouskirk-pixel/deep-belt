@@ -7,7 +7,7 @@ permissions:
   contents: read
 jobs:
   hang:
-    name: Arrival at the Vael gate, unchanged game, part ${{ matrix.part }}
+    name: Arrival at the Vael gate, fixed game, part ${{ matrix.part }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     strategy:
@@ -23,6 +23,43 @@ jobs:
       - run: npx playwright test tests/tmp-hang.spec.ts --repeat-each=30 --workers=1 --retries=0
         env:
           HANG_OUT: ${{ runner.temp }}/hang.jsonl
-          HANG_LABEL: part${{ matrix.part }}
+          HANG_LABEL: fixed${{ matrix.part }}
       - if: always()
         run: gzip -9c "${{ runner.temp }}/hang.jsonl" | base64 -w 4000 | awk '{print "HANGDATA", NR, $0}'
+  flee:
+    name: The Q80 Skiff case, fixed game, 15 runs, part ${{ matrix.part }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: {node-version: 24, cache: npm}
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build
+      - run: |
+          npx vite preview --port 4173 --strictPort > "$RUNNER_TEMP/preview.log" 2>&1 &
+          for i in $(seq 60); do curl -sf http://localhost:4173/ > /dev/null && break; sleep 1; done
+          Q80_MAX=15 Q80_WANT=1000 Q80_DIR="$RUNNER_TEMP/q80" bash dev/tmp-q80/loop.sh
+  specs:
+    name: Specs, retries off, ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: hostile specs, args: tests/skiff.spec.ts tests/hostile-flight.spec.ts tests/hostile-band.spec.ts tests/hostile-speed.spec.ts tests/skiff-course.spec.ts tests/skiff-arrival.spec.ts}
+          - {name: orbit and combat, args: tests/orbit-and-combat.spec.ts}
+          - {name: skiff.spec.ts 5 times, args: tests/skiff.spec.ts --repeat-each=5}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: {node-version: 24, cache: npm}
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test ${{ matrix.args }} --retries=0
