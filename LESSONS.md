@@ -13,6 +13,20 @@ Format, checked by `node dev/lessons.mjs --check`. A field's text may go on over
 - Status: open | promoted to PLAYBOOK "<section>" | closed: <why the rule no longer holds>
 ```
 
+## 2026-12-24: The Skiff hung still between two directions that cancelled out
+- What went wrong: in 8 of 120 recorded arrivals at the Vael gate the Skiff hung still at 13.18 km from the parked ship and never fought. Two of the tests that wait for its first shot passed on a retry, so it looked like a slow runner.
+- Why: out of a fight it steered by a blend of "to its post" and "away from the ship", and a blend of two directions has a point where they cancel. A test did check the Skiff's course more than 12 km from a parked ship, but only at 12.5, 13, 13.9, 14.1 and 20 km. It hung still at 13.18 km, which none of them hit, and no test checked that it came back to fight. PR 16 took the blend away only for parked ships that the Skiff would fight; it still steers by it near the ships it keeps off (`skiffKeepsOff`).
+- Rule going forward: a steering rule that adds two directions is stepped from a grid of starts with the ship parked, and with it moving at several speeds. The test checks that the hostile doesn't cross its range back and forth, and that it doesn't stop short unless it is meant to keep off that ship.
+- Evidence: tests/skiff-arrival.spec.ts; GitHub runs 51611875261 (before) and 51616927902 (after).
+- Status: open
+
+## 2026-12-23: The Skiff blend that ended a back-and-forth added a swing at the leash
+- What went wrong: 3b1032b replaced a hard switch at 12 km with a blend, and the Skiff then reversed three times in 5 of 23 recorded flee runs, over the limit of 2 in tests/hostile-flight.spec.ts. CI passed on retry, so it looked like a flaky test.
+- Why: the test added with it uses a parked ship, not one flying off past the 25 km leash, where "away from the ship" and "to the post" pull to different sides.
+- Rule going forward: a change to a hostile's steering out of a fight is recorded frame by frame with the ship flying off past the leash as well as parked, and a reversal count that fails only now and then is recorded before it is called flaky.
+- Evidence: tests/skiff-course.spec.ts, the first test and its recorded starts; GitHub runs 51471419421 and 51477649296.
+- Status: open
+
 ## 2026-12-08: A matching lock and selection hid a mining target bug
 - What went wrong: the first mining check delivered 50 Rare Ore Crystal and missed the reported zero in Market.
 - Why: the check locked the same asteroid it selected. With Ferrite locked first, selecting a Rare Crystal updated the Target card while Mine still harvested Ferrite.
