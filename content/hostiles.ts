@@ -3,8 +3,11 @@
 // with its post, patrol and leash), and the Belt Two pirate, the wave raiders, the Vael and
 // Ash Drift heavy pirates, the Rift Corsair, the Rift Sentinels and the Rift Warden (each a
 // HostileStats). App.tsx reads them; where each hostile is, how it flies and when it appears
-// stay there. Every hostile turns through steerHeading here, and every engaged hostile but
-// the Rift Warden steers to the turn standoffTurn gives (step 52).
+// stay there, but for the Skiff's course out of a fight (skiffCourse). Every hostile turns
+// through steerHeading here, and every engaged hostile but the Rift Warden steers to the turn
+// standoffTurn gives (step 52).
+
+import {PIXELS_PER_KM} from './flight';
 
 /** The stats every hostile has. A field a hostile does not use is left out. */
 export interface HostileStats {
@@ -231,6 +234,52 @@ export const RIFT_WARDEN = {
  */
 export function skiffAggroKm(signatureKm: number): number {
   return SKIFF.fireRangeKm * (signatureKm / 8);
+}
+
+/** Where the Skiff steers and how fast it flies out of a fight: a heading in radians and a share of its top speed. */
+export type SkiffCourse = {heading: number; speedShare: number};
+
+/**
+ * The Skiff's course out of a fight: back to its post, then round its patrol circle, while it
+ * keeps an undocked ship beyond its own fire range. `ship` is null while the ship is docked.
+ *
+ * It blends two directions, "to the post" and "away from the ship". Away from the ship counts
+ * in full within the 12 km fire range and not at all past 14 km: a hard switch at 12 km sent
+ * the Skiff back across it every few seconds. It starts at 12 km, not at the 8.9 km band edge,
+ * because turning about from a homeward heading takes about a second while the two close at
+ * up to 150 px/s (a test saw 4.7 km).
+ *
+ * For the heading, away from the ship also counts only as far as the way to the post fails to
+ * open the distance: in full when flying there would close on the ship or hold its distance,
+ * and not at all when it would open it at the Skiff's top speed or faster. So a ship that flies
+ * off past the leash is no reason to turn away from it first and to the post after, which swung
+ * the Skiff back the other way as it turned for home (Q80: 5 of 23 recorded runs of
+ * tests/hostile-flight.spec.ts reversed three times). A ship much slower than the Skiff still
+ * leaves part of that swing. The speed comes from the blend without that.
+ */
+export function skiffCourse(skiff: {x: number; y: number; patrolAngle: number}, ship: {x: number; y: number; vx: number; vy: number} | null, topSpeedPx: number): SkiffCourse {
+  const patrolPx = SKIFF.patrolRadiusKm * PIXELS_PER_KM;
+  const awayFromPost = Math.hypot(skiff.x - SKIFF.postX, skiff.y - SKIFF.postY) > patrolPx + 40;
+  const goalX = awayFromPost ? SKIFF.postX : SKIFF.postX + Math.cos(skiff.patrolAngle) * patrolPx;
+  const goalY = awayFromPost ? SKIFF.postY : SKIFF.postY + Math.sin(skiff.patrolAngle) * patrolPx;
+  const patrolHeading = Math.atan2(goalY - skiff.y, goalX - skiff.x);
+  const patrolShare = awayFromPost ? 0.7 : 0.4;
+  if (!ship) return {heading: patrolHeading, speedShare: patrolShare};
+
+  const awayHeading = Math.atan2(skiff.y - ship.y, skiff.x - ship.x);
+  const blend = (avoidance: number) => ({
+    x: Math.cos(patrolHeading) * (1 - avoidance) * patrolShare + Math.cos(awayHeading) * avoidance,
+    y: Math.sin(patrolHeading) * (1 - avoidance) * patrolShare + Math.sin(awayHeading) * avoidance,
+  });
+  const distanceKm = Math.hypot(skiff.x - ship.x, skiff.y - ship.y) / PIXELS_PER_KM;
+  const near = Math.max(0, Math.min(1, (SKIFF.fireRangeKm + 2 - distanceKm) / 2));
+  const flown = blend(near);
+  const speedShare = Math.hypot(flown.x, flown.y);
+  // How fast the way to the post closes on the ship, in the Skiff's top speeds: below 0, it opens the distance.
+  const shipToward = (ship.vx * Math.cos(awayHeading) + ship.vy * Math.sin(awayHeading)) / topSpeedPx;
+  const closing = shipToward - speedShare * Math.cos(patrolHeading - awayHeading);
+  const steered = blend(near * Math.max(0, Math.min(1, 1 + closing)));
+  return {heading: Math.atan2(steered.y, steered.x), speedShare};
 }
 
 /**
