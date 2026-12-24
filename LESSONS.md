@@ -14,9 +14,9 @@ Format, checked by `node dev/lessons.mjs --check`. A field's text may go on over
 ```
 
 ## 2026-12-24: The Skiff hung still between two directions that cancelled out
-- What went wrong: in 8 of 120 recorded arrivals at the Vael gate the Skiff hung still at 13.18 km from the parked ship and never fought. The two tests that wait for its first shot passed on a retry, so it looked like a slow runner.
-- Why: out of a fight it steered by a blend of "to its post" and "away from the ship", and a blend of two directions has a point where they cancel. Nothing tested the Skiff starting outside 12 km from a parked ship.
-- Rule going forward: a steering rule that adds two directions is stepped from a grid of starts with the ship parked, and with it moving at several speeds, and the test checks that the hostile neither stops short nor crosses its range back and forth.
+- What went wrong: in 8 of 120 recorded arrivals at the Vael gate the Skiff hung still at 13.18 km from the parked ship and never fought. Two of the tests that wait for its first shot passed on a retry, so it looked like a slow runner.
+- Why: out of a fight it steered by a blend of "to its post" and "away from the ship", and a blend of two directions has a point where they cancel. A test did check the Skiff's course more than 12 km from a parked ship, but only at 12.5, 13, 13.9, 14.1 and 20 km. It hung still at 13.18 km, which none of them hit, and no test checked that it came back to fight. PR 16 took the blend away only for parked ships that the Skiff would fight; it still steers by it near the ships it keeps off (`skiffKeepsOff`).
+- Rule going forward: a steering rule that adds two directions is stepped from a grid of starts with the ship parked, and with it moving at several speeds. The test checks that the hostile doesn't cross its range back and forth, and that it doesn't stop short unless it is meant to keep off that ship.
 - Evidence: tests/skiff-arrival.spec.ts; GitHub runs 51611875261 (before) and 51616927902 (after).
 - Status: open
 
