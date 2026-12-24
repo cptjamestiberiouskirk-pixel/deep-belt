@@ -254,7 +254,8 @@ export type SkiffCourse = {heading: number; speedShare: number};
  * and not at all when it would open it at the Skiff's top speed or faster. So a ship that flies
  * off past the leash is no reason to turn away from it first and to the post after, which swung
  * the Skiff back the other way as it turned for home (Q80: 5 of 23 recorded runs of
- * tests/hostile-flight.spec.ts reversed three times). The speed comes from the blend without that.
+ * tests/hostile-flight.spec.ts reversed three times). A ship much slower than the Skiff still
+ * leaves part of that swing. The speed comes from the blend without that.
  */
 export function skiffCourse(skiff: {x: number; y: number; patrolAngle: number}, ship: {x: number; y: number; vx: number; vy: number} | null, topSpeedPx: number): SkiffCourse {
   const patrolPx = SKIFF.patrolRadiusKm * PIXELS_PER_KM;

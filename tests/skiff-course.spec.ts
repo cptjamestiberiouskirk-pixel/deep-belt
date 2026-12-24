@@ -102,26 +102,29 @@ test('past the leash: from each recorded run\'s own start, the Skiff turns about
 
 const angles = (n: number) => Array.from({length: n}, (_, i) => (i * 2 * Math.PI) / n);
 
-test('past the leash: every direction and speed of a ship flying off, and every place the Skiff can be behind it, one turn', () => {
+// Up to 1.2 rad off the line from the post, at 0.8 of the Skiff's speed or faster. A slower ship
+// still leaves part of the swing, because it opens less distance: on this grid a ship at 0.6 has 48
+// of 192 cases that reverse, 79 before Q80, and the most the Skiff swings back is 0.41 rad, 1.51 before.
+test('past the leash: a ship flying off at 0.8 of the Skiff\'s speed or faster is left in one turn', () => {
   const swung: string[] = [];
   let cases = 0;
   // The ship is just past the leash and flies straight away from the Skiff, which was following it.
-  for (const bearing of angles(12)) for (const side of [-1.2, -0.9, -0.6, -0.3, 0.3, 0.6, 0.9, 1.2]) for (const km of [9.5, 10.1]) for (const speed of [1, 1.15, 1.5]) {
+  for (const bearing of angles(12)) for (const side of [-1.2, -0.9, -0.6, -0.3, 0.3, 0.6, 0.9, 1.2]) for (const km of [9.5, 10.1]) for (const speed of [0.8, 1, 1.15, 1.5]) {
     cases++;
     const ship = {x: SKIFF.postX + Math.cos(bearing) * 25.01 * PIXELS_PER_KM, y: SKIFF.postY + Math.sin(bearing) * 25.01 * PIXELS_PER_KM, vx: Math.cos(bearing + side) * TOP * speed, vy: Math.sin(bearing + side) * TOP * speed};
     const skiff = {x: ship.x - Math.cos(bearing + side) * km * PIXELS_PER_KM, y: ship.y - Math.sin(bearing + side) * km * PIXELS_PER_KM, heading: bearing + side, patrolAngle: 0};
     const {reversals} = step(skiff, ship, 5);
     if (reversals !== 0) swung.push(`bearing ${bearing.toFixed(2)} side ${side} ${km} km speed x${speed}: ${reversals}`);
   }
-  expect(cases).toBe(576);
+  expect(cases).toBe(768);
   expect(swung).toEqual([]);
 });
 
-// A ship as fast as the Skiff gets exactly as near as before. A slower one got up to 2 m nearer in
-// a finer sweep (12 directions each way, from 8.9, 9.5 and 10.1 km, 1,728 cases a speed), because
-// the Skiff can open the distance on its way to the post; 10 m is a tenth of the 0.1 km the
-// Overview shows.
-test('past the leash: a ship that hunts it gets no nearer than before Q80, and a slower one is left beyond its fire range', () => {
+// A ship at the Skiff's own speed gets exactly as near as before from each of these starts, and a
+// slower one within 10 m, a tenth of the 0.1 km the Overview shows. Between these directions a few
+// slower ships get nearer by more, where the Skiff turns for home the other way round: at 7.5 degree
+// steps 30 of 2,304 starts with the ship parked, the worst 8.56 km for 8.98.
+test('past the leash: a ship that hunts it at its own speed gets no nearer than before Q80, and a slower one is left beyond its fire range', () => {
   const nearer: string[] = [];
   let cases = 0;
   for (const bearing of angles(8)) for (const from of angles(8)) for (const facing of angles(8)) for (const speed of [0, 0.5, 0.8, 1]) {

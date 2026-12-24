@@ -1,4 +1,4 @@
-name: Q80 diagnostic (temporary, never merged)
+name: Skiff diagnostic (temporary, never merged)
 # Runs only on pushes to this branch. It publishes nothing and has read-only rights.
 on:
   push:
@@ -6,53 +6,23 @@ on:
 permissions:
   contents: read
 jobs:
-  skiff:
-    name: The Skiff case on the fixed code, 30 runs, one at a time
-    runs-on: ubuntu-latest
-    timeout-minutes: 150
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with: {node-version: 24, cache: npm}
-      - run: npm ci
-      - run: npx playwright install --with-deps chromium
-      - run: npm run build
-      - run: |
-          npm run preview -- --port 4173 --strictPort > "$RUNNER_TEMP/preview.log" 2>&1 &
-          for i in $(seq 60); do curl -sf http://localhost:4173 > /dev/null && break; sleep 1; done
-          Q80_MAX=30 Q80_WANT=1000 Q80_DIR="$RUNNER_TEMP/q80" bash dev/tmp-q80/loop.sh
-  specs:
-    name: The hostile specs on the fixed code, retries off
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with: {node-version: 24, cache: npm}
-      - run: npm ci
-      - run: npx playwright install --with-deps chromium
-      - run: npx playwright test tests/skiff.spec.ts tests/hostile-flight.spec.ts tests/hostile-band.spec.ts tests/hostile-speed.spec.ts tests/skiff-course.spec.ts --retries=0
-  probe:
-    name: Balance probe, Skiff chases, ${{ matrix.build }}
+  hang:
+    name: Arrival at the Vael gate, unchanged game, part ${{ matrix.part }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - {build: before, ref: 6e56b5799765d3ac3ac1e467e0015f0c49f69246}
-          - {build: after, ref: duet/q80-diagnostic}
+        part: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v7
-        with:
-          ref: ${{ matrix.ref }}
       - uses: actions/setup-node@v7
         with: {node-version: 24, cache: npm}
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - run: npx playwright test tests/balance-probe.spec.ts -g "skiff:.*chase" --repeat-each=2 --workers=1 --retries=0
+      - run: npx playwright test tests/tmp-hang.spec.ts --repeat-each=30 --workers=1 --retries=0
         env:
-          PROBE: '1'
-          PROBE_OUT: ${{ runner.temp }}/probe.jsonl
+          HANG_OUT: ${{ runner.temp }}/hang.jsonl
+          HANG_LABEL: part${{ matrix.part }}
       - if: always()
-        run: sed 's/^/Q80PROBE /' "${{ runner.temp }}/probe.jsonl"
+        run: gzip -9c "${{ runner.temp }}/hang.jsonl" | base64 -w 4000 | awk '{print "HANGDATA", NR, $0}'
