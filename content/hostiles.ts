@@ -3,7 +3,7 @@
 // with its post, patrol and leash), and the Belt Two pirate, the wave raiders, the Vael and
 // Ash Drift heavy pirates, the Rift Corsair, the Rift Sentinels and the Rift Warden (each a
 // HostileStats). App.tsx reads them; where each hostile is, how it flies and when it appears
-// stay there, but for the Skiff's course out of a fight (skiffCourse). Every hostile turns
+// stay there, but for the Skiff's course out of a fight (skiffCourse, skiffKeepMoving). Every hostile turns
 // through steerHeading here, and every engaged hostile but the Rift Warden steers to the turn
 // standoffTurn gives (step 52).
 
@@ -263,6 +263,15 @@ export function skiffKeepsOff(ship: {fromPostKm: number; signatureKm: number; wa
 /** Where the Skiff steers and how fast it flies out of a fight: a heading in radians and a share of its top speed. */
 export type SkiffCourse = {heading: number; speedShare: number};
 
+/** Its pace round its patrol circle, as a share of its top speed. */
+const PATROL_SHARE = 0.4;
+const PATROL_PX = SKIFF.patrolRadiusKm * PIXELS_PER_KM;
+
+/** Whether the Skiff is on its way back to its post, farther from it than its patrol goes. */
+function awayFromPost(skiff: {x: number; y: number}): boolean {
+  return Math.hypot(skiff.x - SKIFF.postX, skiff.y - SKIFF.postY) > PATROL_PX + 40;
+}
+
 /**
  * The Skiff's course out of a fight: back to its post, then round its patrol circle, while it
  * keeps `ship` beyond its own fire range. `ship` is null when there is none to keep off: the ship
@@ -281,14 +290,15 @@ export type SkiffCourse = {heading: number; speedShare: number};
  * the Skiff back the other way as it turned for home (Q80: 5 of 23 recorded runs of
  * tests/hostile-flight.spec.ts reversed three times). A ship much slower than the Skiff still
  * leaves part of that swing. The speed comes from the blend without that.
+ *
+ * The two directions can cancel out, about 13.2 km from the ship: skiffKeepMoving takes it from there.
  */
 export function skiffCourse(skiff: {x: number; y: number; patrolAngle: number}, ship: {x: number; y: number; vx: number; vy: number} | null, topSpeedPx: number): SkiffCourse {
-  const patrolPx = SKIFF.patrolRadiusKm * PIXELS_PER_KM;
-  const awayFromPost = Math.hypot(skiff.x - SKIFF.postX, skiff.y - SKIFF.postY) > patrolPx + 40;
-  const goalX = awayFromPost ? SKIFF.postX : SKIFF.postX + Math.cos(skiff.patrolAngle) * patrolPx;
-  const goalY = awayFromPost ? SKIFF.postY : SKIFF.postY + Math.sin(skiff.patrolAngle) * patrolPx;
+  const returning = awayFromPost(skiff);
+  const goalX = returning ? SKIFF.postX : SKIFF.postX + Math.cos(skiff.patrolAngle) * PATROL_PX;
+  const goalY = returning ? SKIFF.postY : SKIFF.postY + Math.sin(skiff.patrolAngle) * PATROL_PX;
   const patrolHeading = Math.atan2(goalY - skiff.y, goalX - skiff.x);
-  const patrolShare = awayFromPost ? 0.7 : 0.4;
+  const patrolShare = returning ? 0.7 : PATROL_SHARE;
   if (!ship) return {heading: patrolHeading, speedShare: patrolShare};
 
   const awayHeading = Math.atan2(skiff.y - ship.y, skiff.x - ship.x);
@@ -305,6 +315,33 @@ export function skiffCourse(skiff: {x: number; y: number; patrolAngle: number}, 
   const closing = shipToward - speedShare * Math.cos(patrolHeading - awayHeading);
   const steered = blend(near * Math.max(0, Math.min(1, 1 + closing)));
   return {heading: Math.atan2(steered.y, steered.x), speedShare};
+}
+
+/**
+ * `course` (skiffCourse), but never slower than the patrol pace while `ship`, the one it keeps
+ * off, stands between the Skiff and its post. "To the post" and "away from the ship" cancel out
+ * about 13.2 km from the ship, and the Skiff hung still there: near a parked Shade, a ship
+ * parked past the leash, and one moving at up to about 10 px/s. Here it flies round the ship at
+ * that distance instead, on the side it already faces, until the way to its post is clear. When
+ * the post itself is too near the ship, it goes on circling.
+ *
+ * It adds only as much of the way round as brings the speed up to the pace, so what the course
+ * does toward and away from the ship stays, and the ship stays beyond the 12 km fire range.
+ * Within its patrol the course is left alone: there the goal itself goes round, so the Skiff was
+ * slow for under 10 s at a time in the cases of tests/skiff-standstill.spec.ts, and a pace held
+ * there sent it left and right by turns (24 reversals a minute for 4, simulated with a Shade
+ * parked 12 km from the post).
+ */
+export function skiffKeepMoving(skiff: {x: number; y: number; heading: number}, ship: {x: number; y: number} | null, course: SkiffCourse): SkiffCourse {
+  if (!ship || course.speedShare >= PATROL_SHARE || !awayFromPost(skiff)) return course;
+  const awayHeading = Math.atan2(skiff.y - ship.y, skiff.x - ship.x);
+  const roundHeading = awayHeading + (Math.sin(skiff.heading - awayHeading) >= 0 ? 1 : -1) * Math.PI / 2;
+  // How much of the way round brings the sum of the two up to the pace.
+  const along = course.speedShare * Math.cos(course.heading - roundHeading);
+  const round = Math.sqrt(along ** 2 + PATROL_SHARE ** 2 - course.speedShare ** 2) - along;
+  const x = Math.cos(course.heading) * course.speedShare + Math.cos(roundHeading) * round;
+  const y = Math.sin(course.heading) * course.speedShare + Math.sin(roundHeading) * round;
+  return {heading: Math.atan2(y, x), speedShare: PATROL_SHARE};
 }
 
 /**
