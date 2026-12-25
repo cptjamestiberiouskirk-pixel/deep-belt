@@ -94,7 +94,7 @@ From: 2026-11-15 "Git Bash turned a `rev:path` argument into a Windows path"; 20
 From: 2026-11-21 "A polish test imported a fixture local to another spec"; 2026-11-21 "The station capture imported a spec-local keyboard helper"; 2026-11-21 "Two Silicate Lens listings matched one locator"; 2026-11-17 "A check for no Buy button passed on code that showed one"
 
 1. Check that tests/helpers.ts exports each imported fixture. Compose the exported helpers or use a local expect callback with toPass for a retry.
-2. When an item is present in two market lists, its card or row is found by a test id on its outer element, not by text and `.last()`.
+2. A card or row is found by a test id on its outer element, not by text and `.last()`, also when its item is present in two market lists.
 3. A check that something is absent is run once where it is present (a mutant or the state that shows it) and must fail there.
 
 ## Probing a module's effect
