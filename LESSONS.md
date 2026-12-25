@@ -480,7 +480,7 @@ Format, checked by `node dev/lessons.mjs --check`. A field's text may go on over
 - Why: Omitting Bash from the allow list left it available in that run. The run log records the successful call but does not identify the internal permission decision that allowed it.
 - Rule going forward: a tool a launched session must not use goes on its deny list (`--disallowedTools Bash PowerShell`); a missing allow rule is not a denial.
 - Evidence: Git commit 76eafca records both runs. In ab-code-2, Bash ran `ls -la` once. After the launcher explicitly denied Bash and PowerShell, deny-edit-1 showed that Bash was unavailable even inside the REPL.
-- Status: closed: dev/code-mode.ps1 puts Bash and PowerShell on the deny list of every job
+- Status: open
 
 ## 2026-11-19: The warp probe printed a pass before the runner stopped
 - What went wrong: the browser case printed its timing and passed, but the Windows sandbox runner stayed open during teardown until it was canceled.
@@ -501,7 +501,7 @@ Format, checked by `node dev/lessons.mjs --check`. A field's text may go on over
 - Why: Claude's full-screen UI turns on mouse tracking and focus reports and turns them off when it exits. dev/code-mode.ps1 ends it with Stop-Process -Force, so that cleanup never ran, and the launcher reset only the alternate screen and the cursor.
 - Rule going forward: a script that force-stops a full-screen terminal program then turns off every mode such a program can turn on (mouse tracking 1000/1002/1003 and encodings 1005/1006/1015, focus 1004, bracketed paste 2004, kitty keyboard flags, modifyOtherKeys, alternate screen) and shows the cursor.
 - Evidence: the "code-mode check" tab's screen, read with read_terminal, full of `[555;x;yM` reports and the ParserError.
-- Status: closed: dev/code-mode.ps1 turns off every listed mode and shows the cursor after a run
+- Status: open
 
 ## 2026-11-19: A Code Mode baseline ran nothing because its chained command matched no allow rule
 - What went wrong: the first `-NoCodeMode` baseline of the check job sent `node dev/lessons.mjs ... & npx tsc -p . & npm run lint` as one Bash call. The launcher's allow list holds one rule per command, so in dontAsk mode the call was denied, and the run ended `done` in 19 s with nothing run, which made it useless as a baseline.

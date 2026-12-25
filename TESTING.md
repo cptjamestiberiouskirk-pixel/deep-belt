@@ -43,7 +43,7 @@ Read the diff, then run the checks whose trigger it matches. Add a row when a mi
 | The diff touches | Check |
 |---|---|
 | Saved state: a field written to or read from the save | PLAYBOOK "Changing saved state"; a save from before the field still loads |
-| App.tsx through a script | PLAYBOOK "Editing files with a script" and "Text with backslashes or $ from the Bash tool" step 2 |
+| App.tsx through a script | `git ls-files --eol App.tsx` shows `w/crlf`; PLAYBOOK "Editing files with a script" and "Text with backslashes or $ from the Bash tool" step 2 |
 | A number in `content/` (damage, speed, yield, cycle, price) | The probe cases for it; every test that pins it; the status line of `design/content-tree.md` |
 | Layout or text on a screen | The 800x600 tests in `tests/fitting-save.spec.ts`; screenshots at 800x600 and 1280x800 |
 | Hostile speed, range or leash | The probe's fight, flee and raider cases |
