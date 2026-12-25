@@ -15,7 +15,7 @@ Format, checked by `node dev/lessons.mjs --check`. A field's text may go on over
 
 ## 2026-12-24: The Skiff hung still between two directions that cancelled out
 - What went wrong: in 8 of 120 recorded arrivals at the Vael gate the Skiff hung still at 13.18 km from the parked ship and never fought. Two of the tests that wait for its first shot passed on a retry, so it looked like a slow runner.
-- Why: out of a fight it steered by a blend of "to its post" and "away from the ship", and a blend of two directions has a point where they cancel. A test did check the Skiff's course more than 12 km from a parked ship, but only at 12.5, 13, 13.9, 14.1 and 20 km. It hung still at 13.18 km, which none of them hit, and no test checked that it came back to fight. PR 16 took the blend away only for parked ships that the Skiff would fight; it still steers by it near the ships it keeps off (`skiffKeepsOff`).
+- Why: out of a fight it steered by a blend of "to its post" and "away from the ship", and a blend of two directions has a point where they cancel. A test did check the Skiff's course more than 12 km from a parked ship, but only at 12.5, 13, 13.9, 14.1 and 20 km. It hung still at 13.18 km, which none of them hit, and no test checked that it came back to fight. The game test with an unprovoked Skiff and a quiet ship (tests/orbit-and-combat.spec.ts, search "keeps a quiet ship outside fire range") would pass a Skiff standing still past its fire range, as it asserts only no shot, a least distance over that range and at most 2 crossings of it. PR 16 took the blend away only for parked ships that the Skiff would fight; it still steers by it near the ships it keeps off (`skiffKeepsOff`).
 - Rule going forward: a steering rule that adds two directions is stepped from a grid of starts with the ship parked, and with it moving at several speeds. The test checks that the hostile doesn't cross its range back and forth, and that it doesn't stop short unless it is meant to keep off that ship.
 - Evidence: tests/skiff-arrival.spec.ts; GitHub runs 51611875261 (before) and 51616927902 (after).
 - Status: open
@@ -66,14 +66,14 @@ Format, checked by `node dev/lessons.mjs --check`. A field's text may go on over
 - What went wrong: in one session no "Lessons checked:" line reached the transcript, so the gate could not see it, while a Write of .github/CODEOWNERS before any such line got past the gate unchecked.
 - Why: Claude Code left out of the session .jsonl every mid-turn text block longer than about 200 characters (the longest kept was 180, the shortest dropped about 230; text that ends a turn is kept at any length). And the first tool call of a message holding several calls runs its PreToolUse hook before that call's record is on disk, so lessons-gate.mjs (0.4.0) waits its 300 ms (POLL_FOR), finds no record and lets the call through at line 1618.
 - Rule going forward: write each "Lessons checked:" line as its own short text block under 150 characters, one or two titles per line, repeating the line as needed; send each edit, commit or push the gate covers as the only tool call in its message.
-- Evidence: hooks/lessons-gate.mjs lines 41 (POLL_FOR) and 1618 in cptjamestiberiouskirk-pixel/lessons-learned at ef7c97d (v0.4.0); a git commit with nothing staged was denied when sent alone and passed as the first of two calls; both gaps reported to Claude Code through /bug on 2026-11-29.
+- Evidence: plugins/lessons-learned/hooks/lessons-gate.mjs lines 41 (POLL_FOR) and 1618 in cptjamestiberiouskirk-pixel/lessons-learned at ef7c97d (v0.4.0); a git commit with nothing staged was denied when sent alone and passed as the first of two calls; both gaps reported to Claude Code through /bug on 2026-11-29.
 - Status: open
 
 ## 2026-11-29: A gate probe used git commit --dry-run, which the gate exempts
 - What went wrong: to test whether the lessons gate runs, a git commit --dry-run was sent; it passed, and the pass was first read as the gate not running.
 - Why: the probe was chosen before reading walk() in lessons-gate.mjs, which skips --dry-run, -h and --help on purpose (line 990).
 - Rule going forward: before probing a hook or gate, read the code that classifies the probe's input, and pick an input it treats as the real case but that changes nothing (a git commit with nothing staged).
-- Evidence: hooks/lessons-gate.mjs line 990 in cptjamestiberiouskirk-pixel/lessons-learned at ef7c97d (v0.4.0); the dry-run passed and a plain git commit with nothing staged was denied.
+- Evidence: plugins/lessons-learned/hooks/lessons-gate.mjs line 990 in cptjamestiberiouskirk-pixel/lessons-learned at ef7c97d (v0.4.0); the dry-run passed and a plain git commit with nothing staged was denied.
 - Status: open
 
 ## 2026-11-28: Replacing the in-flight hardpoint icon loop left drawModuleCanvasGlyph unused and failed oxlint
@@ -85,9 +85,9 @@ Format, checked by `node dev/lessons.mjs --check`. A field's text may go on over
 
 ## 2026-11-28: Leaving a mistuned mining test at d=2 shattered the asteroid in 5.1s under 1000ms poll backoff
 - What went wrong: tests/warp-mining-fx.spec.ts:71 failed once under full 4-worker load with "Asteroid shattered" when the nearest rock rolled FREQ 3 while the laser started at FREQ 1 (d=2).
-- Why: App.tsx:18857 accumulates strain at 16*(1+heat/100)/s at d=2 (~5.1s to 100%), while expect.poll backed off to 1000ms intervals during auto-approach and tuneLaser took two 250ms+ IPC steps while firing.
+- Why: App.tsx (search `16.0 * (1 + prevHeat / 100)`) accumulates strain at 16*(1+heat/100)/s at d=2 (~5.1s to 100%), while expect.poll backed off to 1000ms intervals during auto-approach and tuneLaser took two 250ms+ IPC steps while firing.
 - Rule going forward: when testing mistuned mining visuals or heat on a non-protected rock, pre-set the laser to d=1 (|laser-rock| === 1) while off and pass short poll intervals ([100, 200]) before tuning back to d=0.
-- Evidence: task-1567 test-failed-1.png ("Asteroid shattered", FREQ 3/3) vs App.tsx:18854-18858.
+- Evidence: task-1567 test-failed-1.png ("Asteroid shattered", FREQ 3/3) vs App.tsx (search `16.0 * (1 + prevHeat / 100)`).
 - Status: open
 
 ## 2026-11-28: Grepping only keyboard.press('d') when moving the Drones hotkey missed pressUntil(page, 'd') in lategame.spec.ts
@@ -99,9 +99,9 @@ Format, checked by `node dev/lessons.mjs --check`. A field's text may go on over
 
 ## 2026-11-28: Guessing 'WARP DESTINATIONS' instead of reading warpTo() failed the space panel toggle test
 - What went wrong: tests/space.spec.ts failed at panel on m expecting getByText('WARP DESTINATIONS') whereas the warp modal heading is 'Warp to…'.
-- Why: the warp panel heading was written from memory instead of checking warpTo() in tests/helpers.ts:121 (PLAYBOOK "Text assertions").
+- Why: the warp panel heading was written from memory instead of checking warpTo() in tests/helpers.ts (PLAYBOOK "Text assertions").
 - Rule going forward: check existing helpers or rendered text in tests/helpers.ts before writing any panel heading assertion.
-- Evidence: task-1492 failure at tests/space.spec.ts:184 vs tests/helpers.ts:121.
+- Evidence: task-1492 failure at tests/space.spec.ts:184 vs tests/helpers.ts, `warpTo`.
 - Status: promoted to PLAYBOOK "Text assertions"
 
 ## 2026-11-28: Cancelling npm run lint at 30 seconds mistook a 43-second Windows scan for a hang
@@ -129,7 +129,7 @@ Format, checked by `node dev/lessons.mjs --check`. A field's text may go on over
 - What went wrong: tests/station.spec.ts and scratch/capture-bugs-tutorial.mjs timed out polling window.__DEEP_BELT_PROBE__.corridor()?.captain?.x <= 315 because corridor() spreads lastRenderedCorridorRef.current with flat numeric field captainX, not a nested captain object.
 - Why: the probe property name was guessed from player() instead of reading lastRenderedCorridorRef in App.tsx before writing the assertion.
 - Rule going forward: read the exact object literal returned by a __DEEP_BELT_PROBE__ getter in App.tsx in the same turn before referencing any of its fields in a spec or script.
-- Evidence: task-855 failure at tests/station.spec.ts:353 vs App.tsx:7519 (captainX: 640 in lastRenderedCorridorRef).
+- Evidence: task-855 failure at tests/station.spec.ts:353 vs App.tsx (captainX: 640 in lastRenderedCorridorRef).
 - Status: open
 
 ## 2026-11-28: Calling settle() in the station corridor did not wait for Vance's speech bubble typewriter
@@ -480,7 +480,7 @@ Format, checked by `node dev/lessons.mjs --check`. A field's text may go on over
 - Why: Omitting Bash from the allow list left it available in that run. The run log records the successful call but does not identify the internal permission decision that allowed it.
 - Rule going forward: a tool a launched session must not use goes on its deny list (`--disallowedTools Bash PowerShell`); a missing allow rule is not a denial.
 - Evidence: Git commit 76eafca records both runs. In ab-code-2, Bash ran `ls -la` once. After the launcher explicitly denied Bash and PowerShell, deny-edit-1 showed that Bash was unavailable even inside the REPL.
-- Status: open
+- Status: closed: dev/code-mode.ps1 puts Bash and PowerShell on the deny list of every job
 
 ## 2026-11-19: The warp probe printed a pass before the runner stopped
 - What went wrong: the browser case printed its timing and passed, but the Windows sandbox runner stayed open during teardown until it was canceled.
@@ -501,7 +501,7 @@ Format, checked by `node dev/lessons.mjs --check`. A field's text may go on over
 - Why: Claude's full-screen UI turns on mouse tracking and focus reports and turns them off when it exits. dev/code-mode.ps1 ends it with Stop-Process -Force, so that cleanup never ran, and the launcher reset only the alternate screen and the cursor.
 - Rule going forward: a script that force-stops a full-screen terminal program then turns off every mode such a program can turn on (mouse tracking 1000/1002/1003 and encodings 1005/1006/1015, focus 1004, bracketed paste 2004, kitty keyboard flags, modifyOtherKeys, alternate screen) and shows the cursor.
 - Evidence: the "code-mode check" tab's screen, read with read_terminal, full of `[555;x;yM` reports and the ParserError.
-- Status: open
+- Status: closed: dev/code-mode.ps1 turns off every listed mode and shows the cursor after a run
 
 ## 2026-11-19: A Code Mode baseline ran nothing because its chained command matched no allow rule
 - What went wrong: the first `-NoCodeMode` baseline of the check job sent `node dev/lessons.mjs ... & npx tsc -p . & npm run lint` as one Bash call. The launcher's allow list holds one rule per command, so in dontAsk mode the call was denied, and the run ended `done` in 19 s with nothing run, which made it useless as a baseline.
@@ -717,7 +717,7 @@ Format, checked by `node dev/lessons.mjs --check`. A field's text may go on over
 - Status: promoted to PLAYBOOK "Windows programs from the Bash tool"
 
 ## 2026-11-15: Git Bash turned a `rev:path` argument into a Windows path
-- What went wrong: `git -C <repo> show origin/main:.gitattributes`, run through the Bash tool on another repo that has that file (the Trailmark repo), failed with `fatal: ambiguous argument 'origin\main;.gitattributes'`. The same call with `origin/main:PLAYBOOK.md` worked. Deep Belt itself has no `.gitattributes`.
+- What went wrong: `git -C <repo> show origin/main:.gitattributes`, run through the Bash tool on another repo that has that file (the Trailmark repo), failed with `fatal: ambiguous argument 'origin\main;.gitattributes'`. The same call with `origin/main:PLAYBOOK.md` worked. Deep Belt had no `.gitattributes` then (added 2026-11-28, 3ba5489).
 - Why: Git Bash (MSYS) rewrites arguments that look like a list of POSIX paths before it starts a Windows program: the `/` became `\` and the `:` became `;`.
 - Rule going forward: in the Bash tool, put `MSYS_NO_PATHCONV=1` in front of a git command that takes `<rev>:<path>`, or run it in the PowerShell tool.
 - Evidence: the session that added this log, 2026-11-15: the failed call, then the same call with `MSYS_NO_PATHCONV=1` in that repo, which printed the file. Its review found the same rewrite of `origin/main:.github/workflows/ci.yml` in Deep Belt.
@@ -749,4 +749,4 @@ Format, checked by `node dev/lessons.mjs --check`. A field's text may go on over
 - Why: CI ran only the type-check and the build, which show that the code compiles, not what the page shows.
 - Rule going forward: a change to the game or its build is checked with `npm test`, which plays the production build. A passing type-check and build is not evidence that the game works.
 - Evidence: `gh run view 43674160846` (af6b4af, jobs "Type-check and build" and "Deploy to GitHub Pages", success); 54fd390 (found by playing under Playwright; adds Tailwind to the build).
-- Status: open
+- Status: closed: .github/workflows/ci.yml runs `npm test` in 5 shards, and its deploy job needs them to pass
