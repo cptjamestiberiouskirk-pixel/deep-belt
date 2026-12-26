@@ -230,6 +230,8 @@ npm test
 
 Every push to `main` and every pull request runs `npm run typecheck`, `npm run lint` (`oxlint --deny-warnings`), `npm run build`, and five sharded Playwright Chromium jobs via GitHub Actions ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)). Pushes to `main` that pass all jobs deploy `dist/` to GitHub Pages.
 
+The "protect main" ruleset requires those six CI jobs (`Type-check and build` and the five `Play-test in a browser` shards) to pass on a commit before it reaches `main`, by merge or by direct push. It also blocks force-pushes to `main` and deleting it. Nobody can bypass it, the owner included. It does not require a review, or a branch that is up to date with `main`.
+
 Every pull request to `main` from a branch of this repository also gets an automated Claude review ([`.github/workflows/auto-review.yml`](.github/workflows/auto-review.yml), rules in [`REVIEW.md`](REVIEW.md) and [`dev/risk-tiers.json`](dev/risk-tiers.json)). It needs the owner's token in the `auto-review` environment. Pull requests from forks get no Claude review: the workflow gives no secret to code from outside. The gate runs in observe mode: it posts the status `auto-review/observe`, always success, saying whether it would pass. It is not a required check.
 
 ---
