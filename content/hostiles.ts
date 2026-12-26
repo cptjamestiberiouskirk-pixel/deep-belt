@@ -326,7 +326,16 @@ export function skiffCourse(skiff: {x: number; y: number; patrolAngle: number}, 
  * the post itself is too near the ship, it goes on circling.
  *
  * It adds only as much of the way round as brings the speed up to the pace, so what the course
- * does toward and away from the ship stays, and the ship stays beyond the 12 km fire range.
+ * does toward and away from the ship stays. A parked ship it keeps off, and one moving at 5 to
+ * 10 px/s, stay beyond the 12 km fire range in the cases of tests/skiff-standstill.spec.ts. It
+ * asks nothing about the ship's speed, so it acts near a fast ship too, and that one can still
+ * come nearer, as it could without this: 7.96 km for a ship at 88 px/s, 7.87 without (the
+ * nearest of 256 simulated flights each).
+ *
+ * With a Shade parked about 10.85 to 11.18 km from the post, the course itself reaches the pace
+ * on part of the way round, by the formulas. It is left alone there, so the Skiff may turn back
+ * and swing to and fro instead of circling: "swing" in that test file measures it.
+ *
  * Within its patrol the course is left alone: there the goal itself goes round, so the Skiff was
  * slow for under 10 s at a time in the cases of tests/skiff-standstill.spec.ts, and a pace held
  * there sent it left and right by turns (24 reversals a minute for 4, simulated with a Shade
