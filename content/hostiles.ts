@@ -332,12 +332,16 @@ export function skiffCourse(skiff: {x: number; y: number; patrolAngle: number}, 
  * come nearer, as it could without this: 7.96 km for a ship at 88 px/s, 7.87 without (the
  * nearest of 256 simulated flights each).
  *
- * With a Shade parked about 10.85 to 11.18 km from the post, the course itself reaches the pace
- * on part of the way round, by the formulas. It is left alone there, so the Skiff may turn back
- * and swing to and fro instead of circling: "swing" in that test file measures it.
+ * Known limit: with a Shade parked 10.85, 10.95, 11, 11.1, 11.18, 11.3 and 11.5 km from the post,
+ * the Skiff swings to and fro instead of circling. It turned back 10, 12, 12, 14, 14, 15 and 18
+ * times in 240 s (medians of 64 starts, "swing" in that test file). At 10.5 km it circles, and at
+ * 11.8, 12, 12.5 and 13 km it neither circles nor turns back. By the formulas, from about 10.85 km the
+ * course itself reaches the pace on part of the way round, pointing back to the post's side, and
+ * it is left alone there. At 11.18, 11.3 and 11.5 km the median start did not hang without this
+ * rule, so there the swing is new.
  *
  * Within its patrol the course is left alone: there the goal itself goes round, so the Skiff was
- * slow for under 10 s at a time in the cases of tests/skiff-standstill.spec.ts, and a pace held
+ * slow for at most about 10 s at a time in the cases of tests/skiff-standstill.spec.ts, and a pace held
  * there sent it left and right by turns (24 reversals a minute for 4, simulated with a Shade
  * parked 12 km from the post).
  */

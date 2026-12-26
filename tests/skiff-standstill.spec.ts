@@ -202,8 +202,9 @@ test('moving Shade: of 4,800 flights at most one still hangs, and at most two cr
 
 // By the formulas, with a Shade parked about 10.85 km from the post or farther the course is at the patrol pace
 // or faster in part of the way round, and points back to the post's side there. skiffKeepMoving leaves it alone,
-// so the Skiff turns back, on one side and then the other. This measures how often, and how far out it goes on.
-// It checks only that the Skiff keeps moving and stays beyond 12 km; the turns are printed and not judged.
+// so the Skiff turns back, on one side and then the other: a known limit, measured here at 10.85 to 11.5 km and
+// gone at 11.8 km. It checks only that the Skiff keeps moving and stays beyond 12 km; the turns are printed and
+// not judged.
 test('swing: with a Shade parked 10.5 to 13 km from the post the Skiff keeps moving, beyond 12 km', () => {
   /** It has turned back when it has come this far back round the ship, in radians: 15 degrees, about 170 px of its way. */
   const BACK = Math.PI / 12;
