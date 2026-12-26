@@ -143,7 +143,7 @@ import {
 import {armorMendRateAt, boosterCapAt, droneCycleAt, packedSalePriceAt, effectiveLoad, maxArmorAt, minerCycleAt, miningNoticePerSec, noticeFerrite, prerequisiteText, refineOutputAt, saleNotice, SCAN_BANDS, SCAN_SUCCESS_COOLDOWN_SEC, SCAN_SWEEP_RAD_PER_SEC, scanBandAt, scanLockoutSecAt, SKILL_CATEGORY_ORDER, skillLevels, SKILLS, unmetPrerequisites, weaponCycleAt} from './content/skills';
 import {formatSpeed, FULL_HOLD_THRUST_CUT, flightLimits, PIXELS_PER_KM, SPACE_DRAG, topSpeed} from './content/flight';
 import {SKILL_DEFINITIONS, speedBase} from './content/skill-cards';
-import {ASH_PIRATE, BELT_PIRATE, RAIDER, RIFT_CORSAIR, RIFT_SENTINEL, RIFT_WARDEN, SKIFF, skiffAggroKm, skiffCourse, skiffKeepsOff, standoffTurn, steerHeading, VAEL_PIRATE, type HostileStats} from './content/hostiles';
+import {ASH_PIRATE, BELT_PIRATE, RAIDER, RIFT_CORSAIR, RIFT_SENTINEL, RIFT_WARDEN, SKIFF, skiffAggroKm, skiffCourse, skiffKeepMoving, skiffKeepsOff, standoffTurn, steerHeading, VAEL_PIRATE, type HostileStats} from './content/hostiles';
 import {
   buy as buyModule,
   canBuyMore,
@@ -20686,7 +20686,8 @@ export default function App() {
         // speed: a ship that chases it past the leash must not meet it on its way home (the
         // probe found a Light Cannon at Navigation 0 then sat 2.3 km behind it). How it does
         // that and turns for home in one turn: content/hostiles.ts skiffCourse. The one it does
-        // not keep off is a ship parked where it would fight it: skiffKeepsOff.
+        // not keep off is a ship parked where it would fight it: skiffKeepsOff. Where the two
+        // ways cancel out it flies round the ship: skiffKeepMoving.
         const keepsOff = !isDocked && skiffKeepsOff({
           fromPostKm: calcDistanceKm(p.x, p.y, SKIFF.postX, SKIFF.postY),
           signatureKm: getShipSignatureKm(activeHullRef.current),
@@ -20694,8 +20695,9 @@ export default function App() {
           speedPx: Math.hypot(p.vx, p.vy),
         });
         const course = skiffCourse(raider, keepsOff ? p : null, raiderMaxSpeed);
-        const cruise = raiderMaxSpeed * course.speedShare;
-        if (cruise > 0.01) steerHeading(raider, course.heading, dt, SKIFF.turnRadS);
+        const flown = skiffKeepMoving(raider, keepsOff ? p : null, course);
+        const cruise = raiderMaxSpeed * flown.speedShare;
+        if (cruise > 0.01) steerHeading(raider, flown.heading, dt, SKIFF.turnRadS);
         raider.vx = Math.cos(raider.heading) * cruise;
         raider.vy = Math.sin(raider.heading) * cruise;
         raider.x += raider.vx * dt;
