@@ -200,11 +200,11 @@ test('moving Shade: of 4,800 flights at most one still hangs, and at most two cr
   expect(total.mostCrossings).toBeLessThanOrEqual(4);
 });
 
-// By the formulas, with a Shade parked about 10.85 to 11.18 km from the post the course is at the patrol pace
-// or faster in part of the way round, so skiffKeepMoving leaves it alone there and the Skiff may turn back for
-// its post, on one side and then the other. This measures that. It checks only that the Skiff keeps moving and
-// stays beyond 12 km; the turns are printed and not judged.
-test('swing: with a Shade parked 10.5 to 11.3 km from the post the Skiff keeps moving, beyond 12 km', () => {
+// By the formulas, with a Shade parked about 10.85 km from the post or farther the course is at the patrol pace
+// or faster in part of the way round, and points back to the post's side there. skiffKeepMoving leaves it alone,
+// so the Skiff turns back, on one side and then the other. This measures how often, and how far out it goes on.
+// It checks only that the Skiff keeps moving and stays beyond 12 km; the turns are printed and not judged.
+test('swing: with a Shade parked 10.5 to 13 km from the post the Skiff keeps moving, beyond 12 km', () => {
   /** It has turned back when it has come this far back round the ship, in radians: 15 degrees, about 170 px of its way. */
   const BACK = Math.PI / 12;
   /** The first minute, in which it arrives, is not counted. */
@@ -213,7 +213,7 @@ test('swing: with a Shade parked 10.5 to 11.3 km from the post the Skiff keeps m
     const sorted = [...values].sort((a, b) => a - b);
     return [sorted[0], sorted[Math.floor(sorted.length / 2)], sorted[sorted.length - 1]].map((v) => v.toFixed(digits)).join(' / ');
   };
-  for (const postKm of [10.5, 10.85, 10.95, 11, 11.1, 11.18, 11.3]) for (const [name, rule] of [['before', before], ['now', skiffKeepMoving]] as const) {
+  for (const postKm of [10.5, 10.85, 10.95, 11, 11.1, 11.18, 11.3, 11.5, 11.8, 12, 12.5, 13]) for (const [name, rule] of [['before', before], ['now', skiffKeepMoving]] as const) {
     // A parked ship has no course, so 64 of the 256 starts differ.
     const flights = starts(postKm, 0).filter((_, i) => i % 4 === 0).map((start) => {
       let [last, round, farthest, way, turnedBack, nearestPostKm] = [0, 0, 0, 0, 0, Infinity];
