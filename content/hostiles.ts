@@ -334,19 +334,26 @@ const ROUND_LOST_PX = 10;
 const ROUND_FULL_PUSH = 0.2;
 
 /**
+ * How far a ship must be from the post, in km, for the Skiff to stay home on its patrol while it
+ * keeps that ship off. On patrol it settles about 13.4 km from the ship. A nearer ship pushes it
+ * out of its patrol zone (2 km round the post): measured with a parked Shade, up to 11.72 km.
+ */
+const HOME_HOLDS_KM = 11.75;
+
+/**
  * The side on which the Skiff goes round `ship`, or null when it does not go round it. It starts
- * when the ship is within 12 km of the post and pushes the Skiff off, on the side the Skiff
- * faces then (`faced`). It keeps to that side until the ship is 14 km from the post or farther,
- * or until the Skiff is home, within its patrol, with the ship 12 km from the post or farther.
+ * when the ship is too near the post for the Skiff to stay home (HOME_HOLDS_KM) and pushes it
+ * off, on the side the Skiff faces then (`faced`). It keeps to that side until the ship is 14 km
+ * from the post or farther, or until the Skiff is home, within its patrol zone, and can stay.
  */
 function roundSide(skiff: {x: number; y: number}, ship: {x: number; y: number}, faced: 1 | -1): 1 | -1 | null {
   const shipFromPostKm = Math.hypot(ship.x - SKIFF.postX, ship.y - SKIFF.postY) / PIXELS_PER_KM;
   const distanceKm = Math.hypot(skiff.x - ship.x, skiff.y - ship.y) / PIXELS_PER_KM;
   const last = rounds.get(skiff);
-  const blocked = shipFromPostKm < SKIFF.fireRangeKm;
+  const barred = shipFromPostKm < HOME_HOLDS_KM;
   let side: 1 | -1 | null = null;
-  if (last && Math.hypot(skiff.x - last.x, skiff.y - last.y) <= ROUND_LOST_PX && (blocked || (pushOff(shipFromPostKm) > 0 && awayFromPost(skiff)))) side = last.side;
-  else if (blocked && pushOff(distanceKm) > 0) side = faced;
+  if (last && Math.hypot(skiff.x - last.x, skiff.y - last.y) <= ROUND_LOST_PX && (barred || (pushOff(shipFromPostKm) > 0 && awayFromPost(skiff)))) side = last.side;
+  else if (barred && pushOff(distanceKm) > 0) side = faced;
   if (side === null) rounds.delete(skiff);
   else rounds.set(skiff, {side, x: skiff.x, y: skiff.y});
   return side;
@@ -356,32 +363,35 @@ function roundSide(skiff: {x: number; y: number}, ship: {x: number; y: number}, 
  * `course` (skiffCourse), but the Skiff neither hangs still nor swings to and fro near `ship`,
  * the one it keeps off. "To the post" and "away from the ship" cancel out about 13.2 km from the
  * ship, and the Skiff hung still there: near a parked Shade, a ship parked past the leash, and
- * one moving at up to about 10 px/s. Two rules, both of which leave the course's way toward or
- * away from the ship as it is, but for the patrol case below, and change only its way round it:
+ * one moving at up to about 10 px/s. Two rules, which change the course's way round the ship:
  *
- * 1. On its way back to its post it is never slower than the patrol pace. Where the course is, it
- *    adds as much of the way round the ship as brings it up to the pace, on the side it faces. So
- *    it passes a ship parked between it and its post, and gets home.
- * 2. With the ship within 12 km of the post, the post itself is inside the range the Skiff keeps
- *    from that ship, so there is no way home. Then it flies round the ship, at the pace or
- *    faster, always on one side (roundSide), until the ship is gone or its way home is open. It
- *    also flies on through its patrol zone when that reaches out to where it circles: there it
- *    steers by the way back to its post and not round its patrol.
+ * 1. On its way back to its post it is never slower than the patrol pace. Where the course is, the
+ *    Skiff adds as much of the way round the ship as brings it up to the pace, on the side it
+ *    faces, or on the side rule 2 remembers. So it passes a ship parked between it and its post,
+ *    and gets home.
+ * 2. With the ship too near the post (HOME_HOLDS_KM), the Skiff cannot stay home. Then it flies
+ *    round the ship, at the pace or faster, always on one side (roundSide), until the ship is gone
+ *    or the Skiff can be home. Its circle can lead through its patrol zone: there it steers by the
+ *    way back to its post, not round its patrol.
  *
  * Rule 2 remembers its side because the course alone cannot keep it. From about 10.85 km between
  * the ship and the post, the course reaches the pace on part of the way round and points back to
  * the post's side. With rule 1 alone the Skiff turned back there, on one side and then the other:
- * 10 to 18 times in 240 s with a Shade parked 10.85 to 11.5 km from the post (medians of 64
+ * 10 to 18 times in 240 s with a Shade parked 10.85 to 11.7 km from the post (medians of 64
  * starts, "circles" in tests/skiff-standstill.spec.ts), where it now circles and never turns
  * back. Taking the side from its heading each frame is enough near a parked ship. Near one that
- * drifts across 12 km from the post it is not: in the 768 flights of "drifting" there, the Skiff
- * then turned back 972 times, against 114 with the side remembered, and 387 without either rule.
+ * drifts about 12 km from the post it is not: in the 768 flights of "drifting" there, the Skiff
+ * then turned back 997 times, against 158 with the side remembered, and 387 without either rule.
+ * The price of the memory: when the ship moves off to 12 to 14 km from the post, the Skiff goes on
+ * round it to get home, not back the shorter way.
  *
  * Rule 2 fades in between 14 and 13.6 km from the ship. Switched on at 14 km, it turned the
- * course by up to 118 degrees at that line ("edge" there; now under 15 for 0.01 km).
+ * course by up to 114 degrees at that line ("edge" there; now under 15 for 0.01 km). Neither rule
+ * changes how fast the course takes the Skiff toward or away from the ship, but in the patrol zone
+ * and where the fading course is brought up to the pace.
  *
- * With the ship 12 km from the post or farther, the course within the patrol is left alone: there
- * the goal itself goes round, so the Skiff was slow for at most about 10 s at a time in the cases of
+ * Where it can stay home, the course within the patrol is left alone: there the goal itself goes
+ * round, so the Skiff was slow for at most about 10 s at a time in the cases of
  * tests/skiff-standstill.spec.ts, and a pace held there sent it left and right by turns (24
  * reversals a minute for 4, simulated with a Shade parked 12 km from the post).
  *

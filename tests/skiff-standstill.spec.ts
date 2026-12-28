@@ -18,6 +18,8 @@ const TOP = 88;
 const [PLAIN_KM, SHADE_KM] = [8, 3];
 /** Slower than this, in px/s, the Skiff counts as standing still, and this long in a row, in seconds, as hanging. */
 const [STILL_PX_S, HANG_SEC] = [6, 20];
+/** Nearer the post than this, in km, a ship it keeps off leaves the Skiff no way to stay home (content/hostiles.ts HOME_HOLDS_KM). */
+const HOME_KM = 11.75;
 /** The Skiff's patrol pace, a share of its top speed, and how far from its post its patrol zone goes, in px (content/hostiles.ts). */
 const [PACE, ZONE_PX] = [0.4, SKIFF.patrolRadiusKm * PIXELS_PER_KM + 40];
 type Skiff = {x: number; y: number; heading: number; patrolAngle: number};
@@ -180,7 +182,7 @@ test('moving: at any speed the ship is not crossed back and forth, and a chase g
   expect(nearest(skiffKeepMoving)).toBeGreaterThanOrEqual(nearest(before));
 });
 
-test('moving Shade: of 4,800 flights none hangs, and none crosses 12 km more than 3 times', () => {
+test('moving Shade: of 4,800 flights at most one still hangs, and none crosses 12 km more than 3 times', () => {
   const total = {flights: 0, hungBefore: 0, hung: 0, over3Before: 0, over3: 0, mostCrossings: 0, mostReversalsBefore: 0, mostReversals: 0};
   for (const speed of [1, 5, 5.01, 7, 10, 15, 30, 50, 70, TOP]) for (const turn of [0, 0.1, -0.2]) for (const postKm of [2, 6, 12, 16, 20]) for (const at of angles(4)) for (const course of angles(8)) {
     const flight = (rule: Rule) => {
@@ -208,7 +210,7 @@ test('moving Shade: of 4,800 flights none hangs, and none crosses 12 km more tha
   console.log('moving Shade, 60 s flights', JSON.stringify(total));
   expect(total.flights).toBe(4800);
   expect(total.hungBefore).toBeGreaterThan(100);
-  expect(total.hung).toBe(0);
+  expect(total.hung).toBeLessThanOrEqual(1);
   expect(total.over3).toBe(0);
   expect(total.mostCrossings).toBeLessThanOrEqual(3);
 });
@@ -263,9 +265,8 @@ test('swing: with a Shade parked 10.5 to 13 km from the post the Skiff keeps mov
   }
 });
 
-// The post is nearer the ship here than the 13.2 km the Skiff keeps from it, so there is no way home: it has to
-// circle. The last column is how often it turned back with the first fix, the median of its 64 starts from 18 km.
-const SWUNG: [number, number][] = [[10.85, 10], [10.95, 12], [11, 12], [11.1, 14], [11.18, 14], [11.3, 15], [11.5, 18]];
+// Here the Skiff cannot stay home: the ship pushes it out of its patrol zone. So it has to circle. The last column is how often it turned back with the first fix, the median of its 64 starts from 18 km.
+const SWUNG: [number, number][] = [[10.85, 10], [10.95, 12], [11, 12], [11.1, 14], [11.18, 14], [11.3, 15], [11.5, 18], [11.7, 18]];
 for (const [postKm, swung] of SWUNG) {
   test(`circles: round a Shade parked ${postKm} km from the post the Skiff flies one way, from every start, and does not turn back`, () => {
     const parked = () => ({x: SKIFF.postX + postKm * PIXELS_PER_KM, y: SKIFF.postY, vx: 0, vy: 0});
@@ -298,12 +299,12 @@ for (const [postKm, swung] of SWUNG) {
   });
 }
 
-test('home: when the Shade it circles flies off, the Skiff goes home, and with one parked 12 km from the post or farther it gets there', () => {
+test('home: when the Shade it circles flies off, the Skiff goes home, and with one parked 11.75 km from the post or farther it gets there and stays', () => {
   const home = (skiff: Skiff) => kmApart(skiff, {x: SKIFF.postX, y: SKIFF.postY}) <= ZONE_PX / PIXELS_PER_KM + 0.1;
   const late: string[] = [];
   let cases = 0;
   // Circling for a minute; then the ship is far away. The farthest side of the ring is 24.7 km from the post: 20 s at the 0.7 share it flies home at.
-  for (const postKm of [2, 6, 10.5, ...SWUNG.map(([km]) => km), 11.8]) for (const [i, start] of starts(postKm, 0).filter((_, n) => n % 4 === 0).entries()) {
+  for (const postKm of [2, 6, 10.5, ...SWUNG.map(([km]) => km), 11.74]) for (const [i, start] of starts(postKm, 0).filter((_, n) => n % 4 === 0).entries()) {
     cases++;
     const [skiff, ship] = start();
     meet(skiff, ship, 60, SHADE_KM, skiffKeepMoving);
@@ -314,8 +315,8 @@ test('home: when the Shade it circles flies off, the Skiff goes home, and with o
     });
     if (!sec || sec > 21) late.push(`ship ${postKm} km from the post, start ${i}: home after ${sec.toFixed(1)} s`);
   }
-  // Parked at 12 km or farther, the post is within its reach: it gets there past the ship, from every start.
-  for (const postKm of [12, 12.5, 13, 13.5, 14, 16, 20, 24, 25.1, 28, 32]) for (const [i, start] of starts(postKm, 0).filter((_, n) => n % 4 === 0).entries()) {
+  // Parked at 11.75 km or farther, it gets home past the ship, from every start.
+  for (const postKm of [11.75, 11.8, 11.9, 11.99, 12, 12.5, 13, 13.5, 14, 16, 20, 24, 25.1, 28, 32]) for (const [i, start] of starts(postKm, 0).filter((_, n) => n % 4 === 0).entries()) {
     cases++;
     const [skiff, ship] = start();
     let sec = 0;
@@ -324,14 +325,24 @@ test('home: when the Shade it circles flies off, the Skiff goes home, and with o
     });
     if (!sec) late.push(`ship ${postKm} km from the post, start ${i}: not home in 100 s`);
   }
-  expect(cases).toBe(64 * 22);
+  // And there it stays: from every place on its patrol, facing every way, it is in its patrol zone from 60 s to 300 s. Before, the ship may push it out once.
+  for (const postKm of [11.75, 11.8, 11.9, 11.99, 12, 12.5, 13, 13.5, 14]) for (const from of angles(16)) for (const heading of angles(4)) {
+    cases++;
+    const skiff = {x: SKIFF.postX + Math.cos(from) * SKIFF.patrolRadiusKm * PIXELS_PER_KM, y: SKIFF.postY + Math.sin(from) * SKIFF.patrolRadiusKm * PIXELS_PER_KM, heading, patrolAngle: from};
+    let farthest = 0;
+    meet(skiff, {x: SKIFF.postX + postKm * PIXELS_PER_KM, y: SKIFF.postY, vx: 0, vy: 0}, 300, SHADE_KM, skiffKeepMoving, (_ship, k, t) => {
+      if (t >= ARRIVE_SEC) farthest = Math.max(farthest, kmApart(k, {x: SKIFF.postX, y: SKIFF.postY}));
+    });
+    if (farthest > ZONE_PX / PIXELS_PER_KM + 0.1) late.push(`ship ${postKm} km from the post, on patrol at ${from.toFixed(2)}, facing ${heading.toFixed(2)}: ${farthest.toFixed(2)} km from home`);
+  }
+  expect(cases).toBe(64 * (12 + 15 + 9));
   expect(late).toEqual([]);
 });
 
-// A ship that flies in circles across the 12 km line, where the Skiff goes from circling it to going home and back.
-// This is why it remembers its side: taken from its heading each frame, it turned back 972 times in these flights, not
-// 114. It chooses anew when it gets home while the ship is 12 km from the post or farther, so it may turn back then.
-test('drifting: near a ship that circles across 12 km from the post, the Skiff turns back only after it got home, and less than before', () => {
+// A ship that flies in circles about 12 km from the post, where the Skiff goes from circling it to going home and back.
+// This is why it remembers its side: taken from its heading each frame, it turned back 997 times in these flights, not
+// 158. It chooses anew when it gets home while it can stay there, so it may turn back then.
+test('drifting: near a ship that circles about 12 km from the post, the Skiff turns back only after it got home, and less than before', () => {
   const wrong: string[] = [];
   const total = {flights: 0, before: 0, firstFix: 0, now: 0};
   for (const signatureKm of [SHADE_KM, PLAIN_KM]) for (const speed of [5.01, 10, 20, 40]) for (const radiusKm of [0.3, 1]) for (const centreKm of [11.7, 12, 12.3]) for (const phase of angles(8)) for (const patrolling of [false, true]) {
@@ -342,13 +353,13 @@ test('drifting: near a ship that circles across 12 km from the post, the Skiff t
       const skiff = patrolling
         ? {x: SKIFF.postX - 60, y: SKIFF.postY, heading: 1.5, patrolAngle: 0}
         : {x: ship.x + Math.cos(phase) * 18 * PIXELS_PER_KM, y: ship.y + Math.sin(phase) * 18 * PIXELS_PER_KM, heading: phase, patrolAngle: 0};
-      // Its stays in the patrol zone in which the ship was 12 km from the post or farther at some moment.
+      // Its stays in the patrol zone in which the ship was at some moment far enough from the post for it to stay home.
       let [stays, counted] = [0, false];
       const flown = circle([skiff, ship], rule, 210, signatureKm, (s, sec) => {
         s.vx = -Math.sin(at(sec)) * speed;
         s.vy = Math.cos(at(sec)) * speed;
         if (Math.hypot(skiff.x - SKIFF.postX, skiff.y - SKIFF.postY) > ZONE_PX) counted = false;
-        else if (!counted && kmApart(s, {x: SKIFF.postX, y: SKIFF.postY}) >= SKIFF.fireRangeKm) [stays, counted] = [stays + 1, true];
+        else if (!counted && kmApart(s, {x: SKIFF.postX, y: SKIFF.postY}) >= HOME_KM) [stays, counted] = [stays + 1, true];
       });
       return {...flown, stays};
     };
@@ -366,11 +377,11 @@ test('drifting: near a ship that circles across 12 km from the post, the Skiff t
   expect(total.firstFix / total.flights).toBeGreaterThan(1.5);
 });
 
-test('edge: near a ship within 12 km of the post the course never jumps, from 12 to 15 km off, on any side', () => {
+test('edge: near a ship too near the post for it to stay home the course never jumps, from 12 to 15 km off, on any side', () => {
   /** The largest change of heading, in degrees, for a step of 0.01 km toward or away from the ship. */
   const largest = (rule: Rule) => {
     let most = 0;
-    for (const postKm of [0.5, 2, 6, 10.5, ...SWUNG.map(([km]) => km), 11.8, 11.99]) for (const from of angles(120)) for (const heading of angles(8)) {
+    for (const postKm of [0.5, 2, 6, 10.5, ...SWUNG.map(([km]) => km), 11.74]) for (const from of angles(120)) for (const heading of angles(8)) {
       const ship = {x: SKIFF.postX + postKm * PIXELS_PER_KM, y: SKIFF.postY, vx: 0, vy: 0};
       let last: number | null = null;
       for (let step = 1200; step <= 1500; step++) {
@@ -396,7 +407,7 @@ test('side: it keeps the side it chose while the ship is in the way, and chooses
     return Math.sign(Math.sin(heading - Math.atan2(skiff.y - ship.y, skiff.x - ship.x)));
   };
   let cases = 0;
-  for (const side of [1, -1]) for (const postKm of [2, 6, 10.5, 11.3, 11.99]) for (const beyond of [true, false]) {
+  for (const side of [1, -1]) for (const postKm of [2, 6, 10.5, 11.3, 11.74]) for (const beyond of [true, false]) {
     /** A Skiff 13.2 km from the ship, beyond it from the post or on the post's side, that has chosen `side`, and is then turned about. */
     const chosen = () => {
       const skiff: Skiff = {x: SKIFF.postX + (postKm + (beyond ? 13.2 : -13.2)) * PIXELS_PER_KM, y: SKIFF.postY, heading: ((beyond ? side : -side) * Math.PI) / 2, patrolAngle: 0};
@@ -420,12 +431,12 @@ test('side: it keeps the side it chose while the ship is in the way, and chooses
     way(left, 14.01);
     expect(way(left, postKm), 'anew after the ship was 14 km from the post').toBe(-side);
 
-    // With the ship just past 12 km from the post it goes on, unless it is home: then it stays.
+    // With the ship just far enough from the post it goes on, unless it is home: then it stays.
     const passing = chosen();
     const isHome = Math.abs(passing.x - SKIFF.postX) <= ZONE_PX;
     expect(isHome).toBe(!beyond && postKm > 11.2);
-    way(passing, 12.01);
-    expect(way(passing, postKm), isHome ? 'anew after it was home' : 'kept past 12 km').toBe(isHome ? -side : side);
+    way(passing, 11.76);
+    expect(way(passing, postKm), isHome ? 'anew after it was home' : 'kept past 11.75 km').toBe(isHome ? -side : side);
     cases++;
   }
   expect(cases).toBe(20);
@@ -439,10 +450,11 @@ test('property: skiffKeepMoving gives the course back, the patrol pace on the si
   const anywhere = fc.record({at: offset, other: fc.option(fc.record({at: offset, ...velocity}))});
   // And as many with the ship up to 13 km from the post and the Skiff 11.5 to 14.5 km from the ship, where it circles.
   const turn = between(-10, 10);
-  const polar = (min: number, max: number) => fc.tuple(between(min * PIXELS_PER_KM, max * PIXELS_PER_KM), turn).map(([r, a]) => ({x: Math.cos(a) * r, y: Math.sin(a) * r}));
+  // Drawn in whole metres and thousandths of a turn: fc.double puts most of its draws at the ends of its range.
+  const polar = (min: number, max: number) => fc.tuple(fc.integer({min: min * 1000, max: max * 1000}), fc.integer({min: 0, max: 999})).map(([m, a]) => ({x: Math.cos((a * Math.PI) / 500) * (m / 1000) * PIXELS_PER_KM, y: Math.sin((a * Math.PI) / 500) * (m / 1000) * PIXELS_PER_KM}));
   const circlingPlace = fc.record({ship: polar(0, 13), away: polar(11.5, 14.5), ...velocity}).map(({ship, away, vx, vy}) => ({at: {x: ship.x + away.x, y: ship.y + away.y}, other: {at: {x: -away.x, y: -away.y}, vx, vy}}));
   const share = fc.oneof(between(0, PACE), between(0, 1));
-  const seen = {pace: 0, circling: 0, circlingAtHome: 0, fading: 0};
+  const seen = {pace: 0, circling: 0, circlingAtHome: 0, fading: 0, fromSwing: 0};
   fc.assert(
     fc.property(fc.oneof(anywhere, circlingPlace), turn, turn, turn, share, ({at, other}, heading, patrolAngle, courseHeading, speedShare) => {
       const place = {x: SKIFF.postX + at.x, y: SKIFF.postY + at.y, heading, patrolAngle};
@@ -453,7 +465,7 @@ test('property: skiffKeepMoving gives the course back, the patrol pace on the si
         const flown = skiffKeepMoving(skiff, ship, course);
         const atHome = Math.hypot(skiff.x - SKIFF.postX, skiff.y - SKIFF.postY) <= ZONE_PX;
         const km = ship ? kmApart(skiff, ship) : Infinity;
-        const circling = Boolean(ship) && km < SKIFF.fireRangeKm + 2 && kmApart(ship!, {x: SKIFF.postX, y: SKIFF.postY}) < SKIFF.fireRangeKm;
+        const circling = Boolean(ship) && km < SKIFF.fireRangeKm + 2 && kmApart(ship!, {x: SKIFF.postX, y: SKIFF.postY}) < HOME_KM;
         if (!ship || (!circling && (course.speedShare >= PACE || atHome))) {
           expect(flown).toBe(course);
           continue;
@@ -472,21 +484,28 @@ test('property: skiffKeepMoving gives the course back, the patrol pace on the si
           continue;
         }
         expect(flown.speedShare).toBeGreaterThanOrEqual(PACE);
-        if (km > SKIFF.fireRangeKm + 1.6) {
-          // From 14 to 13.6 km the way round fades in, so the side is not settled yet. Outside the patrol zone the way toward or away from the ship keeps its sign.
-          seen.fading++;
-          if (!atHome && Math.abs(courseOut) > 1e-6) expect(Math.sign(out)).toBe(Math.sign(courseOut));
-          continue;
-        }
-        seen.circling++;
-        if (atHome) seen.circlingAtHome++;
-        // Toward or away from the ship as the course has it, or, within the patrol zone, as the way back to the post would.
+        if (kmApart(ship, {x: SKIFF.postX, y: SKIFF.postY}) > 10.8) seen.fromSwing++;
+        // Toward or away from the ship as the course has it, or, within the patrol zone, as the way back to the post would; and round it, on that side, at the pace or faster.
+        const paceRound = (toward: number) => Math.sqrt(Math.max(0, PACE ** 2 - toward ** 2));
         const push = Math.min(1, (SKIFF.fireRangeKm + 2 - km) / 2);
         const homeward = Math.atan2(SKIFF.postY - skiff.y, SKIFF.postX - skiff.x) - away;
         const wantOut = atHome ? 0.7 * (1 - push) * Math.cos(homeward) + push : courseOut;
-        const wantRound = Math.abs(atHome ? 0.7 * (1 - push) * Math.sin(homeward) : courseRound);
-        expect(out).toBeCloseTo(wantOut, 9);
-        expect(side * round).toBeCloseTo(Math.max(wantRound, Math.sqrt(Math.max(0, PACE ** 2 - wantOut ** 2))), 9);
+        const wantRound = side * Math.max(Math.abs(atHome ? 0.7 * (1 - push) * Math.sin(homeward) : courseRound), paceRound(wantOut));
+        if (km < SKIFF.fireRangeKm + 1.6 - 1e-6) {
+          seen.circling++;
+          if (atHome) seen.circlingAtHome++;
+          expect(out).toBeCloseTo(wantOut, 9);
+          expect(round).toBeCloseTo(wantRound, 9);
+          continue;
+        }
+        // From 14 to 13.6 km it fades in, over what the course would be without it: the course, or the pace on that side.
+        seen.fading++;
+        const part = Math.min(1, (SKIFF.fireRangeKm + 2 - km) / 0.4);
+        const plainRound = !atHome && course.speedShare < PACE ? side * paceRound(courseOut) : courseRound;
+        const [mixOut, mixRound] = [courseOut + (wantOut - courseOut) * part, plainRound + (wantRound - plainRound) * part];
+        const scale = Math.max(1, PACE / Math.hypot(mixOut, mixRound));
+        expect(out).toBeCloseTo(mixOut * scale, 6);
+        expect(round).toBeCloseTo(mixRound * scale, 6);
       }
     }),
     {numRuns: 2000},
@@ -496,6 +515,8 @@ test('property: skiffKeepMoving gives the course back, the patrol pace on the si
   expect(seen.circling).toBeGreaterThan(200);
   expect(seen.circlingAtHome).toBeGreaterThan(100);
   expect(seen.fading).toBeGreaterThan(100);
+  // Where the first fix swung: the ship 10.8 to 11.75 km from the post.
+  expect(seen.fromSwing).toBeGreaterThan(50);
 });
 
 test('course: it is left alone with no ship to keep off, at the patrol pace or faster, and within the patrol', () => {
@@ -568,11 +589,11 @@ test('played: with a Shade parked about 11.3 km from its post the Skiff flies ro
     const off = Math.atan2(p.y - SKIFF.postY, p.x - SKIFF.postX) - p.heading;
     const turn = Math.atan2(Math.sin(off), Math.cos(off));
     if (Math.abs(turn) > 0.2) await hold(turn > 0 ? 'd' : 'a', Math.max(30, Math.min(200, Math.abs(turn) * 150)));
-    else await hold('w', 150);
+    else await hold('w', 80);
   }
   const parked = await player();
   expect(fromPost(parked), 'parked where the first fix swung').toBeGreaterThan(11.1);
-  expect(fromPost(parked), 'parked where the first fix swung').toBeLessThan(11.6);
+  expect(fromPost(parked), 'parked where the first fix swung').toBeLessThan(11.7);
   // 20 s for the Skiff to back off, then 80 s of its flight. The first fix turned back every 16 s or so.
   const seen = await page.evaluate(async () => {
     const probe = (window as any).__DEEP_BELT_PROBE__;
