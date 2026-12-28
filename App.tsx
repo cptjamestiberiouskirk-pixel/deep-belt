@@ -168,6 +168,7 @@ import {
   SLOT_TYPE_ORDER,
   type Slots,
 } from './content/fitting';
+import {sentinelHeading, sentinelReturns} from './content/rift-sentinel';
 import {SpriteRenderer, SpriteActionConfig, SpriteAnimationState, drawCorridorCharacter} from './SpriteRenderer';
 
 // Core Probe Sweep Minigame Modal
@@ -21158,13 +21159,13 @@ export default function App() {
           // A raider left in another system (the Skiff at its Vael post) is not in reach.
           raidersRef.current.forEach((r) => { if (r.system === currentSystemRef.current) checkHostile(r); });
           // Rift guardians, but only those already fighting the pilot: in aggro range,
-          // damaged or provoked, as in the guardian AI. A sentinel past its leash is
+          // damaged or provoked, as in the guardian AI. A sentinel that gave up the fight is
           // heading home to heal and is left alone.
           if (currentSystemRef.current === 'Rift') {
             for (const g of riftGuardiansRef.current) {
               if (!g.isAlive) continue;
               const gDistKm = Math.hypot(g.x - p.x, g.y - p.y) / PIXELS_PER_KM;
-              if (g.kind === 'sentinel' && Math.hypot(g.x - g.homeX, g.y - g.homeY) / PIXELS_PER_KM > 30.0) continue;
+              if (g.returning) continue;
               const aggroKm = g.kind === 'warden' ? 15.0 : 12.0;
               const isProvoked = gDistKm <= HOSTILE_PROVOKE_RANGE_KM && (selectedTargetIdRef.current === g.id || p.targetLockedId === g.id);
               const isDamaged = g.shield < g.maxShield || g.armor < g.maxArmor || g.hull < g.maxHull;
@@ -21348,11 +21349,12 @@ export default function App() {
 
         if (g.kind === 'sentinel') {
           const sentinelSpeed = hostileBaseSpeed() * RIFT_SENTINEL.speedShare;
-          const leashKm = 30.0; // 1,500 px
           const aggroKm = 12.0; // 600 px
 
-          // Leash check: If distance from home post > 30 km, disengage, return toward home post, and rapidly regenerate shield/armor/hull to 40/40/40
-          if (distFromHomeKm > leashKm) {
+          // Leash check (content/rift-sentinel.ts sentinelReturns): once it and the ship are both past 30 km from its home post, it disengages, returns to the post, and rapidly regenerates shield/armor/hull to 40/40/40
+          const shipFromHomeKm = Math.hypot(p.x - g.homeX, p.y - g.homeY) / PIXELS_PER_KM;
+          g.returning = sentinelReturns(g.returning === true, distFromHomeKm, shipFromHomeKm);
+          if (g.returning && distFromHomePx > 100 && !isRiftModalActive) {
             g.fireTimer = 0;
             steerHeading(g, Math.atan2(g.homeY - g.y, g.homeX - g.x), dt);
             g.vx = Math.cos(g.heading) * sentinelSpeed;
@@ -21369,16 +21371,13 @@ export default function App() {
 
           // Aggro check: Aggro radius 12.0 km or damaged or targeted
           // Selecting a guardian provokes it only from within sensor reach; from farther
-          // off it would charge across the stage and stall at its leash, healing.
+          // off it would charge across the stage and turn back at its leash.
           const isProvoked = distKm <= HOSTILE_PROVOKE_RANGE_KM && (selectedTargetId === g.id || p.targetLockedId === g.id);
-          const isAggro = distKm <= aggroKm || g.shield < g.maxShield || g.armor < g.maxArmor || g.hull < g.maxHull || isProvoked;
+          const isAggro = !g.returning && (distKm <= aggroKm || g.shield < g.maxShield || g.armor < g.maxArmor || g.hull < g.maxHull || isProvoked);
 
           if (isAggro && !isDocked && p.warpState === 'IDLE' && !isRiftModalActive) {
-            const angleFromPlayer = Math.atan2(g.y - p.y, g.x - p.x);
-            const standoffKm = RIFT_SENTINEL.standoffKm;
-
-            // Orbit the player at its standoff, in one continuous turn (step 52).
-            steerHeading(g, angleFromPlayer + Math.PI / 2 + standoffTurn(distKm, standoffKm, RIFT_SENTINEL.standoffBandKm), dt);
+            // Orbit the player at its standoff, in one continuous turn (step 52, and content/rift-sentinel.ts).
+            steerHeading(g, sentinelHeading(g, p), dt);
             g.vx = Math.cos(g.heading) * sentinelSpeed;
             g.vy = Math.sin(g.heading) * sentinelSpeed;
 
