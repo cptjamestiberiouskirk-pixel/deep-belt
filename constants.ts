@@ -25,7 +25,7 @@ export interface RiftGuardianEntity {
   maxHull: number;
   isAlive: boolean;
   fireTimer: number;
-  returning?: boolean; // a sentinel that gave up the fight and is on its way back to its post
+  returning?: boolean; // a sentinel that gave up the fight: it flies back to its post and stays there until the ship is back within 28 km of it
   // Warden shockwave mechanics:
   shockwaveTimer?: number; // 0..12s
   telegraphTimer?: number; // 1.5s countdown when telegraphed
