@@ -12,8 +12,8 @@ export const SENTINEL_LEASH_KM = 30;
 export const SENTINEL_REJOIN_KM = 28;
 /** How far ahead, in seconds, it looks at the movement of a ship that comes nearer, before it picks a turn. */
 export const SENTINEL_LOOK_AHEAD_SEC = 0.2;
-/** The same for a ship that moves off. At 0.2 s it stayed closer to one that fled, which lost half as much health again. */
-export const SENTINEL_LOOK_AHEAD_LEAVING_SEC = 0.1;
+/** The same for a ship that moves off: the time at which it follows one that flees at the distance it did before it looked ahead. At 0.2 s it stayed closer, and in played flights the ship lost half as much health again; at 0.1 s it lost less than before. */
+export const SENTINEL_LOOK_AHEAD_LEAVING_SEC = 0.12;
 /** The same for its own movement. Kept this short because its own speed points where it heads: at 0.2 s its turn rate shakes from frame to frame. */
 export const SENTINEL_OWN_LOOK_AHEAD_SEC = 0.07;
 
