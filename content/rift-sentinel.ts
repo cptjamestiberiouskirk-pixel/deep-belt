@@ -10,13 +10,16 @@ import {RIFT_SENTINEL, standoffTurn} from './hostiles';
 export const SENTINEL_LEASH_KM = 30;
 /** Having given up, it fights again only once the ship is back within this distance of its post, in km. */
 export const SENTINEL_REJOIN_KM = 28;
-/** How far ahead, in seconds, it looks at the ship's own movement before it picks a turn. */
+/** How far ahead, in seconds, it looks at the movement of a ship that comes nearer, before it picks a turn. */
 export const SENTINEL_LOOK_AHEAD_SEC = 0.2;
+/** The same for a ship that moves off. At 0.2 s it followed one so closely that it hit it once more in 2 of 3 played flights. */
+export const SENTINEL_LOOK_AHEAD_LEAVING_SEC = 0.1;
 
 /**
  * The heading of a Sentinel's orbit around the ship: standoffTurn, as every hostile flies it, for the
- * distance to where the ship's own speed takes it in SENTINEL_LOOK_AHEAD_SEC. With the ship parked
- * that is standoffTurn for the distance as it is.
+ * distance to where the ship's own speed takes it in a moment: SENTINEL_LOOK_AHEAD_SEC when it comes
+ * nearer and SENTINEL_LOOK_AHEAD_LEAVING_SEC when it moves off. With the ship parked that is
+ * standoffTurn for the distance as it is.
  *
  * It matters when a ship backs off and then charges. The Sentinel follows, turns out into its orbit as
  * it gets near, and has to keep turning out to get away from the charge. Steering by the distance
@@ -31,9 +34,10 @@ export function sentinelHeading(sentinel: {x: number; y: number}, ship: {x: numb
   const dx = sentinel.x - ship.x;
   const dy = sentinel.y - ship.y;
   const distancePx = Math.hypot(dx, dy);
-  // px/s at which the ship closes; 0 when the two are at the same spot, which has no direction.
+  // px/s at which the ship closes, below 0 when it moves off; 0 when the two are at the same spot, which has no direction.
   const closingPx = distancePx > 0 ? (ship.vx * dx + ship.vy * dy) / distancePx : 0;
-  const soonKm = (distancePx - closingPx * SENTINEL_LOOK_AHEAD_SEC) / PIXELS_PER_KM;
+  const aheadSec = closingPx > 0 ? SENTINEL_LOOK_AHEAD_SEC : SENTINEL_LOOK_AHEAD_LEAVING_SEC;
+  const soonKm = (distancePx - closingPx * aheadSec) / PIXELS_PER_KM;
   return Math.atan2(dy, dx) + Math.PI / 2 + standoffTurn(soonKm, RIFT_SENTINEL.standoffKm, RIFT_SENTINEL.standoffBandKm);
 }
 

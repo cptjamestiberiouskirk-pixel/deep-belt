@@ -3,17 +3,18 @@ import {expect, test, type Page} from '@playwright/test';
 import {RIFT_STAGES} from '../constants';
 import {PIXELS_PER_KM, SPACE_DRAG} from '../content/flight';
 import {RIFT_SENTINEL, standoffTurn, steerHeading} from '../content/hostiles';
-import {SENTINEL_LEASH_KM, SENTINEL_REJOIN_KM, sentinelHeading, sentinelReturns} from '../content/rift-sentinel';
+import {SENTINEL_LEASH_KM, SENTINEL_LOOK_AHEAD_SEC, SENTINEL_REJOIN_KM, sentinelHeading, sentinelReturns} from '../content/rift-sentinel';
 import {flightStats, recordFlight, type Frame} from './flight';
 import {expectClean, flyTo, launch} from './helpers';
 
 // Q288: "flight: the Rift Sentinel turns smoothly" in tests/hostile-flight.spec.ts allows two turn
-// reversals in 8 s and now and then counted three. Two things in the Sentinel's flight could do it,
-// and both are in content/rift-sentinel.ts now: it saw a charging ship too late, and turned back in
-// before it turned away (sentinelHeading), and at 30 km from its post it gave up the fight and rejoined it by turns
-// (sentinelReturns). Here the same flights are stepped with fixed 1/60 s frames, so each case gives
-// the same result every time. The old steering is written out on its own beside the game's, and
-// each test shows that it fails on that. The last test plays the leash in the game.
+// reversals in 8 s and now and then counted three: in 19 of 500 plays on main. The Sentinel saw a
+// charging ship too late, and swung back in before it turned away (content/rift-sentinel.ts
+// sentinelHeading). A second fault does the same out at 30 km from its post, where it gave up the
+// fight and took it up again by turns (sentinelReturns); the 500 plays never got that far. Here the
+// same flights are stepped with fixed 1/60 s frames, so each case gives the same result every time.
+// The old steering is written out on its own beside the game's, and each test of a fix shows that it
+// fails on that. The last test plays the leash in the game.
 
 const DT = 1 / 60;
 /** A plain Ferrier's top speed at Navigation 0, px/s (content/flight.ts). A Sentinel flies at 0.8 of it. */
@@ -131,8 +132,60 @@ test('charge: a ship that backs off and flies at it makes the Sentinel turn away
   expect(over(before)).toHaveLength(14);
 });
 
+/**
+ * How far, in degrees, the Sentinel turns back in between two turns away from the ship, in the first
+ * 3 s: 0 when it turns away once. Runs of the same turn direction are taken whole, and the turn that
+ * follows counts from 5 degrees, so that it is the turn away from the charge.
+ */
+function swingBack(headings: number[]) {
+  const legs: number[] = [];
+  for (let i = 1; i <= 180; i++) {
+    const by = wrap(headings[i] - headings[i - 1]) * 180 / Math.PI;
+    if (Math.abs(by) < 0.001) continue;
+    if (legs.length > 0 && Math.sign(legs[legs.length - 1]) === Math.sign(by)) legs[legs.length - 1] += by;
+    else legs.push(by);
+  }
+  return Math.max(0, ...legs.filter((by, i) => i > 0 && by > 0 && i + 1 < legs.length && legs[i + 1] < -5));
+}
+
+/**
+ * 67 charges played on main at dea074e (GitHub run 52356751804, the "close" case of
+ * tests/hostile-flight.spec.ts, 500 plays): all 19 that counted three reversals, and every tenth
+ * play. Each has the Sentinel's place, heading and turn rate and the ship's place, speed and heading
+ * in the second frame, the reversals that play counted, and how far the Sentinel swung back in it.
+ */
+const RECORDED: {run: string; sentinel: number[]; ship: number[]; reversals: number; swingDeg: number}[] =
+  JSON.parse(readFileSync(new URL('./fixtures/rift-sentinel-charges.json', import.meta.url), 'utf8'));
+
+// The Sentinel swung back in every one of these plays, by up to 3.3 degrees. The played test counts it
+// only when it is fast enough for long enough inside one of its quarter-second windows, so it went
+// over in 19 of the 500.
+test('charge: from each recorded play\'s own start the old steering swings back as the game did, and the new one never does', () => {
+  const swings = (steer: Steering) => RECORDED.map((play) => {
+    const [x, y, heading, rate] = play.sentinel;
+    const p: Ship = {x: play.ship[0], y: play.ship[1], vx: play.ship[2], vy: play.ship[3], heading: play.ship[4]};
+    const g: Sentinel = {x, y, vx: Math.cos(heading) * CRUISE, vy: Math.sin(heading) * CRUISE, heading: heading - 2 * rate * DT, returning: false};
+    // Starts it already turning at the recorded rate: a cap this high takes the rate up in one step, and one this low keeps it.
+    steerHeading(g, g.heading + rate / 3, DT, 1000);
+    steerHeading(g, g.heading, DT, 1e-9);
+    const headings = [g.heading];
+    for (let i = 1; i <= 180; i++) {
+      flyShip(p, 1);
+      flySentinel(g, p, steer);
+      headings.push(g.heading);
+    }
+    return swingBack(headings);
+  });
+  expect(RECORDED).toHaveLength(67);
+  expect(RECORDED.filter((play) => play.reversals > LIMIT)).toHaveLength(19);
+  const was = swings(before);
+  expect(RECORDED.map((play, i) => ({run: play.run, off: Math.abs(was[i] - play.swingDeg)})).filter((c) => c.off > 0.7)).toEqual([]);
+  expect(was.filter((deg) => deg > 0)).toHaveLength(67);
+  expect(swings(now).filter((deg) => deg > 0)).toEqual([]);
+});
+
 // Looking ahead makes it turn away a little sooner: the ship's nearest approach is 0.18 km farther off
-// in the middle flight, between 0.26 km nearer and 0.24 km farther in all of them.
+// in the middle flight, between 0.14 km nearer and 0.24 km farther in all of them.
 test('charge: the ship\'s nearest approach moves by less than 0.3 km', () => {
   const moved = CHARGES.map((c) => ({...c, km: sortie(now, c).nearestKm - sortie(before, c).nearestKm}));
   expect(moved.filter((c) => Math.abs(c.km) >= 0.3)).toEqual([]);
@@ -162,11 +215,64 @@ test('orbit: a parked ship is circled exactly as before, from every bearing, hea
   expect(wrong).toEqual([]);
 });
 
+// A Sentinel fires while the ship is within 7 km, and a ship that flees from it gets out of that range after
+// about 4 s of the played test's 8. The same look-ahead for a ship that moves off as for one that comes nearer
+// kept the ship in range over a second longer: in the game it lost 17.8 health in place of 12.1 (500 plays each).
+test('flee: after a charge, a ship that turns and flies off is out of the Sentinel\'s range as soon as before', () => {
+  const inRangeSec = (steer: Steering) => {
+    let [sum, cases] = [0, 0];
+    for (const facing of angles(24)) for (const backSec of [1, 1.5, 2]) for (const pauseSec of [0, 0.2, 0.4, 0.6]) {
+      const p: Ship = {x: POST.x - 10 * PIXELS_PER_KM, y: POST.y, vx: 0, vy: 0, heading: 0};
+      const g = orbiting(p, 0);
+      const run = (seconds: number, thrust: number) => {
+        let within = 0;
+        for (let i = 1; i <= Math.round(seconds / DT); i++) {
+          flyShip(p, thrust);
+          flySentinel(g, p, steer);
+          if (kmApart(g, p) <= RIFT_SENTINEL.fireRangeKm) within += DT;
+        }
+        return within;
+      };
+      const turn = (away: boolean) => {
+        for (let i = 0; i < 180; i++) {
+          const off = wrap(Math.atan2(g.y - p.y, g.x - p.x) + (away ? Math.PI : 0) - p.heading);
+          if (Math.abs(off) < 0.12) break;
+          p.heading += Math.sign(off) * SHIP_TURN * DT;
+          run(DT, 0);
+        }
+        run(pauseSec, 0);
+      };
+      run(2, 0);
+      p.heading = Math.atan2(g.y - p.y, g.x - p.x) + facing;
+      run(backSec, -1);
+      turn(false);
+      run(8, 1);
+      run(1.5, -1);
+      turn(true);
+      sum += run(8, 1);
+      cases++;
+    }
+    expect(cases).toBe(288);
+    return sum / cases;
+  };
+  const sameBothWays: Steering = {...now, heading: (g, p) => {
+    const soon = {...g, x: g.x - p.vx * SENTINEL_LOOK_AHEAD_SEC, y: g.y - p.vy * SENTINEL_LOOK_AHEAD_SEC};
+    return Math.atan2(g.y - p.y, g.x - p.x) + Math.PI / 2 + standoffTurn(kmApart(soon, p), RIFT_SENTINEL.standoffKm, RIFT_SENTINEL.standoffBandKm);
+  }};
+  const was = inRangeSec(before);
+  expect(Math.abs(inRangeSec(now) - was)).toBeLessThan(0.4);
+  // The check does see it: 1.2 s longer with the same look-ahead both ways.
+  expect(inRangeSec(sameBothWays) - was).toBeGreaterThan(1);
+});
+
 // The first version of the look-ahead took in the Sentinel's own speed as well. No reversal count saw
 // what that did, because it is over in a frame: the turn rate went up and down by turns, in up to
 // 1,000 of these 1,200 frames.
 test('steady: near a ship on the move its turn rate doesn\'t shake from frame to frame', () => {
-  const ownSpeedToo: Steering = {...now, heading: (g, p) => sentinelHeading(g, {...p, vx: p.vx - g.vx, vy: p.vy - g.vy})};
+  const ownSpeedToo: Steering = {...now, heading: (g, p) => {
+    const [dx, dy, px] = [g.x - p.x, g.y - p.y, kmApart(g, p) * PIXELS_PER_KM];
+    return Math.atan2(dy, dx) + Math.PI / 2 + standoffTurn(kmApart(g, p) - (((p.vx - g.vx) * dx + (p.vy - g.vy) * dy) / px) * 0.2 / PIXELS_PER_KM, RIFT_SENTINEL.standoffKm, RIFT_SENTINEL.standoffBandKm);
+  }};
   const shaking = (steer: Steering) => {
     const list: string[] = [];
     let cases = 0;
@@ -237,7 +343,7 @@ test('leash: a ship that flees past it is left in one turn, and the fight is not
   };
   const is = over(now);
   expect(is.list).toEqual([]);
-  expect(is.gaveUp, 'flights that end with the fight given up').toBe(315);
+  expect(is.gaveUp, 'flights that end with the fight given up').toBe(313);
   expect(over(before).list).toHaveLength(326);
 });
 
