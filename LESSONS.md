@@ -15,7 +15,7 @@ Format, checked by `node dev/lessons.mjs --check`. A field's text may go on over
 
 ## 2026-12-24: The Skiff hung still between two directions that cancelled out
 - What went wrong: in 8 of 120 recorded arrivals at the Vael gate the Skiff hung still at 13.18 km from the parked ship and never fought. Two of the tests that wait for its first shot passed on a retry, so it looked like a slow runner.
-- Why: out of a fight it steered by a blend of "to its post" and "away from the ship", and a blend of two directions has a point where they cancel. A test did check the Skiff's course more than 12 km from a parked ship, but only at 12.5, 13, 13.9, 14.1 and 20 km. It hung still at 13.18 km, which none of them hit, and no test checked that it came back to fight. PR 16 took the blend away only for parked ships that the Skiff would fight; it still steers by it near the ships it keeps off (`skiffKeepsOff`).
+- Why: out of a fight it steered by a blend of "to its post" and "away from the ship", and a blend of two directions has a point where they cancel. A test did check the Skiff's course more than 12 km from a parked ship, but only at 12.5, 13, 13.9, 14.1 and 20 km. It hung still at 13.18 km, which none of them hit, and no test checked that it came back to fight. The game test with an unprovoked Skiff and a quiet ship (tests/orbit-and-combat.spec.ts, search "keeps a quiet ship outside fire range") would pass a Skiff standing still past its fire range, as it asserts only no shot, a least distance over that range and at most 2 crossings of it. PR 16 took the blend away only for parked ships that the Skiff would fight; it still steers by it near the ships it keeps off (`skiffKeepsOff`).
 - Rule going forward: a steering rule that adds two directions is stepped from a grid of starts with the ship parked, and with it moving at several speeds. The test checks that the hostile doesn't cross its range back and forth, and that it doesn't stop short unless it is meant to keep off that ship.
 - Evidence: tests/skiff-arrival.spec.ts; GitHub runs 51611875261 (before) and 51616927902 (after).
 - Status: open
@@ -66,14 +66,14 @@ Format, checked by `node dev/lessons.mjs --check`. A field's text may go on over
 - What went wrong: in one session no "Lessons checked:" line reached the transcript, so the gate could not see it, while a Write of .github/CODEOWNERS before any such line got past the gate unchecked.
 - Why: Claude Code left out of the session .jsonl every mid-turn text block longer than about 200 characters (the longest kept was 180, the shortest dropped about 230; text that ends a turn is kept at any length). And the first tool call of a message holding several calls runs its PreToolUse hook before that call's record is on disk, so lessons-gate.mjs (0.4.0) waits its 300 ms (POLL_FOR), finds no record and lets the call through at line 1618.
 - Rule going forward: write each "Lessons checked:" line as its own short text block under 150 characters, one or two titles per line, repeating the line as needed; send each edit, commit or push the gate covers as the only tool call in its message.
-- Evidence: hooks/lessons-gate.mjs lines 41 (POLL_FOR) and 1618 in cptjamestiberiouskirk-pixel/lessons-learned at ef7c97d (v0.4.0); a git commit with nothing staged was denied when sent alone and passed as the first of two calls; both gaps reported to Claude Code through /bug on 2026-11-29.
+- Evidence: plugins/lessons-learned/hooks/lessons-gate.mjs lines 41 (POLL_FOR) and 1618 in cptjamestiberiouskirk-pixel/lessons-learned at ef7c97d (v0.4.0); a git commit with nothing staged was denied when sent alone and passed as the first of two calls; both gaps reported to Claude Code through /bug on 2026-11-29.
 - Status: open
 
 ## 2026-11-29: A gate probe used git commit --dry-run, which the gate exempts
 - What went wrong: to test whether the lessons gate runs, a git commit --dry-run was sent; it passed, and the pass was first read as the gate not running.
 - Why: the probe was chosen before reading walk() in lessons-gate.mjs, which skips --dry-run, -h and --help on purpose (line 990).
 - Rule going forward: before probing a hook or gate, read the code that classifies the probe's input, and pick an input it treats as the real case but that changes nothing (a git commit with nothing staged).
-- Evidence: hooks/lessons-gate.mjs line 990 in cptjamestiberiouskirk-pixel/lessons-learned at ef7c97d (v0.4.0); the dry-run passed and a plain git commit with nothing staged was denied.
+- Evidence: plugins/lessons-learned/hooks/lessons-gate.mjs line 990 in cptjamestiberiouskirk-pixel/lessons-learned at ef7c97d (v0.4.0); the dry-run passed and a plain git commit with nothing staged was denied.
 - Status: open
 
 ## 2026-11-28: Replacing the in-flight hardpoint icon loop left drawModuleCanvasGlyph unused and failed oxlint
@@ -85,9 +85,9 @@ Format, checked by `node dev/lessons.mjs --check`. A field's text may go on over
 
 ## 2026-11-28: Leaving a mistuned mining test at d=2 shattered the asteroid in 5.1s under 1000ms poll backoff
 - What went wrong: tests/warp-mining-fx.spec.ts:71 failed once under full 4-worker load with "Asteroid shattered" when the nearest rock rolled FREQ 3 while the laser started at FREQ 1 (d=2).
-- Why: App.tsx:18857 accumulates strain at 16*(1+heat/100)/s at d=2 (~5.1s to 100%), while expect.poll backed off to 1000ms intervals during auto-approach and tuneLaser took two 250ms+ IPC steps while firing.
+- Why: App.tsx (search `16.0 * (1 + prevHeat / 100)`) accumulates strain at 16*(1+heat/100)/s at d=2 (~5.1s to 100%), while expect.poll backed off to 1000ms intervals during auto-approach and tuneLaser took two 250ms+ IPC steps while firing.
 - Rule going forward: when testing mistuned mining visuals or heat on a non-protected rock, pre-set the laser to d=1 (|laser-rock| === 1) while off and pass short poll intervals ([100, 200]) before tuning back to d=0.
-- Evidence: task-1567 test-failed-1.png ("Asteroid shattered", FREQ 3/3) vs App.tsx:18854-18858.
+- Evidence: task-1567 test-failed-1.png ("Asteroid shattered", FREQ 3/3) vs App.tsx (search `16.0 * (1 + prevHeat / 100)`).
 - Status: open
 
 ## 2026-11-28: Grepping only keyboard.press('d') when moving the Drones hotkey missed pressUntil(page, 'd') in lategame.spec.ts
@@ -95,14 +95,14 @@ Format, checked by `node dev/lessons.mjs --check`. A field's text may go on over
 - Why: the pre-test grep searched for keyboard.press('d') instead of grepping for the panel's rendered heading ('DRONE CONTROL BAY') across tests/.
 - Rule going forward: when changing a screen or panel's hotkey, grep tests/ for that panel's rendered heading as well as keyboard.press('<oldKey>') so wrapper helpers like pressUntil are updated too.
 - Evidence: task-1539 failures at tests/lategame.spec.ts:498 and 516 vs Select-String -Path 'tests/*' -Pattern 'DRONE CONTROL BAY'.
-- Status: open
+- Status: promoted to PLAYBOOK "Changing screen text or hotkeys"
 
 ## 2026-11-28: Guessing 'WARP DESTINATIONS' instead of reading warpTo() failed the space panel toggle test
 - What went wrong: tests/space.spec.ts failed at panel on m expecting getByText('WARP DESTINATIONS') whereas the warp modal heading is 'Warp to…'.
-- Why: the warp panel heading was written from memory instead of checking warpTo() in tests/helpers.ts:121 (PLAYBOOK "Text assertions").
+- Why: the warp panel heading was written from memory instead of checking warpTo() in tests/helpers.ts (PLAYBOOK "Text assertions").
 - Rule going forward: check existing helpers or rendered text in tests/helpers.ts before writing any panel heading assertion.
-- Evidence: task-1492 failure at tests/space.spec.ts:184 vs tests/helpers.ts:121.
-- Status: open
+- Evidence: task-1492 failure at tests/space.spec.ts:184 vs tests/helpers.ts, `warpTo`.
+- Status: promoted to PLAYBOOK "Text assertions"
 
 ## 2026-11-28: Cancelling npm run lint at 30 seconds mistook a 43-second Windows scan for a hang
 - What went wrong: three npm run lint tasks were cancelled after 20 to 32 seconds assuming oxlint had hung on stdin or sandbox threads, whereas an earlier completed run in task-105 showed oxlint takes 43 seconds on this workspace on Windows.
@@ -116,7 +116,7 @@ Format, checked by `node dev/lessons.mjs --check`. A field's text may go on over
 - Why: write_file writes the literal string's LF newlines instead of preserving the existing file's CRLF convention.
 - Rule going forward: after overwriting a tracked .ts, .tsx or .md file with write_file, normalize it back to CRLF and confirm with git ls-files --eol before running tests or committing.
 - Evidence: git ls-files --eol tests/tutorial.spec.ts reported i/lf w/lf after write_file.
-- Status: open
+- Status: promoted to PLAYBOOK "Editing files with a script"
 
 ## 2026-11-28: Adding retroThrust to playerRef missed the full object reset in handleRestartRun
 - What went wrong: adding retroThrust: false to playerRef's initial literal failed tsc at App.tsx:9009 where playerRef.current is reassigned to a fresh object literal on run reset.
@@ -129,7 +129,7 @@ Format, checked by `node dev/lessons.mjs --check`. A field's text may go on over
 - What went wrong: tests/station.spec.ts and scratch/capture-bugs-tutorial.mjs timed out polling window.__DEEP_BELT_PROBE__.corridor()?.captain?.x <= 315 because corridor() spreads lastRenderedCorridorRef.current with flat numeric field captainX, not a nested captain object.
 - Why: the probe property name was guessed from player() instead of reading lastRenderedCorridorRef in App.tsx before writing the assertion.
 - Rule going forward: read the exact object literal returned by a __DEEP_BELT_PROBE__ getter in App.tsx in the same turn before referencing any of its fields in a spec or script.
-- Evidence: task-855 failure at tests/station.spec.ts:353 vs App.tsx:7519 (captainX: 640 in lastRenderedCorridorRef).
+- Evidence: task-855 failure at tests/station.spec.ts:353 vs App.tsx (captainX: 640 in lastRenderedCorridorRef).
 - Status: open
 
 ## 2026-11-28: Calling settle() in the station corridor did not wait for Vance's speech bubble typewriter
@@ -137,14 +137,14 @@ Format, checked by `node dev/lessons.mjs --check`. A field's text may go on over
 - Why: settle(page) in tests/helpers.ts waits for TerminalDialogueStrip's "[Enter] Skip" prompt, which is absent on the docked corridor speech bubble while Vance's 89-character welcome is typing.
 - Rule going forward: when advancing docked corridor speech-bubble dialogue in a test, wait for the end of the rendered line with toBeVisible() (PLAYBOOK "Text assertions" step 2) before pressing Enter rather than relying on settle(page).
 - Evidence: task-855 failure at tests/tutorial.spec.ts:14 (Expected: 2, Received: 1 while typedDialogueLen < currentCorridorSpeechText.length).
-- Status: open
+- Status: promoted to PLAYBOOK "Text assertions"
 
 ## 2026-11-28: A one-line edit_file Target matched three getSystemPois call sites in App.tsx
 - What went wrong: an edit_file call targeting const basePois = getSystemPois( replaced all three occurrences in App.tsx (openWarpMenu, the warp menu key handler, and the warp menu JSX render IIFE) before an immediate Select-String check caught and reverted the two extra matches.
 - Why: edit_file replaces every occurrence of Target in the file, and a single common statement in a 43,000-line file is rarely unique.
 - Rule going forward: include at least 3 to 5 lines of surrounding function context in edit_file Target on App.tsx, and verify the returned replacement count is 1 unless multiple replacements were intended.
 - Evidence: Step 762 reported three replacements starting at line 9381. The repeated anchor can be found in `App.tsx`, search "const basePois = getSystemPois(".
-- Status: open
+- Status: promoted to PLAYBOOK "Editing files with a script"
 
 ## 2026-11-28: Passing a file path directly to elevenlabs --json failed validation
 - What went wrong: elevenlabs.cmd text-to-dialogue convert --json scratch/pilot-coach-14.json returned 400 Invalid --json body: expected value at line 1 column 1.
@@ -249,14 +249,14 @@ Format, checked by `node dev/lessons.mjs --check`. A field's text may go on over
 - Why: the test's setup left a second cause that gives the same result as the code under test.
 - Rule going forward: a test for one cause of a behavior sets up the state where only that cause can produce it (here a hit, so the attacker entry holds it in the fight), and a planted bug of that cause must fail it.
 - Evidence: session d8be0f06 scratchpad mutant-50-leash.out before the change (passed); task b485rpr1t after the test waits for hits > 0 (fails at tests/skiff.spec.ts:149).
-- Status: open
+- Status: promoted to PLAYBOOK "Planted bugs and checks that must fail"
 
 ## 2026-11-24: A chained command reported a failed typecheck that never ran
 - What went wrong: `node skiff-50l.mjs && git ls-files --eol App.tsx && npm run -s typecheck > /dev/null 2>&1; echo "typecheck exit $?"` printed "typecheck exit 1". The script had stopped on a double match, so the chain skipped the typecheck and the echo printed the script's code.
 - Why: an echo after `;` reads the last exit code of the whole `&&` chain, whichever command set it.
 - Rule going forward: an exit code that is reported comes from the command run on its own, not from the end of an `&&` chain.
 - Evidence: session d8be0f06, step 50 (the run printed "App.tsx match count 2" before "typecheck exit 1"; the same typecheck run alone gave exit 0).
-- Status: open
+- Status: promoted to PLAYBOOK "Exit codes and chained commands"
 
 ## 2026-11-24: A planted bug added with node -e lost its \n escapes
 - What went wrong: adding the deathdrop planted bug to scratchpad mutant-50.mjs with `node -e` turned its `\n` escapes into real line breaks inside single-quoted strings. A dry run of every anchor's match count caught it before any run.
@@ -298,7 +298,7 @@ Format, checked by `node dev/lessons.mjs --check`. A field's text may go on over
 - Why: I stopped the run to fix a spec without thinking about what a mutant script leaves behind when it is cut off.
 - Rule going forward: a planted-bug run is not stopped while a mutant is applied; if one is stopped, the edited file is checked against the checksum taken before the run (`md5sum -c`) and restored before any other step.
 - Evidence: session d8be0f06 scratchpad pre-mutant40.md5 ("content/modules.ts: FAILED", then "OK" after the fix); commit eebb802.
-- Status: open
+- Status: promoted to PLAYBOOK "Planted bugs and checks that must fail"
 
 ## 2026-11-24: A speed test left out the Navigation the gate needs
 - What went wrong: tests/bulk-hold-ii.spec.ts expected 1.41 and 1.06 km/s for the Bulk Hold II on a Ferrier, worked as 88 x 0.8 and 88 x 0.6. The game showed 1.69 and 1.27: the save sets Navigation II, Cargo Trim's prerequisite, and content/flight.ts multiplies top speed by 1 + 0.1 x Navigation. Both tests failed and were rerun.
@@ -403,7 +403,7 @@ Format, checked by `node dev/lessons.mjs --check`. A field's text may go on over
 - Why: Both player actions emitted the same hold-full notice.
 - Rule going forward: When patching duplicate action branches, count all matches before writing and review each resulting event trigger.
 - Evidence: The two canister handlers in App.tsx both emit the hold-full warning.
-- Status: open
+- Status: promoted to PLAYBOOK "Editing files with a script"
 
 ## 2026-11-21: A chapter archive used a different delivery host
 - What went wrong: The owner successfully saved the ElevenLabs single MP3 in Edge. The already rendered Studio Chapters ZIP opened a file-host network error and did not arrive in the configured Downloads folder.
@@ -431,7 +431,7 @@ Format, checked by `node dev/lessons.mjs --check`. A field's text may go on over
 - Why: The notification changed as part of making found caches visible, and the older Signal Analysis test still expected the previous sentence.
 - Rule going forward: When changing UI copy, search tests for the old text or its distinctive fragment and verify each affected expectation against what the player sees.
 - Evidence: github-release/playwright-full-1.log and its Signal Analysis V failure trace.
-- Status: open
+- Status: promoted to PLAYBOOK "Changing screen text or hotkeys"
 
 ## 2026-11-21: The Hangar capture omitted the shortcut chip from the button name
 - What went wrong: A screenshot job waited for Edit [E], but the rendered button was named Edit [E] E.
@@ -529,7 +529,7 @@ Format, checked by `node dev/lessons.mjs --check`. A field's text may go on over
 - Why: `grep -v` exits 1 when it prints nothing, and a clean lint prints only `npm notice` lines, which it removes. Under pipefail that 1 becomes the pipeline's exit code.
 - Rule going forward: a check whose exit code gates a chain runs on its own with its output to a file or /dev/null (`npm run lint >/dev/null 2>&1; echo "lint exit $?"`); a filter such as `grep -v` goes only in a pipeline whose exit code nothing reads.
 - Evidence: the step 26 run printing "tsc+lint ok" nowhere and `/usr/bin/bash: line 1: : No such file or directory`; `npm run lint` alone printing nothing, then "lint exit 0".
-- Status: open
+- Status: promoted to PLAYBOOK "Exit codes and chained commands"
 
 ## 2026-11-18: A moved item's before-count was read from the seeded save, which has no inventory
 - What went wrong: step 23 pointed station.spec.ts's fabricator test at `before.inventory[k]`, and it failed with "Cannot read properties of undefined (reading 'hullPlate')". `before` was read right after the Fabricator opened, while localStorage still held the seeded save, which has only old cargoXxx keys. The same edit in lategame.spec.ts passed only because its `before` is read later.
@@ -564,7 +564,7 @@ Format, checked by `node dev/lessons.mjs --check`. A field's text may go on over
 - Why: the Bash line joined the steps as `node mutant.mjs on && set -o pipefail; npx playwright test ...`. The `;` after `set` let the test run start whether or not the mutant step succeeded.
 - Rule going forward: a mutant step and its test run are joined with `&&` only, and the run counts only when the mutant step printed that it applied, with its count.
 - Evidence: step 15 session output, "expected 6 call sites, found 7" followed by "5 passed"; rerun with `&&` and 7 sites: the level V Refining test failed on the mutant.
-- Status: open
+- Status: promoted to PLAYBOOK "Exit codes and chained commands"
 
 ## 2026-11-17: A check for no Buy button passed on code that showed one
 - What went wrong: the Composite Armor one-only test found its market card with `page.locator('div', {hasText: ..., has: <the stat badge>}).last()` and checked it had no Buy button. With the module made buyable three times it still passed.
@@ -606,14 +606,14 @@ Format, checked by `node dev/lessons.mjs --check`. A field's text may go on over
 - Why: `await expect(locator).toHaveCount(0)` retries for up to 5 s, and the toast removes itself after 4.5 s, so the assertion waited until it was gone.
 - Rule going forward: a check that something is not shown, where that thing goes away by itself, reads once right after the event (`expect(await locator.count()).toBe(0)`), not with a retrying assertion. A test for a fix is run once without the fix and must fail there.
 - Evidence: tests/tips.spec.ts, search "Read once, at once"; without the title-screen gate in App.tsx it fails with "Expected: 0, Received: 1".
-- Status: open
+- Status: promoted to PLAYBOOK "Planted bugs and checks that must fail"
 
 ## 2026-11-16: A suite run reported exit 0 with a failed test
 - What went wrong: after the hostile-speed fix, the full suite run printed "exited with code 0", but one test had failed (the Rift stage 3 test). It was caught only because "124 passed" was one short of the 125 expected.
 - Why: the command was `npx playwright test 2>&1 | tail -6`, so the exit code was tail's, not Playwright's, and the failure line had scrolled above the six lines kept.
 - Rule going forward: a suite run that pipes its output runs under `set -o pipefail` and prints Playwright's own exit code; its result is read from the summary's failed, flaky, skipped and passed counts, checked against `npx playwright test --list`'s total.
 - Evidence: the run's output ended "1 failed ... 26 skipped, 124 passed (5.4m)" then "[exited with code 0]"; tests/lategame.spec.ts, search "From its Overview row".
-- Status: open
+- Status: promoted to PLAYBOOK "Exit codes and chained commands"
 
 ## 2026-11-15: A market Enter went to the officer's line, not the focused card
 - What went wrong: in content-tree step 6, a new test opened the market, pressed ArrowUp to a module card and pressed Enter; nothing was bought. The screenshot showed the right card focused.
@@ -717,7 +717,7 @@ Format, checked by `node dev/lessons.mjs --check`. A field's text may go on over
 - Status: promoted to PLAYBOOK "Windows programs from the Bash tool"
 
 ## 2026-11-15: Git Bash turned a `rev:path` argument into a Windows path
-- What went wrong: `git -C <repo> show origin/main:.gitattributes`, run through the Bash tool on another repo that has that file (the Trailmark repo), failed with `fatal: ambiguous argument 'origin\main;.gitattributes'`. The same call with `origin/main:PLAYBOOK.md` worked. Deep Belt itself has no `.gitattributes`.
+- What went wrong: `git -C <repo> show origin/main:.gitattributes`, run through the Bash tool on another repo that has that file (the Trailmark repo), failed with `fatal: ambiguous argument 'origin\main;.gitattributes'`. The same call with `origin/main:PLAYBOOK.md` worked. Deep Belt had no `.gitattributes` then (added 2026-11-28, 3ba5489).
 - Why: Git Bash (MSYS) rewrites arguments that look like a list of POSIX paths before it starts a Windows program: the `/` became `\` and the `:` became `;`.
 - Rule going forward: in the Bash tool, put `MSYS_NO_PATHCONV=1` in front of a git command that takes `<rev>:<path>`, or run it in the PowerShell tool.
 - Evidence: the session that added this log, 2026-11-15: the failed call, then the same call with `MSYS_NO_PATHCONV=1` in that repo, which printed the file. Its review found the same rewrite of `origin/main:.github/workflows/ci.yml` in Deep Belt.
@@ -749,4 +749,4 @@ Format, checked by `node dev/lessons.mjs --check`. A field's text may go on over
 - Why: CI ran only the type-check and the build, which show that the code compiles, not what the page shows.
 - Rule going forward: a change to the game or its build is checked with `npm test`, which plays the production build. A passing type-check and build is not evidence that the game works.
 - Evidence: `gh run view 43674160846` (af6b4af, jobs "Type-check and build" and "Deploy to GitHub Pages", success); 54fd390 (found by playing under Playwright; adds Tailwind to the build).
-- Status: open
+- Status: closed: .github/workflows/ci.yml runs `npm test` in 5 shards, and its deploy job needs them to pass

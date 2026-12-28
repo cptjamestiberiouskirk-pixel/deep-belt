@@ -30,7 +30,7 @@ Read [TESTING.md](TESTING.md) and [PLAYBOOK.md](PLAYBOOK.md) before changing gam
 - **Self-Contained Runtime:** Deep Belt makes no network requests to external origins. Keep all assets, fonts, and scripts self-hosted so `index.html`'s strict Content-Security-Policy continues to pass without console or network errors.
 - **Catalogs & Tuning:** Shared modules, hulls, skills, market listings, fitting logic, and hostile flight parameters live under `content/` and `constants.ts`. Pure rules in `content/` are backed by `fast-check` property tests in `tests/properties.spec.ts`.
 - **Line Endings:** Respect `.gitattributes` rules (`App.tsx` stays `CRLF`; files pinned to `eol=lf` stay `LF`; never introduce `w/mixed` line endings). Check with `git ls-files --eol` before committing.
-- **Playbook & Lessons:** Before modifying game, test, or build code, review `TESTING.md` and `PLAYBOOK.md` (`node dev/lessons.mjs --check` validates format integrity). Files listed in `.github/CODEOWNERS` (`AGENTS.md`, `CLAUDE.md`, `LESSONS.md`, `PLAYBOOK.md`) govern contributor/agent workflows: propose changes to those in dedicated commits rather than mixing them into gameplay changes.
+- **Playbook & Lessons:** Before modifying game, test, or build code, review `TESTING.md` and `PLAYBOOK.md` (`node dev/lessons.mjs --check` validates format integrity). Files listed in `.github/CODEOWNERS` (`AGENTS.md`, `CLAUDE.md`, `LESSONS.md`, `PLAYBOOK.md`) govern contributor/agent workflows: propose changes to those in dedicated commits rather than mixing them into gameplay changes ([TESTING.md](TESTING.md) "A change does not move its own goalposts" has the same rule for the files that judge a change).
 
 ## Verification Checklist
 

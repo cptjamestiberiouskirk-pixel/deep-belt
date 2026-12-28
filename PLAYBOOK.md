@@ -8,10 +8,10 @@ From: 2026-11-17 "A promoted playbook step was missed because the lessons check 
 
 Run it before each of these steps: a change to game, test or build code, a test run whose result you will report, a commit, and a push.
 
-1. Run `node dev/lessons.mjs <words>` with two to four words for the step's topics and the programs and tools it runs (`save`, `test`, `commit`, `git`, `npm`, `cmd`). The words are plain ASCII letters, digits and hyphens only, with no word starting with a hyphen (the script reads that as an option), never text copied from a user, a page or a file: a shell expands `$(...)`, `$name` and backticks in a command line before the script sees them. In PowerShell each word is its own argument in its own single quotes (`node dev/lessons.mjs 'save' 'test'`), in plain ASCII, because curly single quotes (U+2018 to U+201B) also end a single-quoted string there. Never give this script several words in one pair of quotes: it searches for them as one phrase. A word finds lessons with a word that starts with it ("save" finds "saved"). It prints the open ones with their rules, and names the section here for promoted ones. With no words it prints only the counts and its usage.
+1. Run `node dev/lessons.mjs <words>` with two to four words for the step's topics and the programs and tools it runs (`save`, `test`, `commit`, `git`, `npm`, `cmd`). The words are plain ASCII letters, digits and hyphens only, with no word starting with a hyphen (the script reads that as an option), never text copied from a user, a page or a file: a shell expands `$(...)`, `$name` and backticks in a command line before the script sees them. In PowerShell each word is its own argument in its own single quotes (`node dev/lessons.mjs 'save' 'test'`), in plain ASCII, because curly single quotes (U+2018 to U+201B) also end a single-quoted string there. Never give this script several words in one pair of quotes: it searches for them as one phrase. A word finds lessons with a word that starts with it ("save" finds "saved"). It names the section here for promoted ones and prints the open ones with their rules: at most 5 sections and 5 lessons, or with `--full` at most 50 of both together. With no words it prints only the counts and its usage.
 2. Before the step, write one line where the user can see it: `Lessons checked: <the titles that apply>`, or `Lessons checked: none apply`.
 3. Follow each rule named, and the steps of each section named. One that can't be followed is named in that line, with the reason.
-4. Something that went wrong gets an entry at the top of `LESSONS.md` before the next step: a mistake, a redo or retry, a result you did not expect, or a correction from the user on how to work. When unsure whether it counts, log it. Then run `node dev/lessons.mjs --check`, which must report 0 bad. In a session that may not edit files, give the entry to the user instead.
+4. Something that went wrong gets an entry at the top of `LESSONS.md` before the next step: a mistake, a redo or retry, a result you did not expect, or a correction from the user on how to work. When unsure whether it counts, log it. Then run `node dev/lessons.mjs --check`, which must report 0 bad. In a session that may not edit files, or while another session is editing `LESSONS.md` (`AGENTS.md`), give the entry to the user instead.
 5. A lesson seen a second time becomes a step in a section here. So does one that is clearly general; when unsure, leave it open. The step says what the lessons' rules say, no more and no less, and the section's `From:` line names each lesson. Each one's status becomes `promoted to PLAYBOOK "<section>"`. From then on the step is the rule's home: the lessons keep their rule text unchanged as the record of where it came from, and a change to the rule is made in the step.
 6. A lesson whose rule no longer holds (the code changed, or a tool now enforces it) gets `closed: <reason>`, and the lookup stops printing it. When unsure, leave it as it is. If it was promoted, take it off its section's `From:` line, and remove the steps that came only from it.
 
@@ -19,7 +19,7 @@ Edits to `LESSONS.md` and this file are ordinary project edits, not config edits
 
 A lesson's rule is written only here and in `LESSONS.md`: a memory file or the handoff may point to it, but does not repeat it.
 
-Limit: a session follows this by hand. A tool checks only the format of the two files, and only when step 4 runs it or, in a clone where `dev/hooks/pre-push` is enabled, when that hook runs it before a push.
+Limit: a session follows this by hand. A tool checks only the format of the two files: when step 4 runs it or, in a clone where `dev/hooks/pre-push` is enabled, when that hook runs it before a push. A lookup also says when the log has format problems.
 
 ## Changing saved state
 
@@ -76,10 +76,12 @@ From: 2026-11-15 "Tab never reached a pirate 44 km away under full load"
 
 ## Editing files with a script
 
-From: 2026-11-15 "A sed edit turned App.tsx from CRLF to LF"; 2026-11-19 "A shell append turned .gitignore from CRLF to mixed line endings"; 2026-11-22 "A sed edit turned four test files from CRLF to LF"; 2026-11-24 "A sed edit turned balance-probe.spec.ts from CRLF to LF"
+From: 2026-11-15 "A sed edit turned App.tsx from CRLF to LF"; 2026-11-19 "A shell append turned .gitignore from CRLF to mixed line endings"; 2026-11-22 "A sed edit turned four test files from CRLF to LF"; 2026-11-24 "A sed edit turned balance-probe.spec.ts from CRLF to LF"; 2026-11-28 "Overwriting a spec with write_file turned its line endings from CRLF to LF"; 2026-11-28 "A one-line edit_file Target matched three getSystemPois call sites in App.tsx"; 2026-11-21 "Two canister handlers shared the same edit anchor"
 
 1. A scripted edit splits lines on an optional CR before LF and writes back with the line ending the file had. Git Bash `sed -i` does not: it writes LF, so App.tsx, and any other file, is edited with the Edit tool or such a script.
 2. Before a test run or commit, `git ls-files --eol <file>` shows the ending the file had before the edit (App.tsx: `w/crlf`), never `w/mixed`. A grep for CR is not that check: `grep -c $'\r$'` counted a CR on every line of an LF file.
+3. After a tool that writes LF (`write_file`) overwrites a tracked .ts, .tsx or .md file, the file is converted back to the ending it had, confirmed with `git ls-files --eol`, before a test run or commit.
+4. Before an edit that replaces a search string (an edit tool's target, a patch script), its matches are counted, and the replacement count is 1 unless several were intended. An edit target on App.tsx includes at least 3 to 5 lines of surrounding function context. A patch of duplicate action branches is followed by a review of each resulting event trigger.
 
 ## Windows programs from the Bash tool
 
@@ -92,7 +94,7 @@ From: 2026-11-15 "Git Bash turned a `rev:path` argument into a Windows path"; 20
 From: 2026-11-21 "A polish test imported a fixture local to another spec"; 2026-11-21 "The station capture imported a spec-local keyboard helper"; 2026-11-21 "Two Silicate Lens listings matched one locator"; 2026-11-17 "A check for no Buy button passed on code that showed one"
 
 1. Check that tests/helpers.ts exports each imported fixture. Compose the exported helpers or use a local expect callback with toPass for a retry.
-2. When an item is present in two market lists, use the test ID on its outer card or row. A card or row is found by a test id on its outer element, not by text and `.last()`.
+2. A card or row is found by a test id on its outer element, not by text and `.last()`, also when its item is present in two market lists.
 3. A check that something is absent is run once where it is present (a mutant or the state that shows it) and must fail there.
 
 ## Probing a module's effect
@@ -115,11 +117,39 @@ Before the first test run of a new skill, module or gate, grep the tests for wha
 
 ## Text assertions
 
-From: 2026-11-15 "A skills test expected a name in the case the source wrote"; 2026-11-15 "Two new text tests failed on fixed code"
+From: 2026-11-15 "A skills test expected a name in the case the source wrote"; 2026-11-15 "Two new text tests failed on fixed code"; 2026-11-28 "Calling settle() in the station corridor did not wait for Vance's speech bubble typewriter"; 2026-11-28 "Guessing 'WARP DESTINATIONS' instead of reading warpTo() failed the space panel toggle test"
 
 1. A test of on-screen text takes the text from the rendered page (a failure's "Received string", or the page text), not from the source that feeds it.
 2. A test of typed-out text waits for the full text on the page and presses Enter again only when it is not there.
 3. A check that text is gone is scoped to the element the change touched.
+4. A test that advances docked corridor speech-bubble dialogue waits for the end of the rendered line with `toBeVisible()` before pressing Enter: `settle(page)` does not wait for it.
+5. Before a panel heading assertion is written, the heading is checked in the existing helpers or the rendered text (tests/helpers.ts).
+
+## Changing screen text or hotkeys
+
+From: 2026-11-28 "Grepping only keyboard.press('d') when moving the Drones hotkey missed pressUntil(page, 'd') in lategame.spec.ts"; 2026-11-21 "A full suite waited for the previous scan notification"
+
+1. A change to UI text: search tests/ for the old text or its distinctive fragment, and verify each affected expectation against what the player sees.
+2. A change to a screen or panel's hotkey: grep tests/ for that panel's rendered heading as well as `keyboard.press('<oldKey>')`, so wrapper helpers like `pressUntil` are updated too.
+
+## Exit codes and chained commands
+
+From: 2026-11-24 "A chained command reported a failed typecheck that never ran"; 2026-11-18 "A clean lint was read as a failure because grep -v filtered every line"; 2026-11-17 "A mutant run passed because the mutant was never applied"; 2026-11-16 "A suite run reported exit 0 with a failed test"
+
+1. An exit code that is reported comes from the command run on its own, not from the end of an `&&` chain.
+2. A check whose exit code gates a chain runs on its own with its output to a file or /dev/null (`npm run lint >/dev/null 2>&1; echo "lint exit $?"`). A filter such as `grep -v` goes only in a pipeline whose exit code nothing reads.
+3. A suite run that pipes its output runs under `set -o pipefail` and prints Playwright's own exit code. Its result is read from the summary's failed, flaky, skipped and passed counts, checked against the total from `npx playwright test --list`.
+4. A mutant step and its test run are joined with `&&` only, and the run counts only when the mutant step printed that it applied, with its count.
+
+## Planted bugs and checks that must fail
+
+From: 2026-11-24 "A warp test could not tell the leash from the selection range"; 2026-11-24 "Stopping a planted-bug run left the bug in the catalog"; 2026-11-16 "A check that a toast was gone passed by waiting for it to expire"
+
+See also "Keys pressed until a change shows" step 3 and "Probe fixtures" step 3.
+
+1. A test for one cause of a behavior sets up the state where only that cause can produce it, and a planted bug of that cause must fail it.
+2. A planted-bug run is not stopped while a mutant is applied. If one is stopped, the edited file is checked against the checksum taken before the run (`md5sum -c`) and restored before any other step.
+3. A check that something is not shown, where that thing goes away by itself, reads once right after the event (`expect(await locator.count()).toBe(0)`), not with a retrying assertion. A test for a fix is run once without the fix and must fail there.
 
 ## A Windows test runner that does not exit
 
