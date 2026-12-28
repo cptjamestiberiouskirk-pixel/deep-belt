@@ -1,0 +1,57 @@
+name: Q288 diagnostic (temporary, never merged)
+# Runs only on pushes to this branch. It publishes nothing, has read-only rights and uses no secret.
+on:
+  push:
+    branches: [claude/q288-diagnostic]
+permissions:
+  contents: read
+jobs:
+  play:
+    name: ${{ matrix.what }} ${{ matrix.build }} ${{ matrix.part }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 170
+    strategy:
+      fail-fast: false
+      max-parallel: 14
+      matrix:
+        build: [main, fix]
+        what: [case]
+        part: [1, 2, 3, 4, 5]
+        include:
+          - {build: main, what: leash, part: 1}
+          - {build: fix, what: leash, part: 1}
+          - {build: main, what: warden, part: 1}
+          - {build: main, what: warden, part: 2}
+          - {build: fix, what: warden, part: 1}
+          - {build: fix, what: warden, part: 2}
+          - {build: main, what: newtest, part: 1}
+          - {build: fix, what: newtest, part: 1}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      # The "main" build plays main's own game files: the new steering file is there but nothing imports it.
+      - if: matrix.build == 'main'
+        run: git checkout dea074ecf6473af39a240be6fc1e23095f08f218 -- App.tsx constants.ts
+      - name: Play
+        env:
+          Q288_BUILD: ${{ matrix.build }}
+          Q288_PART: ${{ matrix.part }}
+          WHAT: ${{ matrix.what }}
+          PROBE_OUT: ${{ runner.temp }}/probe.jsonl
+        run: |
+          set +e
+          git diff --stat dea074ecf6473af39a240be6fc1e23095f08f218 -- App.tsx constants.ts content
+          case "$WHAT" in
+            case) npx playwright test tests/tmp-q288-sentinel.spec.ts -g "q288 case" --repeat-each=100 --retries=0 --workers=2 ;;
+            leash) npx playwright test tests/tmp-q288-sentinel.spec.ts -g "q288 (leash|fight)" --repeat-each=30 --retries=0 --workers=2 ;;
+            warden) PROBE=1 npx playwright test tests/balance-probe.spec.ts -g "gunship fight: Warden" --shard="$Q288_PART/2" --retries=0 --workers=2; code=$?; sed "s/^/Q288PROBE $Q288_BUILD /" "$PROBE_OUT"; (exit $code) ;;
+            newtest) npx playwright test tests/rift-sentinel.spec.ts tests/hostile-flight.spec.ts tests/hostile-band.spec.ts -g "Rift|Sentinel|steerHeading|standoffTurn" --repeat-each=8 --retries=0 --workers=2 ;;
+          esac
+          echo "Q288EXIT $WHAT $Q288_BUILD $Q288_PART $?"
