@@ -517,7 +517,9 @@ test('in the Rift: a ship that leads Sentinel 1 past its leash and stops there s
   await page.keyboard.press('2');
   await expect.poll(async () => (await player(page)).cannonActive).toBe(false);
   expect(await health(), 'its health before the flight out').toBeLessThan(whole);
-  // Straight away from its post, with the Sentinel behind the ship, until it is out past the leash too.
+  // Straight away from its post, and stop past the leash. The Sentinel circles the ship 4 km off, so it may be out
+  // past the leash before the ship is: only the ship's own place says when to stop. With the ship short of 30 km
+  // it would be right to go on fighting.
   for (let i = 0; i < 60; i++) {
     const p = await player(page);
     const off = wrap(Math.atan2(p.y - post.y, p.x - post.x) - p.heading);
@@ -528,7 +530,7 @@ test('in the Rift: a ship that leads Sentinel 1 past its leash and stops there s
     await page.keyboard.up(key);
   }
   await page.keyboard.down('w');
-  await expect.poll(async () => kmApart(await sentinel(), post), {timeout: 60_000, intervals: [50]}).toBeGreaterThan(SENTINEL_LEASH_KM);
+  await expect.poll(async () => kmApart(await player(page), post), {timeout: 60_000, intervals: [50]}).toBeGreaterThan(SENTINEL_LEASH_KM + 1);
   await page.keyboard.up('w');
   const frames = await recordFlight(page, 'riftGuardians', 10, 'Rift Sentinel 1');
   await expect.poll(async () => kmApart(await sentinel(), post), {message: 'km from its post', timeout: 60_000}).toBeLessThan(12);
@@ -536,8 +538,8 @@ test('in the Rift: a ship that leads Sentinel 1 past its leash and stops there s
   const p = await player(page);
   expect(kmApart(p, post), 'the ship stopped past the leash').toBeGreaterThan(SENTINEL_LEASH_KM);
   expect(p.docked, 'the ship was lost').toBe(false);
-  // Each time it goes out over the line again is a fight taken up again. The old steering kept crossing it.
+  // It goes out over the line once at most. Each time after that is a fight taken up again: the old steering kept crossing it.
   const outside = frames.map((f) => kmApart(f.ships[0], post) > SENTINEL_LEASH_KM);
-  expect(outside.filter((out, i) => i > 0 && out && !outside[i - 1]), 'times it came out past its leash again').toHaveLength(0);
+  expect(outside.filter((out, i) => i > 0 && out && !outside[i - 1]).length, 'times it came out past its leash').toBeLessThanOrEqual(1);
   expectClean(problems);
 });

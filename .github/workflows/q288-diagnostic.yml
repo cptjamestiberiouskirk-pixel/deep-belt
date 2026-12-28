@@ -14,17 +14,10 @@ jobs:
       fail-fast: false
       max-parallel: 17
       matrix:
-        build: [fix]
-        what: [case]
-        part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
         include:
-          - {build: fix, what: leash, part: 1}
-          - {build: fix, what: warden, part: 1}
-          - {build: fix, what: warden, part: 2}
-          - {build: main, what: newtest, part: 1}
-          - {build: fix, what: newtest, part: 1}
-          - {build: fix, what: wayhome, part: 1}
-          - {build: fix, what: wayhome, part: 2}
+          - {build: fix, what: leashtest, part: 1}
+          - {build: fix, what: leashtest, part: 2}
+          - {build: main, what: leashtest, part: 1}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -51,6 +44,7 @@ jobs:
             case) npx playwright test tests/tmp-q288-sentinel.spec.ts -g "q288 case" --repeat-each=50 --retries=0 --workers=2 ;;
             leash) npx playwright test tests/tmp-q288-sentinel.spec.ts -g "q288 (leash|fight)" --repeat-each=30 --retries=0 --workers=2 ;;
             wayhome) npx playwright test tests/tmp-q288-wayhome.spec.ts --repeat-each=16 --retries=0 --workers=2 ;;
+            leashtest) npx playwright test tests/rift-sentinel.spec.ts -g "in the Rift" --repeat-each=16 --retries=0 --workers=2 ;;
             warden) PROBE=1 npx playwright test tests/balance-probe.spec.ts -g "gunship fight: Warden" --shard="$Q288_PART/2" --retries=0 --workers=2; code=$?; sed "s/^/Q288PROBE $Q288_BUILD /" "$PROBE_OUT"; (exit $code) ;;
             newtest) npx playwright test tests/rift-sentinel.spec.ts tests/hostile-flight.spec.ts tests/hostile-band.spec.ts -g "Rift|Sentinel|steerHeading|standoffTurn" --repeat-each=8 --retries=0 --workers=2 ;;
           esac
