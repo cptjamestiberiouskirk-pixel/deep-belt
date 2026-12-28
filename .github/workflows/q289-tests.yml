@@ -1,0 +1,91 @@
+name: Q289 tests (temporary, never merged)
+# Runs only on pushes to this branch. It publishes nothing and has read-only rights.
+on:
+  push:
+    branches: [duet/q289-tests]
+permissions:
+  contents: read
+jobs:
+  probe:
+    name: probe ${{ matrix.build.name }} (${{ matrix.shard }} of 4)
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        build:
+          - {name: fix, ref: ''}
+          - {name: ca68eba, ref: ca68ebae504649029a90b7bb663db3380e37b1f9}
+          - {name: main, ref: dea074ecf6473af39a240be6fc1e23095f08f218}
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ matrix.build.ref || github.sha }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Balance probe, fight, flee, raider and Skiff cases, no retries
+        env:
+          PROBE: '1'
+          BUILD: ${{ matrix.build.name }}
+          SHARD: ${{ matrix.shard }}
+        run: |
+          git rev-parse HEAD
+          set +e
+          PROBE_OUT="$RUNNER_TEMP/rows.jsonl" npx playwright test tests/balance-probe.spec.ts -g '(?<!gunship )(fight|flee|raiders|skiff): ' --retries=0 --shard="$SHARD/4"
+          code=$?
+          sed "s/^/PROBEROW $BUILD /" "$RUNNER_TEMP/rows.jsonl"
+          echo "PROBEEXIT $BUILD $SHARD $code"
+          exit $code
+  played:
+    name: played ${{ matrix.case }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        # fix: must pass. ca68eba: the new test's swing must fail. no-rule: main's steering, the gate test must fail.
+        case: [fix, ca68eba, no-rule]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: The two played tests, 5 times each, no retries
+        env:
+          CASE: ${{ matrix.case }}
+        run: |
+          case "$CASE" in
+            ca68eba) git show ca68ebae504649029a90b7bb663db3380e37b1f9:content/hostiles.ts > content/hostiles.ts ;;
+            no-rule) node -e 'const fs=require("fs"),f="content/hostiles.ts",a="course: SkiffCourse): SkiffCourse {\n",s=fs.readFileSync(f,"utf8");const n=s.split(a).length-1;if(n!==1)throw new Error("matches: "+n);fs.writeFileSync(f,s.replace(a,()=>a+"  if (course) return course;\n"));console.log("applied",n)' ;;
+          esac
+          git diff --stat
+          set +e
+          npx playwright test tests/skiff-standstill.spec.ts -g 'played:' --retries=0 --repeat-each=5
+          echo "PLAYEDEXIT $CASE $?"
+  suite:
+    name: suite (shard ${{ matrix.shard }} of 5)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm test -- --shard=${{ matrix.shard }}/5
