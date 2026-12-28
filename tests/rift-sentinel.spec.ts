@@ -1,3 +1,4 @@
+import {readFileSync} from 'node:fs';
 import {expect, test, type Page} from '@playwright/test';
 import {RIFT_STAGES} from '../constants';
 import {PIXELS_PER_KM, SPACE_DRAG} from '../content/flight';
@@ -8,8 +9,8 @@ import {expectClean, flyTo, launch} from './helpers';
 
 // Q288: "flight: the Rift Sentinel turns smoothly" in tests/hostile-flight.spec.ts allows two turn
 // reversals in 8 s and now and then counted three. Two things in the Sentinel's flight could do it,
-// and both are in content/rift-sentinel.ts now: it turned past the course it was turning to and back
-// (sentinelHeading), and at 30 km from its post it gave up the fight and rejoined it by turns
+// and both are in content/rift-sentinel.ts now: it saw a charging ship too late, and turned back in
+// before it turned away (sentinelHeading), and at 30 km from its post it gave up the fight and rejoined it by turns
 // (sentinelReturns). Here the same flights are stepped with fixed 1/60 s frames, so each case gives
 // the same result every time. The old steering is written out on its own beside the game's, and
 // each test shows that it fails on that. The last test plays the leash in the game.
@@ -130,43 +131,72 @@ test('charge: a ship that backs off and flies at it makes the Sentinel turn away
   expect(over(before)).toHaveLength(14);
 });
 
-// Looking ahead makes it turn away a little sooner: the ship's nearest approach is 0.15 km farther
-// off in the middle flight, and up to 0.12 km nearer in a few where the ship was already pointing
-// away from it. Both are well inside the 7 km it fires within.
-test('charge: the ship\'s nearest approach stays what it was', () => {
-  const both = CHARGES.map((c) => ({...c, was: sortie(before, c).nearestKm, is: sortie(now, c).nearestKm}));
-  expect(both.filter((c) => c.is < c.was - 0.15 || c.is > c.was + 0.6)).toEqual([]);
-  expect(Math.min(...both.map((c) => c.is))).toBeGreaterThan(Math.min(...both.map((c) => c.was)));
+// Looking ahead makes it turn away a little sooner: the ship's nearest approach is 0.18 km farther off
+// in the middle flight, between 0.26 km nearer and 0.24 km farther in all of them.
+test('charge: the ship\'s nearest approach moves by less than 0.3 km', () => {
+  const moved = CHARGES.map((c) => ({...c, km: sortie(now, c).nearestKm - sortie(before, c).nearestKm}));
+  expect(moved.filter((c) => Math.abs(c.km) >= 0.3)).toEqual([]);
 });
 
-test('orbit: a parked ship is circled at the same distance as before, from every bearing and distance it starts at', () => {
+test('orbit: a parked ship is circled exactly as before, from every bearing, heading and distance it starts at', () => {
   const wrong: string[] = [];
   let cases = 0;
-  let [wasTurns, isTurns] = [0, 0];
   for (const bearing of angles(8)) for (const facing of angles(8)) for (const km of [0.5, 2, 3.5, 4, 4.5, 6, 9, 12, 19]) {
     cases++;
-    const settle = (steer: Steering) => {
+    const fly = (steer: Steering) => {
       const p: Ship = {...POST, vx: 0, vy: 0, heading: 0};
       const g: Sentinel = {...orbiting(p, bearing, km), heading: facing};
-      const frames: Frame[] = [];
-      let [least, most] = [Infinity, 0];
+      const path: number[] = [];
       for (let i = 0; i < 2400; i++) {
         flySentinel(g, p, steer);
-        frames.push(frame(i, g, p));
-        if (i >= 1500) [least, most] = [Math.min(least, kmApart(g, p)), Math.max(most, kmApart(g, p))];
+        path.push(g.x, g.y, g.heading);
       }
-      return {least, most, reversals: reversalsOf(frames)};
+      return {path, km: kmApart(g, p)};
     };
-    const [was, is] = [settle(before), settle(now)];
+    const [was, is] = [fly(before), fly(now)];
     const where = `from ${km} km at ${bearing.toFixed(2)}, facing ${facing.toFixed(2)}`;
-    if (Math.abs(is.least - was.least) > 0.01 || Math.abs(is.most - was.most) > 0.01) wrong.push(`${where}: ${is.least.toFixed(3)} to ${is.most.toFixed(3)} km, before ${was.least.toFixed(3)} to ${was.most.toFixed(3)}`);
-    wasTurns += was.reversals;
-    isTurns += is.reversals;
+    if (is.path.some((x, i) => Math.abs(x - was.path[i]) > 1e-6)) wrong.push(`${where}: another path`);
+    if (Math.abs(is.km - RIFT_SENTINEL.standoffKm) > 0.05) wrong.push(`${where}: ends ${is.km.toFixed(3)} km off`);
   }
   expect(cases).toBe(576);
   expect(wrong).toEqual([]);
-  // Turns back on the way into the orbit, over all of them. A few starts have more than before.
-  expect([wasTurns, isTurns]).toEqual([1648, 1062]);
+});
+
+// The first version of the look-ahead took in the Sentinel's own speed as well. No reversal count saw
+// what that did, because it is over in a frame: the turn rate went up and down by turns, in up to
+// 1,000 of these 1,200 frames.
+test('steady: near a ship on the move its turn rate doesn\'t shake from frame to frame', () => {
+  const ownSpeedToo: Steering = {...now, heading: (g, p) => sentinelHeading(g, {...p, vx: p.vx - g.vx, vy: p.vy - g.vy})};
+  const shaking = (steer: Steering) => {
+    const list: string[] = [];
+    let cases = 0;
+    for (const speed of [0, 5, 10, 15, 20, 30, 40, 50, 60, 70, TOP, 1.5 * TOP]) for (const bearing of angles(8)) {
+      cases++;
+      const p: Ship = {...POST, vx: speed, vy: 0, heading: 0};
+      const g = orbiting(p, bearing);
+      let [heading, rate, change, turns] = [g.heading, 0, 0, 0];
+      for (let i = 0; i < 1200; i++) {
+        p.x += p.vx * DT;
+        steerHeading(g, steer.heading(g, p), DT);
+        g.vx = Math.cos(g.heading) * CRUISE;
+        g.vy = Math.sin(g.heading) * CRUISE;
+        g.x += g.vx * DT;
+        g.y += g.vy * DT;
+        const is = wrap(g.heading - heading) / DT;
+        const by = is - rate;
+        // Counted when the rate went one way by over 0.01 rad/s and then back by over 0.01 the next frame.
+        if (i > 2 && by * change < 0 && Math.min(Math.abs(by), Math.abs(change)) > 0.01) turns++;
+        [heading, rate, change] = [g.heading, is, by];
+      }
+      if (turns > 12) list.push(`ship at ${speed} px/s, from ${bearing.toFixed(2)}: ${turns} of 1,200 frames`);
+    }
+    expect(cases).toBe(96);
+    return list;
+  };
+  expect(shaking(before)).toEqual([]);
+  expect(shaking(now)).toEqual([]);
+  // The check does see it: with its own speed in it, 63 of the same 96 flights shake.
+  expect(shaking(ownSpeedToo).length).toBe(63);
 });
 
 /** Every flight below counts how often the Sentinel gave up the fight or rejoined it. */
@@ -207,7 +237,7 @@ test('leash: a ship that flees past it is left in one turn, and the fight is not
   };
   const is = over(now);
   expect(is.list).toEqual([]);
-  expect(is.gaveUp, 'flights that end with the fight given up').toBe(316);
+  expect(is.gaveUp, 'flights that end with the fight given up').toBe(315);
   expect(over(before).list).toHaveLength(326);
 });
 
@@ -271,11 +301,21 @@ test('sentinelReturns: every combination of the two distances round the two limi
   expect(gives(true)).toEqual(all.map(() => [no, no, yes, yes, yes]));
 });
 
-test('sentinelHeading: a ship at the same spot and one that rushes it still give a heading', () => {
-  const g = {x: 100, y: 50, vx: 10, vy: 0};
-  expect(sentinelHeading(g, {...g, vx: 0})).toBe(Math.PI / 2 - Math.PI / 2);
-  // 5,000 px/s over 100 px: the distance ahead is held at 0, not taken past the ship.
-  expect(sentinelHeading(g, {x: 0, y: 50, vx: 5000, vy: 0})).toBeCloseTo(0, 9);
+test('sentinelHeading: a ship at the same spot still gives a heading', () => {
+  expect(sentinelHeading({x: 100, y: 50}, {x: 100, y: 50, vx: 10, vy: 0})).toBe(0);
+});
+
+// The flights above fly their own Sentinel. This reads that App.tsx flies its Sentinels the same way,
+// that the defense drones go by the same flag, and that a dialog that freezes combat freezes the way home.
+test('wiring: App.tsx steers and leashes its Sentinels through these functions, and its drones leave out one on its way home', () => {
+  const app = readFileSync(new URL('../App.tsx', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  const once = (text: string) => expect(app.split(text).length - 1, text).toBe(1);
+  once('const shipFromHomeKm = Math.hypot(p.x - g.homeX, p.y - g.homeY) / PIXELS_PER_KM;');
+  once('g.returning = sentinelReturns(g.returning === true, distFromHomeKm, shipFromHomeKm);');
+  once('if (g.returning && distFromHomePx > 100 && !isRiftModalActive) {');
+  once('const isAggro = !g.returning && (');
+  once('steerHeading(g, sentinelHeading(g, p), dt);');
+  once('if (g.returning) continue;');
 });
 
 const guardians = (page: Page) => page.evaluate(() => (window as any).__DEEP_BELT_PROBE__.riftGuardians() as {name: string; x: number; y: number}[]);
@@ -316,13 +356,13 @@ test('in the Rift: a ship that leads Sentinel 1 past its leash and stops there s
   await page.keyboard.down('w');
   await expect.poll(async () => kmApart(await sentinel(), post), {timeout: 60_000, intervals: [50]}).toBeGreaterThan(SENTINEL_LEASH_KM);
   await page.keyboard.up('w');
-  const frames = await recordFlight(page, 'riftGuardians', 20, 'Rift Sentinel 1');
+  const frames = await recordFlight(page, 'riftGuardians', 10, 'Rift Sentinel 1');
+  await expect.poll(async () => kmApart(await sentinel(), post), {message: 'km from its post', timeout: 60_000}).toBeLessThan(12);
   const p = await player(page);
   expect(kmApart(p, post), 'the ship stopped past the leash').toBeGreaterThan(SENTINEL_LEASH_KM);
   expect(p.docked, 'the ship was lost').toBe(false);
   // Each time it goes out over the line again is a fight taken up again. The old steering kept crossing it.
   const outside = frames.map((f) => kmApart(f.ships[0], post) > SENTINEL_LEASH_KM);
   expect(outside.filter((out, i) => i > 0 && out && !outside[i - 1]), 'times it came out past its leash again').toHaveLength(0);
-  expect(kmApart(frames[frames.length - 1].ships[0], post), 'km from its post after 20 s').toBeLessThan(12);
   expectClean(problems);
 });

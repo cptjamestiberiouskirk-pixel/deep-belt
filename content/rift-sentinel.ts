@@ -10,33 +10,30 @@ import {RIFT_SENTINEL, standoffTurn} from './hostiles';
 export const SENTINEL_LEASH_KM = 30;
 /** Having given up, it fights again only once the ship is back within this distance of its post, in km. */
 export const SENTINEL_REJOIN_KM = 28;
-/**
- * How far ahead, in seconds, it looks at its distance to the ship before it picks a turn. Its turn
- * takes a third of a second to stop (steerHeading: at most 1.5 rad/s, changing by at most 4.5 rad/s
- * in a second). Without looking ahead it flew past the course it was turning to, by up to 8
- * degrees, and turned back.
- */
+/** How far ahead, in seconds, it looks at the ship's own movement before it picks a turn. */
 export const SENTINEL_LOOK_AHEAD_SEC = 0.2;
 
-type Moving = {x: number; y: number; vx: number; vy: number};
-
 /**
- * The heading of a Sentinel's orbit around the ship: standoffTurn, for the distance it will have
- * SENTINEL_LOOK_AHEAD_SEC from now at the present speeds. On a steady orbit the distance does not
- * change, so looking ahead changes nothing there and it holds the same 4 km.
+ * The heading of a Sentinel's orbit around the ship: standoffTurn, as every hostile flies it, for the
+ * distance to where the ship's own speed takes it in SENTINEL_LOOK_AHEAD_SEC. With the ship parked
+ * that is standoffTurn for the distance as it is.
  *
- * It matters when a ship backs off and then charges. The Sentinel follows, turns out into its orbit
- * as it gets near, and the charge then pushes it away. It used to turn out too far, back in by a few
- * degrees, and out again: a left, right, left within a second, and a fourth turn to follow the ship
- * once it had passed. That is three reversals, where tests/hostile-flight.spec.ts allows two.
+ * It matters when a ship backs off and then charges. The Sentinel follows, turns out into its orbit as
+ * it gets near, and has to keep turning out to get away from the charge. Steering by the distance
+ * alone it saw the charge too late: it ended its turn, turned back in by a few degrees to settle into
+ * the orbit, and turned out again as the ship came on. With the turn to follow the ship once it had
+ * passed, that made three reversals, where tests/hostile-flight.spec.ts allows two.
+ *
+ * It takes only the ship's speed, not its own. Its own speed points where it heads, so with that in
+ * it the heading would depend on itself, and its turn rate would shake from frame to frame.
  */
-export function sentinelHeading(sentinel: Moving, ship: Moving): number {
+export function sentinelHeading(sentinel: {x: number; y: number}, ship: {x: number; y: number; vx: number; vy: number}): number {
   const dx = sentinel.x - ship.x;
   const dy = sentinel.y - ship.y;
   const distancePx = Math.hypot(dx, dy);
-  // px/s by which the distance grows; 0 when the two are at the same spot, which has no direction.
-  const openingPx = distancePx > 0 ? ((sentinel.vx - ship.vx) * dx + (sentinel.vy - ship.vy) * dy) / distancePx : 0;
-  const soonKm = Math.max(0, distancePx + openingPx * SENTINEL_LOOK_AHEAD_SEC) / PIXELS_PER_KM;
+  // px/s at which the ship closes; 0 when the two are at the same spot, which has no direction.
+  const closingPx = distancePx > 0 ? (ship.vx * dx + ship.vy * dy) / distancePx : 0;
+  const soonKm = (distancePx - closingPx * SENTINEL_LOOK_AHEAD_SEC) / PIXELS_PER_KM;
   return Math.atan2(dy, dx) + Math.PI / 2 + standoffTurn(soonKm, RIFT_SENTINEL.standoffKm, RIFT_SENTINEL.standoffBandKm);
 }
 
@@ -47,7 +44,7 @@ export function sentinelHeading(sentinel: Moving, ship: Moving): number {
  *
  * It used to look only at its own distance, with one limit for giving up and for fighting again. So
  * it turned for home at 30 km, was back inside a moment later, turned about for the ship, and
- * crossed the line again, for as long as the ship stayed near. A ship parked 27 to 30 km from the
+ * crossed the line again, for as long as the ship stayed near. A ship parked 26 to 30 km from the
  * post had the same trouble, because the orbit around it reaches past 30 km: now it is fought there
  * as anywhere else. Only the ship can start or end the fight after that, so a Sentinel on its own
  * can't flip.

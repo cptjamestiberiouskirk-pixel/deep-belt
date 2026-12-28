@@ -21354,7 +21354,7 @@ export default function App() {
           // Leash check (content/rift-sentinel.ts sentinelReturns): once it and the ship are both past 30 km from its home post, it disengages, returns to the post, and rapidly regenerates shield/armor/hull to 40/40/40
           const shipFromHomeKm = Math.hypot(p.x - g.homeX, p.y - g.homeY) / PIXELS_PER_KM;
           g.returning = sentinelReturns(g.returning === true, distFromHomeKm, shipFromHomeKm);
-          if (g.returning && distFromHomePx > 100) {
+          if (g.returning && distFromHomePx > 100 && !isRiftModalActive) {
             g.fireTimer = 0;
             steerHeading(g, Math.atan2(g.homeY - g.y, g.homeX - g.x), dt);
             g.vx = Math.cos(g.heading) * sentinelSpeed;

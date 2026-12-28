@@ -14,14 +14,11 @@ jobs:
       fail-fast: false
       max-parallel: 14
       matrix:
-        build: [main, fix]
+        build: [fix]
         what: [case]
         part: [1, 2, 3, 4, 5]
         include:
-          - {build: main, what: leash, part: 1}
           - {build: fix, what: leash, part: 1}
-          - {build: main, what: warden, part: 1}
-          - {build: main, what: warden, part: 2}
           - {build: fix, what: warden, part: 1}
           - {build: fix, what: warden, part: 2}
           - {build: main, what: newtest, part: 1}
