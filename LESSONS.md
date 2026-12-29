@@ -13,6 +13,62 @@ Format, checked by `node dev/lessons.mjs --check`. A field's text may go on over
 - Status: open | promoted to PLAYBOOK "<section>" | closed: <why the rule no longer holds>
 ```
 
+## 2026-12-28: A leash was changed for the fight alone, and it was also what guarded the containers
+- What went wrong: the first fix for the Sentinel's leash let it go home once the ship was past 30 km too. Three data containers lie 32.6 to 33.9 km from a post. On main a Sentinel that followed the ship there jammed the upload the whole time, by turning round at 30 km and coming back, and with the fix the ship could upload there in peace. A review found it; no test did.
+- Why: the back and forth at the leash was taken for a fault and nothing else. Nobody asked what else depended on a Sentinel being near, and the upload's 10 km jamming range stands in another part of App.tsx.
+- Rule going forward: before a rule for where a hostile goes is changed, every place in App.tsx that reads that hostile's distance is listed (fire, jamming, drones, locks), and each is measured before and after at the places on the map where it matters.
+- Evidence: the "guard" tests in tests/rift-sentinel.spec.ts; content/rift-sentinel.ts sentinelGiveUpKm.
+- Status: open
+
+## 2026-12-28: Tests that flew a copy of the game's loop missed 7 of 9 faults put into the loop
+- What went wrong: the tests for the Sentinel's leash stepped a Sentinel of their own, with the game's steering and leash functions but a copy of the loop round them. A review put 9 faults into the loop in App.tsx, such as no repair on the way home, and 7 passed every test.
+- Why: only the functions were the game's. A few text searches in App.tsx stood in for the rest, and those see that a line is there, not what the loop does.
+- Rule going forward: what a hostile does in a frame is a function in content/ that App.tsx calls and the tests step. New tests for it are checked by planting faults in that function, and each fault has to fail a test.
+- Evidence: content/rift-sentinel.ts stepSentinel; the "frame", "leash" and "wiring" tests in tests/rift-sentinel.spec.ts.
+- Status: open
+
+## 2026-12-28: A new played test waited on the Sentinel's place where its claim was about the ship's
+- What went wrong: the played leash test let go of the thrust as the Sentinel passed 30 km from its post, and then expected it to go home. It never did in 2 of 8 plays (run 52381841051), 3 of 8 (run 52389827408) and 13 of 32 with a log: the ship had stopped at 29.5 to 29.9 km, where the fight goes on by design.
+- Why: a Sentinel circles the ship 4 km off, so it can be past a line that the ship has not reached. The first 16 runs of the test passed because the Sentinel happened to be behind the ship.
+- Rule going forward: a played test waits for the very thing its claim depends on, and a new one is played at least 30 times before it is pushed. A failure is read from a log of both ships' places before the game or the test is changed.
+- Evidence: the "in the Rift" test in tests/rift-sentinel.spec.ts; GitHub runs 52381841051 and 52389827408, where job "newtest fix 1" logs 3 failed and is green all the same, because the temporary script only wrote down the exit code.
+- Status: open
+
+## 2026-12-28: The Sentinel's swing was fixed for the one ship speed that the test flies
+- What went wrong: with the ship's speed in its steering the Sentinel no longer went over the reversal limit in 648 simulated charges, but only with an empty Ferrier at top speed. With the ship at 0.75 to 0.8 of that speed it still went over in 264 to 310 of the same charges (309 to 346 on main). A review that varied the speed found it.
+- Why: the played test and the first simulated grid both flew one speed. A Sentinel flies at 0.8 of a Ferrier's top speed, and behind a ship about as fast as itself it closes slowly and turns too far and back. A loaded hold or Rift decay brings a ship there.
+- Rule going forward: a hostile's steering is stepped with the ship at several speeds on each side of the hostile's own, not only at top speed.
+- Evidence: the "charge: at ... of a Ferrier's top speed" tests in tests/rift-sentinel.spec.ts.
+- Status: open
+
+## 2026-12-28: A steering fix that passed every test made the Sentinel hit a fleeing ship more
+- What went wrong: the second fix for the Sentinel's swing looked 0.2 s ahead for any movement of the ship. All tests passed, and no play in 500 went over the reversal limit. A ship that fled lost 17.8 health in 8 s in place of 12.1, as the Sentinel kept it inside its 7 km fire range longer. Only the health counted before and after each play showed it.
+- Why: the fights that were compared first had the ship parked, where a look-ahead changes nothing. The reversal count and the median distance (6.9 km in place of 7.2) gave no sign that a bolt more was fired.
+- Rule going forward: a change to how a hostile steers is compared before and after by the health the ship loses in each flight case (orbit, close and flee), not only by reversals, distances and a parked fight.
+- Evidence: the "flee" test in tests/rift-sentinel.spec.ts; GitHub runs 52356751804 (main) and 52364052357 (that fix).
+- Status: open
+
+## 2026-12-28: The Rift Sentinel test failed now and then on a swing that was in every charge
+- What went wrong: "flight: the Rift Sentinel turns smoothly" in tests/hostile-flight.spec.ts counted three reversals in CI and passed on the retry, so it looked like a rare event. On main it went over in 19 of 500 plays, but the Sentinel swung back in all 67 plays that were recorded frame by frame, by up to 3.3 degrees.
+- Why: a reversal is counted over quarter-second windows, at 0.1 rad/s or more. A small swing passes that only when it falls well inside a window, so the count says how often it was caught, not how often it happened.
+- Rule going forward: when a reversal count fails now and then, the swing itself is measured in recordings of plays that passed as well as of ones that failed, before the cause is called rare or the test is called wrong.
+- Evidence: tests/fixtures/rift-sentinel-charges.json and the "recorded play" test in tests/rift-sentinel.spec.ts; GitHub run 52356751804.
+- Status: open
+
+## 2026-12-28: A look-ahead that used the hostile's own speed shook its turn rate, and no test saw it
+- What went wrong: the first fix for the Sentinel's swing steered by the distance 0.2 s ahead, worked out from the ship's speed and its own. Near a ship on the move its turn rate then went up and down from frame to frame, in up to 1,092 of 1,200 simulated frames. All tests passed; a review found it.
+- Why: a hostile's speed points where it heads, so its target heading depended on its heading. The reversal count adds up a quarter second, where that shaking cancels out, and near a parked ship it does not happen.
+- Rule going forward: a hostile's own speed goes into its steering only for a time short enough that the turn rate stays steady (0.07 s for the Sentinel, where 0.15 s shook), and such a change is checked for turn-rate changes from frame to frame with the ship moving at several speeds.
+- Evidence: the "steady" test in tests/rift-sentinel.spec.ts, which flies that first version too and sees it shake.
+- Status: open
+
+## 2026-12-28: A leash with one limit sent the Sentinel back and forth, and so did a margin on it
+- What went wrong: a Rift Sentinel gave up the fight past 30 km from its post and took it up again inside 30 km, so with a ship stopped out there it crossed the line 8 or 9 times in 20 s, in 30 of 30 plays on main. In simulation a margin of 1, 3 or 5 km for coming back made it turn about 10 to 21 times a minute near a ship parked 28 to 31 km out.
+- Why: the rule looked only at the hostile's own distance, which its own flight changes. Giving up takes it back inside, and fighting takes it out again.
+- Rule going forward: a rule that ends a fight and one that starts it again also depend on where the ship is, so that the hostile's own flight can't undo them. Both are stepped with the ship parked on each side of the limit.
+- Evidence: content/rift-sentinel.ts sentinelReturns; the "leash" tests in tests/rift-sentinel.spec.ts; GitHub run 52356751804.
+- Status: open
+
 ## 2026-12-24: The Skiff hung still between two directions that cancelled out
 - What went wrong: in 8 of 120 recorded arrivals at the Vael gate the Skiff hung still at 13.18 km from the parked ship and never fought. Two of the tests that wait for its first shot passed on a retry, so it looked like a slow runner.
 - Why: out of a fight it steered by a blend of "to its post" and "away from the ship", and a blend of two directions has a point where they cancel. A test did check the Skiff's course more than 12 km from a parked ship, but only at 12.5, 13, 13.9, 14.1 and 20 km. It hung still at 13.18 km, which none of them hit, and no test checked that it came back to fight. The game test with an unprovoked Skiff and a quiet ship (tests/orbit-and-combat.spec.ts, search "keeps a quiet ship outside fire range") would pass a Skiff standing still past its fire range, as it asserts only no shot, a least distance over that range and at most 2 crossings of it. PR 16 took the blend away only for parked ships that the Skiff would fight; it still steers by it near the ships it keeps off (`skiffKeepsOff`).

@@ -4,7 +4,8 @@ import {buy, canBuyMore, fit, layoutOf, newGameFitting, owned, parseFitting, SLO
 import type {HullId} from '../content/hulls';
 import {MARKET_MODULE_IDS, MINER_IDS, MODULES, type ModuleId} from '../content/modules';
 import {formatSpeed, PIXELS_PER_KM, topSpeed} from '../content/flight';
-import {PARKED_PX_S, SKIFF, skiffKeepsOff} from '../content/hostiles';
+import {PARKED_PX_S, RIFT_SENTINEL, SKIFF, skiffKeepsOff, standoffTurn} from '../content/hostiles';
+import {SENTINEL_LEASH_KM, sentinelHeading, sentinelReturns} from '../content/rift-sentinel';
 import {effectiveLoad, minerCycleAt, miningNoticePerSec, saleNotice, skillLevels, SKILL_IDS, weaponCycleAt} from '../content/skills';
 
 // Property tests (TESTING.md): each states something that must always hold, and
@@ -214,6 +215,37 @@ test('Skiff: a warping ship is always kept off, and more distance, more speed or
       expect(skiffKeepsOff({...ship, fromPostKm: far})).toBe(true);
       expect(skiffKeepsOff({...ship, speedPx: fast})).toBe(true);
       expect(skiffKeepsOff({...ship, signatureKm: quiet})).toBe(true);
+    }),
+    {numRuns: 2000},
+  );
+});
+
+test('Rift Sentinel: a closing ship only turns it farther out, one moving off farther in, and without the ship moving back it never rejoins a fight', () => {
+  // Half the distances are drawn from near the 4 km it holds, where the turn depends on them.
+  const km = fc.oneof(fc.double({min: 3, max: 5, noNaN: true}), fc.double({min: 0.1, max: 40, noNaN: true}));
+  const angle = fc.double({min: -Math.PI, max: Math.PI, noNaN: true});
+  const off = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+  fc.assert(
+    fc.property(km, angle, fc.double({min: 0, max: 300, noNaN: true}), angle, fc.double({min: 0, max: 120, noNaN: true}), angle, (distance, at, speed, course, own, ownCourse) => {
+      const place = {x: Math.cos(at) * distance * PIXELS_PER_KM, y: Math.sin(at) * distance * PIXELS_PER_KM};
+      const sentinel = {...place, vx: Math.cos(ownCourse) * own, vy: Math.sin(ownCourse) * own};
+      const turn = off(sentinelHeading(sentinel, {x: 0, y: 0, vx: Math.cos(course) * speed, vy: Math.sin(course) * speed}) - at - Math.PI / 2);
+      const parked = off(sentinelHeading(sentinel, {x: 0, y: 0, vx: 0, vy: 0}) - at - Math.PI / 2);
+      const still = off(sentinelHeading({...place, vx: 0, vy: 0}, {x: 0, y: 0, vx: 0, vy: 0}) - at - Math.PI / 2);
+      expect(Math.abs(turn)).toBeLessThanOrEqual(Math.PI / 2 + 1e-9);
+      if (Math.cos(course - at) >= 0) expect(turn).toBeLessThanOrEqual(parked + 1e-9);
+      if (Math.cos(course - at) <= 0) expect(turn).toBeGreaterThanOrEqual(parked - 1e-9);
+      // The same for its own movement: flying at the ship it turns out, flying off it turns in.
+      if (Math.cos(ownCourse - at) <= 0) expect(parked).toBeLessThanOrEqual(still + 1e-9);
+      if (Math.cos(ownCourse - at) >= 0) expect(parked).toBeGreaterThanOrEqual(still - 1e-9);
+      expect(still).toBeCloseTo(standoffTurn(distance, RIFT_SENTINEL.standoffKm, RIFT_SENTINEL.standoffBandKm), 9);
+    }),
+    {numRuns: 2000},
+  );
+  const post = fc.oneof(fc.double({min: SENTINEL_LEASH_KM - 3, max: SENTINEL_LEASH_KM + 3, noNaN: true}), fc.double({min: 0, max: 100, noNaN: true}));
+  fc.assert(
+    fc.property(fc.boolean(), post, post, post, fc.double({min: SENTINEL_LEASH_KM, max: SENTINEL_LEASH_KM + 12, noNaN: true}), (returning, ship, before, after, giveUp) => {
+      if (sentinelReturns(returning, before, ship, giveUp)) expect(sentinelReturns(true, after, ship, giveUp)).toBe(true);
     }),
     {numRuns: 2000},
   );
