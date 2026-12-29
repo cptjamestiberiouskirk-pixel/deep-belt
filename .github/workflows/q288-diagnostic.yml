@@ -12,19 +12,11 @@ jobs:
     timeout-minutes: 170
     strategy:
       fail-fast: false
-      max-parallel: 17
+      max-parallel: 18
       matrix:
-        build: [fix]
-        what: [case]
-        part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
-        include:
-          - {build: fix, what: leash, part: 1}
-          - {build: main, what: leash, part: 1}
-          - {build: fix, what: leashtest, part: 1}
-          - {build: fix, what: leashtest, part: 2}
-          - {build: fix, what: warden, part: 1}
-          - {build: fix, what: warden, part: 2}
-          - {build: fix, what: newtest, part: 1}
+        build: [fix, main]
+        what: [c3a, dialog-fight, dialog-home]
+        part: [1, 2, 3]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -48,6 +40,7 @@ jobs:
           set +e
           git diff --stat dea074ecf6473af39a240be6fc1e23095f08f218 -- App.tsx constants.ts content
           case "$WHAT" in
+            c3a|dialog-fight|dialog-home) npx playwright test tests/tmp-q288-more.spec.ts -g "q288m $WHAT" --repeat-each=10 --retries=0 --workers=2 ;;
             case) npx playwright test tests/tmp-q288-sentinel.spec.ts -g "q288 case" --repeat-each=50 --retries=0 --workers=2 ;;
             leash) npx playwright test tests/tmp-q288-sentinel.spec.ts -g "q288 (leash|fight)" --repeat-each=30 --retries=0 --workers=2 ;;
             wayhome) npx playwright test tests/tmp-q288-wayhome.spec.ts --repeat-each=16 --retries=0 --workers=2 ;;
