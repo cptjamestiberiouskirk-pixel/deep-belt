@@ -313,9 +313,10 @@ export function skiffCourse(skiff: {x: number; y: number; patrolAngle: number}, 
  * points from the ship to the hostile. A positive turn bends the orbit inward and a negative
  * one outward, so a hostile past its standoff turns in, one short of it turns out, and one at
  * it flies the tangent: it holds its standoff. At most 0.4 rad (about 23 degrees). Since step
- * 52 App.tsx reaches it through standoffTurn, which is this inside the band: the Belt Two and
- * Vael pirate, the raider loop (wave raiders and the Skiff), the Ash Drift heavy pirate, the
- * Rift Corsair and the Rift Sentinel. The Rift Warden flies the plain tangent, with no turn.
+ * 52 every hostile below reaches it through standoffTurn, which is this inside the band. App.tsx
+ * calls that for the Belt Two and Vael pirate, the raider loop (wave raiders and the Skiff), the
+ * Ash Drift heavy pirate and the Rift Corsair, and content/rift-sentinel.ts for the Rift Sentinel.
+ * The Rift Warden flies the plain tangent, with no turn.
  * Before step 51, App.tsx had five copies with the opposite sign, so a hostile rode a band
  * edge; step 50 had turned around only the Skiff's branch of the raider copy.
  */

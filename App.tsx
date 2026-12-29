@@ -168,7 +168,7 @@ import {
   SLOT_TYPE_ORDER,
   type Slots,
 } from './content/fitting';
-import {sentinelHeading, sentinelReturns} from './content/rift-sentinel';
+import {JAM_RANGE_KM, stepSentinel, UPLOAD_RANGE_KM} from './content/rift-sentinel';
 import {SpriteRenderer, SpriteActionConfig, SpriteAnimationState, drawCorridorCharacter} from './SpriteRenderer';
 
 // Core Probe Sweep Minigame Modal
@@ -6638,7 +6638,7 @@ export default function App() {
 
     const p = playerRef.current;
     const distPx = Math.hypot(p.x - cache.x, p.y - cache.y);
-    if (distPx > 100) { // > 2.0 km
+    if (distPx > UPLOAD_RANGE_KM * PIXELS_PER_KM) {
       gameAudio.playErrorBuzz();
       setToastNotice({
         id: `toast_hack_range_${Date.now()}`,
@@ -6655,7 +6655,7 @@ export default function App() {
     setHackProgress(0);
 
     const isJammed = riftGuardiansRef.current.some(
-      (g) => g.isAlive && g.stageId === stageDef.id && Math.hypot(p.x - g.x, p.y - g.y) <= 500
+      (g) => g.isAlive && g.stageId === stageDef.id && Math.hypot(p.x - g.x, p.y - g.y) <= JAM_RANGE_KM * PIXELS_PER_KM
     );
     hackJammedRef.current = isJammed;
     setHackJammed(isJammed);
@@ -18241,7 +18241,7 @@ export default function App() {
           setHackJammed(false);
         } else {
           const distPx = Math.hypot(p.x - cache.x, p.y - cache.y);
-          if (distPx > 100) { // Distance check: > 2.0 km (100 px) resets to 0
+          if (distPx > UPLOAD_RANGE_KM * PIXELS_PER_KM) { // Out of upload range: back to 0
             hackingTargetIdRef.current = null;
             setHackingTargetId(null);
             hackProgressRef.current = 0;
@@ -18256,9 +18256,9 @@ export default function App() {
             });
             addFloatingText('HACK RESET: OUT OF RANGE', cache.x, cache.y - 30, '#FF5A5F');
           } else {
-            // Jamming check: Any active guardian of the stage within 10.0 km (500 px)
+            // Jamming check: any active guardian of the stage within JAM_RANGE_KM
             const isJammed = riftGuardiansRef.current.some(
-              (g) => g.isAlive && g.stageId === stageDef.id && Math.hypot(p.x - g.x, p.y - g.y) <= 500
+              (g) => g.isAlive && g.stageId === stageDef.id && Math.hypot(p.x - g.x, p.y - g.y) <= JAM_RANGE_KM * PIXELS_PER_KM
             );
 
             if (isJammed) {
@@ -21344,90 +21344,25 @@ export default function App() {
 
         const distPx = Math.hypot(p.x - g.x, p.y - g.y);
         const distKm = distPx / PIXELS_PER_KM;
-        const distFromHomePx = Math.hypot(g.x - g.homeX, g.y - g.homeY);
-        const distFromHomeKm = distFromHomePx / PIXELS_PER_KM;
 
         if (g.kind === 'sentinel') {
-          const sentinelSpeed = hostileBaseSpeed() * RIFT_SENTINEL.speedShare;
-          const aggroKm = 12.0; // 600 px
-
-          // Leash check (content/rift-sentinel.ts sentinelReturns): once it and the ship are both past 30 km from its home post, it disengages, returns to the post, and rapidly regenerates shield/armor/hull to 40/40/40
-          const shipFromHomeKm = Math.hypot(p.x - g.homeX, p.y - g.homeY) / PIXELS_PER_KM;
-          g.returning = sentinelReturns(g.returning === true, distFromHomeKm, shipFromHomeKm);
-          if (g.returning && distFromHomePx > 100 && !isRiftModalActive) {
-            g.fireTimer = 0;
-            steerHeading(g, Math.atan2(g.homeY - g.y, g.homeX - g.x), dt);
-            g.vx = Math.cos(g.heading) * sentinelSpeed;
-            g.vy = Math.sin(g.heading) * sentinelSpeed;
-            g.x += g.vx * dt;
-            g.y += g.vy * dt;
-
-            // Rapidly regenerate to 40/40/40
-            g.shield = Math.min(g.maxShield, g.shield + 40 * dt);
-            g.armor = Math.min(g.maxArmor, g.armor + 40 * dt);
-            g.hull = Math.min(g.maxHull, g.hull + 40 * dt);
-            continue;
-          }
-
-          // Aggro check: Aggro radius 12.0 km or damaged or targeted
           // Selecting a guardian provokes it only from within sensor reach; from farther
           // off it would charge across the stage and turn back at its leash.
           const isProvoked = distKm <= HOSTILE_PROVOKE_RANGE_KM && (selectedTargetId === g.id || p.targetLockedId === g.id);
-          const isAggro = !g.returning && (distKm <= aggroKm || g.shield < g.maxShield || g.armor < g.maxArmor || g.hull < g.maxHull || isProvoked);
+          // It flies, repairs and fires in content/rift-sentinel.ts.
+          const bolt = stepSentinel(g, {ship: p, baseSpeed: hostileBaseSpeed(), provoked: isProvoked, shipInSpace: !isDocked && p.warpState === 'IDLE', frozen: isRiftModalActive}, dt);
+          if (bolt) {
+            projectilesRef.current.push({
+              id: `bolt_${g.id}_${Date.now()}_${Math.random()}`,
+              source: 'pirate',
+              ...bolt,
+              life: 3.0,
+              damage: RIFT_SENTINEL.boltDamage,
+              shooterId: g.id,
+              color: '#FF5A5F',
+            });
 
-          if (isAggro && !isDocked && p.warpState === 'IDLE' && !isRiftModalActive) {
-            // Orbit the player at its standoff, in one continuous turn (step 52, and content/rift-sentinel.ts).
-            steerHeading(g, sentinelHeading(g, p), dt);
-            g.vx = Math.cos(g.heading) * sentinelSpeed;
-            g.vy = Math.sin(g.heading) * sentinelSpeed;
-
-            g.x += g.vx * dt;
-            g.y += g.vy * dt;
-
-            // Attack: Fires a plasma bolt each fire cycle when within its fire range of the player
-            if (distKm <= RIFT_SENTINEL.fireRangeKm && !isRiftModalActive) {
-              g.fireTimer += dt;
-              if (g.fireTimer >= RIFT_SENTINEL.fireCycleSec) {
-                g.fireTimer = 0;
-                const prowX = g.x + Math.cos(g.heading) * 18;
-                const prowY = g.y + Math.sin(g.heading) * 18;
-                const boltSpeed = 700;
-                const travelTime = distPx / boltSpeed;
-                const targetX = p.x + p.vx * travelTime * 0.8;
-                const targetY = p.y + p.vy * travelTime * 0.8;
-                const aimAngle = Math.atan2(targetY - prowY, targetX - prowX);
-
-                projectilesRef.current.push({
-                  id: `bolt_${g.id}_${Date.now()}_${Math.random()}`,
-                  source: 'pirate',
-                  x: prowX,
-                  y: prowY,
-                  vx: Math.cos(aimAngle) * boltSpeed,
-                  vy: Math.sin(aimAngle) * boltSpeed,
-                  life: 3.0,
-                  damage: RIFT_SENTINEL.boltDamage,
-                  shooterId: g.id,
-                  color: '#FF5A5F',
-                });
-
-                gameAudio.playCannonFire();
-              }
-            } else {
-              g.fireTimer = Math.min(g.fireTimer, 2.0);
-            }
-          } else {
-            // Idle hover / slow drift near home post
-            g.fireTimer = 0;
-            if (distFromHomePx > 100 && !isRiftModalActive) {
-              steerHeading(g, Math.atan2(g.homeY - g.y, g.homeX - g.x), dt);
-              g.vx = Math.cos(g.heading) * (sentinelSpeed * 0.4);
-              g.vy = Math.sin(g.heading) * (sentinelSpeed * 0.4);
-              g.x += g.vx * dt;
-              g.y += g.vy * dt;
-            } else {
-              g.vx *= 0.95;
-              g.vy *= 0.95;
-            }
+            gameAudio.playCannonFire();
           }
         } else if (g.kind === 'warden') {
           // Rift Warden (Stage 3 only, home post x: 0, y: 5400)

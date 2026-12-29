@@ -3,7 +3,7 @@ import {expect, test, type Page} from '@playwright/test';
 import {RIFT_STAGES} from '../constants';
 import {PIXELS_PER_KM, SPACE_DRAG} from '../content/flight';
 import {RIFT_SENTINEL, standoffTurn, steerHeading} from '../content/hostiles';
-import {SENTINEL_LEASH_KM, SENTINEL_LOOK_AHEAD_SEC, SENTINEL_REJOIN_KM, sentinelHeading, sentinelReturns} from '../content/rift-sentinel';
+import {JAM_RANGE_KM, SENTINEL_LEASH_KM, SENTINEL_LOOK_AHEAD_SEC, SENTINEL_REJOIN_GAP_KM, sentinelGiveUpKm, sentinelHeading, sentinelReturns, stepSentinel, UPLOAD_RANGE_KM, type SentinelScene, type SentinelState} from '../content/rift-sentinel';
 import {flightStats, recordFlight, type Frame} from './flight';
 import {expectClean, flyTo, launch, targetPanel} from './helpers';
 
@@ -13,8 +13,9 @@ import {expectClean, flyTo, launch, targetPanel} from './helpers';
 // sentinelHeading). A second fault does the same out at 30 km from its post, where it gave up the
 // fight and took it up again by turns (sentinelReturns); the 500 plays never got that far. Here the
 // same flights are stepped with fixed 1/60 s frames, so each case gives the same result every time.
-// The old steering is written out on its own beside the game's, and each test of a fix shows that it
-// fails on that. The last test plays the leash in the game.
+// The game's Sentinel is flown by its own frame, stepSentinel, which App.tsx calls. The old steering is
+// written out on its own beside it, and each test of a fix shows that it fails on that. The last test
+// plays the leash in the game.
 
 const DT = 1 / 60;
 /** A plain Ferrier's top speed at Navigation 0, px/s (content/flight.ts). A Sentinel flies at 0.8 of it. */
@@ -28,22 +29,28 @@ const [SHIP_TURN, REVERSE] = [3.2, 0.52];
 const LIMIT = 2;
 const POST = {x: 2500, y: -1500};
 
-type Sentinel = {x: number; y: number; vx: number; vy: number; heading: number; returning: boolean};
+type Sentinel = SentinelState & {returning: boolean};
+/** Shield, armor and hull whole, at the post of Sentinel 1 in stage 1, which guards no container past its leash. */
+const WHOLE = {stageId: 'stage_1', homeX: POST.x, homeY: POST.y, shield: 40, maxShield: 40, armor: 40, maxArmor: 40, hull: 40, maxHull: 40, fireTimer: 0};
 type Ship = {x: number; y: number; vx: number; vy: number; heading: number};
 type Steering = {heading: (g: Sentinel, p: Ship) => number; returns: (was: boolean, sentinelKm: number, shipKm: number) => boolean};
 const kmApart = (a: {x: number; y: number}, b: {x: number; y: number}) => Math.hypot(a.x - b.x, a.y - b.y) / PIXELS_PER_KM;
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 const angles = (n: number) => Array.from({length: n}, (_, i) => (i * 2 * Math.PI) / n);
 
-const now: Steering = {heading: sentinelHeading, returns: sentinelReturns};
+const now: Steering = {heading: sentinelHeading, returns: (was, sentinelKm, shipKm) => sentinelReturns(was, sentinelKm, shipKm, SENTINEL_LEASH_KM)};
 /** The steering before Q288 (App.tsx lines 21350 to 21381 at dea074e). */
 const before: Steering = {
   heading: (g, p) => Math.atan2(g.y - p.y, g.x - p.x) + Math.PI / 2 + standoffTurn(kmApart(g, p), RIFT_SENTINEL.standoffKm, RIFT_SENTINEL.standoffBandKm),
   returns: (_was, sentinelKm) => sentinelKm > 30,
 };
 
-/** One frame of a Sentinel that the ship has provoked, as App.tsx flies it. */
+/** One frame of a Sentinel that the ship has provoked: the game's own frame, or a copy of the old one for any other steering. */
 function flySentinel(g: Sentinel, p: Ship, steer: Steering) {
+  if (steer === now) {
+    stepSentinel(g, {ship: p, baseSpeed: TOP, provoked: kmApart(g, p) <= 20, shipInSpace: true, frozen: false}, DT);
+    return;
+  }
   g.returning = steer.returns(g.returning, kmApart(g, POST), kmApart(p, POST));
   const fromPost = kmApart(g, POST) * PIXELS_PER_KM;
   let speed = CRUISE;
@@ -80,7 +87,7 @@ const reversalsOf = (frames: Frame[]) => {
 /** A Sentinel on its orbit, `km` from the ship at `bearing`, already turning with it. */
 function orbiting(p: Ship, bearing: number, km = RIFT_SENTINEL.standoffKm): Sentinel {
   const heading = bearing + Math.PI / 2;
-  return {x: p.x + Math.cos(bearing) * km * PIXELS_PER_KM, y: p.y + Math.sin(bearing) * km * PIXELS_PER_KM, vx: Math.cos(heading) * CRUISE, vy: Math.sin(heading) * CRUISE, heading, returning: false};
+  return {x: p.x + Math.cos(bearing) * km * PIXELS_PER_KM, y: p.y + Math.sin(bearing) * km * PIXELS_PER_KM, vx: Math.cos(heading) * CRUISE, vy: Math.sin(heading) * CRUISE, heading, returning: false, ...WHOLE};
 }
 
 /**
@@ -164,7 +171,7 @@ test('charge: from each recorded play\'s own start the old steering swings back 
   const swings = (steer: Steering) => RECORDED.map((play) => {
     const [x, y, heading, rate] = play.sentinel;
     const p: Ship = {x: play.ship[0], y: play.ship[1], vx: play.ship[2], vy: play.ship[3], heading: play.ship[4]};
-    const g: Sentinel = {x, y, vx: Math.cos(heading) * CRUISE, vy: Math.sin(heading) * CRUISE, heading: heading - 2 * rate * DT, returning: false};
+    const g: Sentinel = {x, y, vx: Math.cos(heading) * CRUISE, vy: Math.sin(heading) * CRUISE, heading: heading - 2 * rate * DT, returning: false, ...WHOLE};
     // Starts it already turning at the recorded rate: a cap this high takes the rate up in one step, and one this low keeps it.
     steerHeading(g, g.heading + rate / 3, DT, 1000);
     steerHeading(g, g.heading, DT, 1e-9);
@@ -304,9 +311,10 @@ test('taps: near a ship that taps its thrust the Sentinel sways by at most half 
     const period = Math.round(tapSec * 2 / DT);
     for (let i = 0; i < 720; i++) {
       flyShip(p, i % period < period / 2 ? 1 : 0);
-      flySentinel(g, p, {...steer, returns: () => false});
+      flySentinel(g, p, steer);
       headings.push(headings[i] + wrap(g.heading - headings[i]));
     }
+    expect(g.returning, 'still in the fight').toBe(false);
     let most = 0;
     for (let i = 240; i + period < headings.length; i++) {
       const mean = headings.slice(i, i + period).reduce((a, b) => a + b, 0) / period;
@@ -371,7 +379,7 @@ function watchLeash(steer: Steering, g: Sentinel, p: Ship, sec: number, fly: (p:
   for (let i = 1; i <= Math.round(sec / DT); i++) {
     fly(p, i * DT);
     const shipKm = kmApart(p, POST);
-    if (shipOut ? shipKm <= SENTINEL_REJOIN_KM : shipKm > SENTINEL_LEASH_KM) {
+    if (shipOut ? shipKm <= SENTINEL_LEASH_KM - SENTINEL_REJOIN_GAP_KM : shipKm > SENTINEL_LEASH_KM) {
       shipOut = !shipOut;
       allowed++;
     }
@@ -399,7 +407,7 @@ test('leash: a ship that flees past it is left in one turn, and the fight is not
   };
   const is = over(now);
   expect(is.list).toEqual([]);
-  expect(is.gaveUp, 'flights that end with the fight given up').toBe(313);
+  expect(is.gaveUp, 'flights that end with the fight given up').toBe(315);
   expect(over(before).list).toHaveLength(326);
 });
 
@@ -446,37 +454,251 @@ test('leash: with the ship on the move round it, the fight stops and starts only
   expect(wrong(before)).toHaveLength(536);
 });
 
-test('sentinelReturns: every combination of the two distances round the two limits', () => {
-  const [IN, REJOIN, BETWEEN, LEASH, OUT] = [10, SENTINEL_REJOIN_KM, 29, SENTINEL_LEASH_KM, 30.01];
-  const all = [IN, REJOIN, BETWEEN, LEASH, OUT];
-  const gives = (was: boolean) => all.map((sentinelKm) => all.map((shipKm) => sentinelReturns(was, sentinelKm, shipKm)));
+// Every post and every data container of its stage. A Sentinel that followed the ship to one of the four guarded
+// containers jammed the upload there for the whole of 60 s on main at dea074e, and none was done; at the others
+// uploads got done, c2b's among them (36 flights a pair in App.tsx's own code). With one leash of 30 km for the
+// ship as well, the jammed share fell to 15 to 18% at the three past the leash.
+const GUARDS: Record<string, {post: number; container: string}[]> = {
+  stage_1: [{post: 1, container: 'c1b'}],
+  stage_2: [{post: 0, container: 'c2a'}],
+  stage_3: [{post: 0, container: 'c3a'}, {post: 1, container: 'c3b'}],
+};
+/** Where post `i` of a stage is to give up, from that table: past the containers it guards and the range to upload from them. */
+const givesUpAtKm = (stage: (typeof RIFT_STAGES)[number], i: number) => Math.max(SENTINEL_LEASH_KM, ...GUARDS[stage.id].filter((g) => g.post === i)
+  .map((g) => kmApart(stage.caches.find((c) => c.id === g.container)!, stage.sentinels[i]) + UPLOAD_RANGE_KM));
+
+// The ship leads the Sentinel straight out from 20 km off its post, with it anywhere on its orbit, and stops: at once, or by
+// letting go of the thrust, when it drifts on for about 0.7 km. Every stop is watched for 20 s from then on.
+test('leash: round a ship that stops and stays put it gives up at most once and never takes the fight up again, at every post', () => {
+  const stops = (steer: Steering, stageId: string, post: {x: number; y: number}, km: number) => angles(8).flatMap((out) => angles(4).flatMap((bearing) => [true, false].map((atOnce) => {
+    // The old steering is written for one post, so the flight is moved to POST for both. The stage still says how far this post guards.
+    const p: Ship = {x: POST.x + Math.cos(out) * 1000, y: POST.y + Math.sin(out) * 1000, vx: 0, vy: 0, heading: out};
+    const g: Sentinel = {...orbiting(p, bearing), stageId, homeX: post.x, homeY: post.y, shield: 39};
+    const [dx, dy] = [post.x - POST.x, post.y - POST.y];
+    const fly = (thrust: number) => {
+      if (thrust > 0 || !atOnce) flyShip(p, thrust);
+      if (steer === now) {
+        [g.x, g.y, p.x, p.y] = [g.x + dx, g.y + dy, p.x + dx, p.y + dy];
+        flySentinel(g, p, steer);
+        [g.x, g.y, p.x, p.y] = [g.x - dx, g.y - dy, p.x - dx, p.y - dy];
+      } else flySentinel(g, p, steer);
+    };
+    while (kmApart(p, POST) < km) fly(1);
+    if (atOnce) [p.vx, p.vy] = [0, 0];
+    let [gaveUp, tookUp, was] = [0, 0, false];
+    for (let i = 0; i < 1200; i++) {
+      fly(0);
+      if (g.returning && !was) gaveUp++;
+      if (!g.returning && was) tookUp++;
+      was = g.returning;
+    }
+    return {gaveUp, tookUp, restsKm: kmApart(p, POST), returning: g.returning};
+  })));
+  let cases = 0;
+  const distances = new Set<number>();
+  for (const stage of RIFT_STAGES) for (const [i, post] of stage.sentinels.entries()) {
+    const limit = givesUpAtKm(stage, i);
+    // 30, 31 and 32 km, and round the distance at which this post gives up.
+    for (const km of [30, 31, 32, limit - 1, limit - 0.1, limit + 0.1, limit + 1, limit + 2]) {
+      const what = `${stage.id}, post ${i + 1}, stopped ${km.toFixed(1)} km out`;
+      const is = stops(now, stage.id, post, km);
+      cases += is.length;
+      // Past the distance it gives up once and goes home. Inside it, it goes on circling the ship.
+      expect(is.map((r) => [r.gaveUp, r.tookUp, r.returning]), what).toEqual(is.map((r) => (r.restsKm > limit ? [1, 0, true] : [0, 0, false])));
+      if (km >= 30) distances.add(km);
+    }
+  }
+  expect(cases).toBe(8 * 8 * 64);
+  // The old rule knew no guarded containers, so one post stands for all: it gave up and fought again in every stop from 30 km on.
+  for (const km of distances) for (const r of stops(before, 'stage_1', POST, km)) expect(Math.min(r.gaveUp - 1, r.tookUp), `stopped ${km.toFixed(1)} km out, before`).toBeGreaterThan(0);
+});
+
+test('sentinelReturns: every combination of the two distances round the limits, for every place it can give up at', () => {
   const [no, yes] = [false, true];
-  // Rows: the Sentinel's distance from its post. Columns: the ship's. In a fight, only both past the leash end it.
-  expect(gives(false)).toEqual([
-    [no, no, no, no, no],
-    [no, no, no, no, no],
-    [no, no, no, no, no],
-    [no, no, no, no, no],
-    [no, no, no, no, yes],
-  ]);
-  // On its way home, only the ship's distance counts.
-  expect(gives(true)).toEqual(all.map(() => [no, no, yes, yes, yes]));
+  for (const giveUp of [SENTINEL_LEASH_KM, 34.6, 35.9]) {
+    // Each distance is well inside, at the rejoin limit, between, at the limit, and just past it.
+    const ship = [10, giveUp - SENTINEL_REJOIN_GAP_KM, giveUp - 1, giveUp, giveUp + 0.01];
+    const own = [10, 28, 29, SENTINEL_LEASH_KM, SENTINEL_LEASH_KM + 0.01];
+    const gives = (was: boolean) => own.map((sentinelKm) => ship.map((shipKm) => sentinelReturns(was, sentinelKm, shipKm, giveUp)));
+    // Rows: the Sentinel's distance from its post. Columns: the ship's. In a fight, only both past their limits end it.
+    expect(gives(false), `gives up at ${giveUp} km`).toEqual([
+      [no, no, no, no, no],
+      [no, no, no, no, no],
+      [no, no, no, no, no],
+      [no, no, no, no, no],
+      [no, no, no, no, yes],
+    ]);
+    // On its way home, only the ship's distance counts.
+    expect(gives(true), `gives up at ${giveUp} km`).toEqual(own.map(() => [no, no, yes, yes, yes]));
+  }
+});
+
+test('guard: a post gives up only past the containers it guards and the range to upload from them', () => {
+  const posts = RIFT_STAGES.flatMap((stage) => stage.sentinels.map((post, i) => ({stage, post, i})));
+  expect(posts).toHaveLength(8);
+  for (const {stage, post, i} of posts) {
+    expect(sentinelGiveUpKm(stage.id, post), `${stage.id}, post ${i + 1}`).toBe(givesUpAtKm(stage, i));
+  }
+  expect(posts.filter(({stage, post}) => sentinelGiveUpKm(stage.id, post) > SENTINEL_LEASH_KM)).toHaveLength(3);
+});
+
+test('guard: from anywhere in upload range a Sentinel jams the whole upload at the containers its post guards', () => {
+  // `returns` is the rule to try: the game's, or the one before it, with 30 km for the ship too.
+  const free = (oneLeash: boolean) => {
+    const list: string[] = [];
+    let cases = 0;
+    for (const stage of RIFT_STAGES) for (const {post: i, container} of GUARDS[stage.id]) {
+      const [post, at] = [stage.sentinels[i], stage.caches.find((c) => c.id === container)!];
+      for (const [offKm, way] of [[0, 0], ...angles(8).map((a) => [UPLOAD_RANGE_KM, a])]) for (const bearing of angles(8)) {
+        cases++;
+        const p: Ship = {x: at.x + Math.cos(way) * offKm * PIXELS_PER_KM, y: at.y + Math.sin(way) * offKm * PIXELS_PER_KM, vx: 0, vy: 0, heading: 0};
+        // A stage with no containers gives up at the leash.
+        const g: Sentinel = {...orbiting(p, bearing), stageId: oneLeash ? 'none' : stage.id, homeX: post.x, homeY: post.y};
+        let clear = 0;
+        for (let f = 0; f < 3600; f++) {
+          stepSentinel(g, {ship: p, baseSpeed: TOP, provoked: false, shipInSpace: true, frozen: false}, DT);
+          if (kmApart(g, p) > JAM_RANGE_KM) clear += DT;
+        }
+        if (clear > 0) list.push(`${container}, ${offKm} km off at ${way.toFixed(2)}, from ${bearing.toFixed(2)}: ${clear.toFixed(1)} s clear`);
+      }
+    }
+    expect(cases).toBe(288);
+    return list;
+  };
+  expect(free(false)).toEqual([]);
+  // With one leash, c1b's flights stay jammed and nearly all of the other three containers' come clear.
+  expect(free(true).length).toBeGreaterThan(200);
+});
+
+const scene = (ship: Ship, more: Partial<SentinelScene> = {}): SentinelScene => ({ship, baseSpeed: TOP, provoked: false, shipInSpace: true, frozen: false, ...more});
+const shipAt = (km: number, vx = 0, vy = 0): Ship => ({x: POST.x + km * PIXELS_PER_KM, y: POST.y, vx, vy, heading: 0});
+const speedOf = (g: Sentinel) => Math.hypot(g.vx, g.vy);
+
+test('frame: it fights exactly when the ship is in space, no dialog is open, it has not given up, and the ship is near, provokes it or has damaged it', () => {
+  let cases = 0;
+  for (const near of [true, false]) for (const damaged of ['', 'shield', 'armor', 'hull'] as const) for (const provoked of [true, false]) for (const shipInSpace of [true, false]) for (const frozen of [true, false]) for (const gaveUp of [true, false]) {
+    cases++;
+    // 5 km from its post. One that gave up has the ship 29 km from the post, one in a fight 12 or 12.1 km from itself.
+    const g: Sentinel = {...orbiting(shipAt(5), 0, 0), returning: gaveUp};
+    if (damaged) g[damaged] = 39;
+    const p = shipAt(gaveUp ? 29 : 5 + (near ? 12 : 12.1));
+    const [x, y, heading] = [g.x, g.y, g.heading];
+    g.fireTimer = 1;
+    stepSentinel(g, scene(p, {provoked, shipInSpace, frozen}), DT);
+    const what = JSON.stringify({near, damaged, provoked, shipInSpace, frozen, gaveUp});
+    const fights = shipInSpace && !frozen && !gaveUp && (near || damaged !== '' || provoked);
+    // Out of a fight its next bolt starts anew; past fire range in one it keeps what it has.
+    expect(g.fireTimer, `${what}: bolt timer`).toBe(fights ? 1 : 0);
+    if (frozen) expect([g.x, g.y, g.heading], `${what}: place`).toEqual([x, y, heading]);
+    else expect(Math.hypot(g.x - x, g.y - y), `${what}: moves`).toBeGreaterThan(0);
+    // Only on the way home after giving up does it repair itself: 40 a second of each.
+    if (damaged) expect(g[damaged], `${what}: repair`).toBeCloseTo(gaveUp && !frozen ? 39 + 40 * DT : 39, 9);
+    expect(Math.max(g.shield, g.armor, g.hull), what).toBe(40);
+  }
+  expect(cases).toBe(128);
+});
+
+test('frame: on its way home it flies at its full speed, repairs shield, armor and hull in a second, and holds its fire until a new fight', () => {
+  const p = shipAt(40);
+  const g: Sentinel = {...orbiting(shipAt(26), 0), shield: 0, armor: 5, hull: 1, fireTimer: 2.4};
+  g.x = POST.x + 30.1 * PIXELS_PER_KM;
+  let bolts = 0;
+  const seen: number[] = [];
+  for (let i = 1; i <= 600; i++) {
+    const [x, y] = [g.x, g.y];
+    if (stepSentinel(g, scene(p), DT)) bolts++;
+    seen.push(Math.hypot(g.x - x, g.y - y) / DT);
+    if (i === 30) expect([g.shield, g.armor, g.hull].map((v) => Math.round(v * 1e6) / 1e6)).toEqual([20, 25, 21]);
+    if (i === 61) expect([g.shield, g.armor, g.hull]).toEqual([40, 40, 40]);
+  }
+  expect(g.returning).toBe(true);
+  expect(bolts).toBe(0);
+  expect(Math.min(...seen)).toBeCloseTo(CRUISE, 6);
+  expect(Math.max(...seen)).toBeCloseTo(CRUISE, 6);
+  // The ship comes right up to it: its first bolt comes a whole cycle later, not from the timer it had.
+  const back = {...shipAt(0), x: g.x + 100, y: g.y};
+  let first = 0;
+  for (let i = 1; i <= 300 && first === 0; i++) if (stepSentinel(g, scene(back), DT)) first = i * DT;
+  expect(first).toBeCloseTo(RIFT_SENTINEL.fireCycleSec, 1);
+});
+
+test('frame: it fires a bolt every cycle within its range, ahead of a moving ship, and is ready half a second after coming back into range', () => {
+  const p = shipAt(0);
+  const g = orbiting(p, 0);
+  const at: number[] = [];
+  for (let i = 1; i <= 1200; i++) if (stepSentinel(g, scene(p), DT)) at.push(i * DT);
+  expect(at).toHaveLength(7);
+  // A cycle, and up to one frame more.
+  at.forEach((t, i) => {
+    const gap = t - (at[i - 1] ?? 0) - RIFT_SENTINEL.fireCycleSec;
+    expect(gap, `bolt ${i + 1}`).toBeGreaterThan(-1e-6);
+    expect(gap, `bolt ${i + 1}`).toBeLessThan(DT + 1e-6);
+  });
+  for (const bearing of angles(8)) for (const course of angles(8)) {
+    const moving: Ship = {...POST, vx: Math.cos(course) * TOP, vy: Math.sin(course) * TOP, heading: course};
+    const s: Sentinel = {...orbiting(moving, bearing), fireTimer: RIFT_SENTINEL.fireCycleSec};
+    const px = Math.hypot(moving.x - s.x, moving.y - s.y);
+    const bolt = stepSentinel(s, scene(moving), DT)!;
+    expect(Math.hypot(bolt.vx, bolt.vy)).toBeCloseTo(700, 6);
+    expect(Math.hypot(bolt.x - s.x, bolt.y - s.y)).toBeCloseTo(18, 6);
+    // The bolt's line goes through where the ship is after 0.8 of the bolt's flight.
+    const [tx, ty] = [moving.x + moving.vx * px / 700 * 0.8 - bolt.x, moving.y + moving.vy * px / 700 * 0.8 - bolt.y];
+    expect(Math.abs(bolt.vx * ty - bolt.vy * tx) / 700, `from ${bearing.toFixed(2)}, course ${course.toFixed(2)}`).toBeLessThan(1e-6);
+    expect(bolt.vx * tx + bolt.vy * ty).toBeGreaterThan(0);
+  }
+  // Out of range at 7.5 km with a full timer: it goes back to 2 s, and it fires 0.5 s after it is in range.
+  const far: Sentinel = {...orbiting(p, 0, 7.5), fireTimer: 2.45};
+  expect(stepSentinel(far, scene(p), DT)).toBeNull();
+  expect(far.fireTimer).toBe(2);
+  let ready = 0;
+  const near: Ship = {...p, x: far.x + 150, y: far.y};
+  for (let i = 1; i <= 120 && ready === 0; i++) if (stepSentinel(far, scene(near), DT)) ready = i * DT;
+  expect(ready).toBeCloseTo(0.5, 1);
+});
+
+test('frame: its speed never jumps on the way home, and it comes to rest at its post', () => {
+  const list: string[] = [];
+  let cases = 0;
+  for (const gaveUp of [true, false]) for (const fromKm of [1, 2.1, 2.5, 3, 5, 10, 30]) for (const facing of angles(8)) for (const speed of [0, 0.5, 1]) {
+    cases++;
+    const g: Sentinel = {...orbiting(shipAt(fromKm), 0, 0), heading: facing, returning: gaveUp};
+    [g.vx, g.vy] = [Math.cos(facing) * CRUISE * speed, Math.sin(facing) * CRUISE * speed];
+    const p = shipAt(60);
+    let [was, jump, bent] = [speedOf(g), 0, 0];
+    for (let i = 0; i < 4800; i++) {
+      const [x, y] = [g.x, g.y];
+      stepSentinel(g, scene(p), DT);
+      const is = Math.hypot(g.x - x, g.y - y) / DT;
+      jump = Math.max(jump, Math.abs(is - was));
+      bent = Math.max(bent, Math.abs(is - speedOf(g)));
+      was = is;
+    }
+    const what = `${gaveUp ? 'gave up' : 'idle'}, ${fromKm} km out, facing ${facing.toFixed(2)}, speed x${speed}`;
+    // At most its cruise speed in a second, and the speed it reports is the one it flies.
+    if (jump > CRUISE * DT * 1.01 || bent > 1e-6) list.push(`${what}: jumps by ${jump.toFixed(1)} px/s`);
+    if (was > 0.01 || kmApart(g, POST) > 2.01) list.push(`${what}: ends ${kmApart(g, POST).toFixed(2)} km from its post at ${was.toFixed(2)} px/s`);
+  }
+  expect(cases).toBe(336);
+  expect(list).toEqual([]);
 });
 
 test('sentinelHeading: a ship at the same spot still gives a heading', () => {
   expect(sentinelHeading({x: 100, y: 50, vx: 0, vy: 70}, {x: 100, y: 50, vx: 10, vy: 0})).toBe(0);
 });
 
-// The flights above fly their own Sentinel. This reads that App.tsx flies its Sentinels the same way,
-// that the defense drones go by the same flag, and that a dialog that freezes combat freezes the way home.
-test('wiring: App.tsx steers and leashes its Sentinels through these functions, and its drones leave out one on its way home', () => {
+// The flights above run stepSentinel. This reads that App.tsx flies its Sentinels with it and with nothing else,
+// that it fires the bolt it returns, that uploads go by the same two ranges, and that the defense drones go by the same flag.
+test('wiring: App.tsx flies its Sentinels with stepSentinel alone, and its drones leave out one on its way home', () => {
   const app = readFileSync(new URL('../App.tsx', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
   const once = (text: string) => expect(app.split(text).length - 1, text).toBe(1);
-  once('const shipFromHomeKm = Math.hypot(p.x - g.homeX, p.y - g.homeY) / PIXELS_PER_KM;');
-  once('g.returning = sentinelReturns(g.returning === true, distFromHomeKm, shipFromHomeKm);');
-  once('if (g.returning && distFromHomePx > 100 && !isRiftModalActive) {');
-  once('const isAggro = !g.returning && (');
-  once('steerHeading(g, sentinelHeading(g, p), dt);');
+  once("const bolt = stepSentinel(g, {ship: p, baseSpeed: hostileBaseSpeed(), provoked: isProvoked, shipInSpace: !isDocked && p.warpState === 'IDLE', frozen: isRiftModalActive}, dt);");
+  // The Sentinel's whole branch of the guardian loop: nothing in it moves, turns or repairs one.
+  const branch = app.split("if (g.kind === 'sentinel') {")[1].split("} else if (g.kind === 'warden') {")[0];
+  expect(branch.match(/\bg\.\w+\s*[-+*]?=[^=]|steerHeading|returning/g)).toBeNull();
+  expect(branch).toContain('...bolt,');
+  expect(branch).toContain('damage: RIFT_SENTINEL.boltDamage,');
+  expect(app.split('<= JAM_RANGE_KM * PIXELS_PER_KM').length - 1).toBe(2);
+  expect(app.split('distPx > UPLOAD_RANGE_KM * PIXELS_PER_KM').length - 1).toBe(2);
   once('if (g.returning) continue;');
 });
 

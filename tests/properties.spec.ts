@@ -244,8 +244,8 @@ test('Rift Sentinel: a closing ship only turns it farther out, one moving off fa
   );
   const post = fc.oneof(fc.double({min: SENTINEL_LEASH_KM - 3, max: SENTINEL_LEASH_KM + 3, noNaN: true}), fc.double({min: 0, max: 100, noNaN: true}));
   fc.assert(
-    fc.property(fc.boolean(), post, post, post, (returning, ship, before, after) => {
-      if (sentinelReturns(returning, before, ship)) expect(sentinelReturns(true, after, ship)).toBe(true);
+    fc.property(fc.boolean(), post, post, post, fc.double({min: SENTINEL_LEASH_KM, max: SENTINEL_LEASH_KM + 12, noNaN: true}), (returning, ship, before, after, giveUp) => {
+      if (sentinelReturns(returning, before, ship, giveUp)) expect(sentinelReturns(true, after, ship, giveUp)).toBe(true);
     }),
     {numRuns: 2000},
   );

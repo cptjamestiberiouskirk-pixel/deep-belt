@@ -14,10 +14,17 @@ jobs:
       fail-fast: false
       max-parallel: 17
       matrix:
+        build: [fix]
+        what: [case]
+        part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
         include:
+          - {build: fix, what: leash, part: 1}
+          - {build: main, what: leash, part: 1}
           - {build: fix, what: leashtest, part: 1}
           - {build: fix, what: leashtest, part: 2}
-          - {build: main, what: leashtest, part: 1}
+          - {build: fix, what: warden, part: 1}
+          - {build: fix, what: warden, part: 2}
+          - {build: fix, what: newtest, part: 1}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -48,4 +55,6 @@ jobs:
             warden) PROBE=1 npx playwright test tests/balance-probe.spec.ts -g "gunship fight: Warden" --shard="$Q288_PART/2" --retries=0 --workers=2; code=$?; sed "s/^/Q288PROBE $Q288_BUILD /" "$PROBE_OUT"; (exit $code) ;;
             newtest) npx playwright test tests/rift-sentinel.spec.ts tests/hostile-flight.spec.ts tests/hostile-band.spec.ts -g "Rift|Sentinel|steerHeading|standoffTurn" --repeat-each=8 --retries=0 --workers=2 ;;
           esac
-          echo "Q288EXIT $WHAT $Q288_BUILD $Q288_PART $?"
+          code=$?
+          echo "Q288EXIT $WHAT $Q288_BUILD $Q288_PART $code"
+          exit $code
