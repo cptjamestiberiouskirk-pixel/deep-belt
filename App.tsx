@@ -20686,8 +20686,10 @@ export default function App() {
         // speed: a ship that chases it past the leash must not meet it on its way home (the
         // probe found a Light Cannon at Navigation 0 then sat 2.3 km behind it). How it does
         // that and turns for home in one turn: content/hostiles.ts skiffCourse. The one it does
-        // not keep off is a ship parked where it would fight it: skiffKeepsOff. Where the two
-        // ways cancel out it flies round the ship: skiffKeepMoving.
+        // not keep off is a ship parked where it would fight it: skiffKeepsOff. It flies round a
+        // ship no faster than itself where the two ways cancel out, or while that ship is too near
+        // the post for it to stay home, and flies on when it has stood still at home for 12 s:
+        // skiffKeepMoving.
         const keepsOff = !isDocked && skiffKeepsOff({
           fromPostKm: calcDistanceKm(p.x, p.y, SKIFF.postX, SKIFF.postY),
           signatureKm: getShipSignatureKm(activeHullRef.current),
@@ -20695,7 +20697,7 @@ export default function App() {
           speedPx: Math.hypot(p.vx, p.vy),
         });
         const course = skiffCourse(raider, keepsOff ? p : null, raiderMaxSpeed);
-        const flown = skiffKeepMoving(raider, keepsOff ? p : null, course);
+        const flown = skiffKeepMoving(raider, keepsOff ? p : null, course, raiderMaxSpeed, dt);
         const cruise = raiderMaxSpeed * flown.speedShare;
         if (cruise > 0.01) steerHeading(raider, flown.heading, dt, SKIFF.turnRadS);
         raider.vx = Math.cos(raider.heading) * cruise;

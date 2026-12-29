@@ -2,7 +2,7 @@ import {readFileSync} from 'node:fs';
 import {expect, test} from '@playwright/test';
 import fc from 'fast-check';
 import {PIXELS_PER_KM} from '../content/flight';
-import {SKIFF, skiffAggroKm, skiffCourse, skiffKeepMoving, skiffKeepsOff, standoffTurn, steerHeading} from '../content/hostiles';
+import {SKIFF, skiffAggroKm, skiffCourse, skiffKeepMoving as keepMoving, skiffKeepsOff, standoffTurn, steerHeading, type SkiffCourse} from '../content/hostiles';
 import {expectClean, flyTo, launch, RICH} from './helpers';
 
 // Out of a fight the Skiff steers by "to its post" and "away from the ship", and about 13.2 km from
@@ -18,13 +18,17 @@ const TOP = 88;
 const [PLAIN_KM, SHADE_KM] = [8, 3];
 /** Slower than this, in px/s, the Skiff counts as standing still, and this long in a row, in seconds, as hanging. */
 const [STILL_PX_S, HANG_SEC] = [6, 20];
-/** Nearer the post than this, in km, a ship it keeps off leaves the Skiff no way to stay home (content/hostiles.ts HOME_HOLDS_KM). */
-const HOME_KM = 11.75;
+/** Nearer the post than this, in km, a ship it keeps off leaves the Skiff no way to stay home (content/hostiles.ts HOME_HOLDS_KM), and this much nearer the way round it counts in full. */
+const [HOME_KM, FADE_KM] = [11.75, 0.15];
+/** A ship at this speed or faster, in px/s, is not circled: a plain Ferrier's with Navigation I (content/flight.ts). */
+const OUTPACED = 1.1 * TOP;
 /** The Skiff's patrol pace, a share of its top speed, and how far from its post its patrol zone goes, in px (content/hostiles.ts). */
 const [PACE, ZONE_PX] = [0.4, SKIFF.patrolRadiusKm * PIXELS_PER_KM + 40];
 type Skiff = {x: number; y: number; heading: number; patrolAngle: number};
 type Ship = {x: number; y: number; vx: number; vy: number};
-type Rule = typeof skiffKeepMoving;
+type Rule = (skiff: Skiff, ship: Ship | null, course: SkiffCourse) => SkiffCourse;
+/** The rule, as the game asks for it each frame. */
+const skiffKeepMoving: Rule = (skiff, ship, course) => keepMoving(skiff, ship, course, TOP, DT);
 /** Before the fix it flew skiffCourse as it came. */
 const before: Rule = (_skiff, _ship, course) => course;
 /**
@@ -46,6 +50,7 @@ function meet(skiff: Skiff, ship: Ship, sec: number, signatureKm: number, rule: 
   let [stillSec, longestStillSec, crossings, nearestKm, reversals] = [0, 0, 0, Infinity, 0];
   let [windowHeading, lastTurn] = [skiff.heading, 0];
   let was: boolean | null = null;
+  let [fireTimer, shots] = [0, 0];
   for (let i = 0; i < Math.round(sec / DT); i++) {
     fly?.(ship, skiff, i * DT);
     ship.x += ship.vx * DT;
@@ -59,7 +64,10 @@ function meet(skiff: Skiff, ship: Ship, sec: number, signatureKm: number, rule: 
     let share = 1;
     if (fromPostKm <= SKIFF.leashKm && km <= skiffAggroKm(signatureKm)) {
       steerHeading(skiff, Math.atan2(skiff.y - ship.y, skiff.x - ship.x) + Math.PI / 2 + standoffTurn(km, SKIFF.standoffKm, SKIFF.standoffBandKm), DT, SKIFF.turnRadS);
+      if (!inside) fireTimer = Math.min(fireTimer, 2);
+      else if ((fireTimer += DT) >= SKIFF.fireCycleSec) [fireTimer, shots] = [0, shots + 1];
     } else {
+      fireTimer = 0;
       skiff.patrolAngle += 0.25 * DT;
       const keptOff = skiffKeepsOff({fromPostKm, signatureKm, warping: false, speedPx: Math.hypot(ship.vx, ship.vy)}) ? ship : null;
       const course = rule(skiff, keptOff, skiffCourse(skiff, keptOff, TOP));
@@ -79,7 +87,7 @@ function meet(skiff: Skiff, ship: Ship, sec: number, signatureKm: number, rule: 
       if (turn) lastTurn = turn;
     }
   }
-  return {longestStillSec, crossings, nearestKm, reversals, endFromPostKm: kmApart(skiff, {x: SKIFF.postX, y: SKIFF.postY})};
+  return {longestStillSec, crossings, nearestKm, reversals, shots, endFromPostKm: kmApart(skiff, {x: SKIFF.postX, y: SKIFF.postY})};
 }
 
 /** 256 starts: the Skiff 18 km from the ship on 16 sides, facing 4 ways, the ship heading 4 ways. */
@@ -182,7 +190,7 @@ test('moving: at any speed the ship is not crossed back and forth, and a chase g
   expect(nearest(skiffKeepMoving)).toBeGreaterThanOrEqual(nearest(before));
 });
 
-test('moving Shade: of 4,800 flights at most one still hangs, and none crosses 12 km more than 3 times', () => {
+test('moving Shade: of 4,800 flights none hangs, and none crosses 12 km more than 3 times', () => {
   const total = {flights: 0, hungBefore: 0, hung: 0, over3Before: 0, over3: 0, mostCrossings: 0, mostReversalsBefore: 0, mostReversals: 0};
   for (const speed of [1, 5, 5.01, 7, 10, 15, 30, 50, 70, TOP]) for (const turn of [0, 0.1, -0.2]) for (const postKm of [2, 6, 12, 16, 20]) for (const at of angles(4)) for (const course of angles(8)) {
     const flight = (rule: Rule) => {
@@ -210,7 +218,7 @@ test('moving Shade: of 4,800 flights at most one still hangs, and none crosses 1
   console.log('moving Shade, 60 s flights', JSON.stringify(total));
   expect(total.flights).toBe(4800);
   expect(total.hungBefore).toBeGreaterThan(100);
-  expect(total.hung).toBeLessThanOrEqual(1);
+  expect(total.hung).toBe(0);
   expect(total.over3).toBe(0);
   expect(total.mostCrossings).toBeLessThanOrEqual(3);
 });
@@ -340,8 +348,8 @@ test('home: when the Shade it circles flies off, the Skiff goes home, and with o
 });
 
 // A ship that flies in circles about 12 km from the post, where the Skiff goes from circling it to going home and back.
-// This is why it remembers its side: taken from its heading each frame, it turned back 997 times in these flights, not
-// 158. It chooses anew when it gets home while it can stay there, so it may turn back then.
+// This is why it remembers its side: taken from its heading each frame, it turned back 970 times in these flights, not
+// 128. It chooses anew when it gets home while it can stay there, so it may turn back then.
 test('drifting: near a ship that circles about 12 km from the post, the Skiff turns back only after it got home, and less than before', () => {
   const wrong: string[] = [];
   const total = {flights: 0, before: 0, firstFix: 0, now: 0};
@@ -377,16 +385,267 @@ test('drifting: near a ship that circles about 12 km from the post, the Skiff tu
   expect(total.firstFix / total.flights).toBeGreaterThan(1.5);
 });
 
+/** A ship on a circle of `radiusKm`, its centre `offKm` east of the post, at `speed` px/s: puts it where it is after `sec` seconds. */
+const looping = (radiusKm: number, offKm: number, speed: number, way: 1 | -1, phase: number) => (ship: Ship, sec: number) => {
+  const at = phase + ((way * speed) / (radiusKm * PIXELS_PER_KM)) * sec;
+  // meet moves the ship by its velocity after this, to the end of the frame.
+  ship.vx = -Math.sin(at) * speed * way;
+  ship.vy = Math.cos(at) * speed * way;
+  ship.x = SKIFF.postX + (offKm + Math.cos(at) * radiusKm) * PIXELS_PER_KM - ship.vx * DT;
+  ship.y = SKIFF.postY + Math.sin(at) * radiusKm * PIXELS_PER_KM - ship.vy * DT;
+};
+const onPatrol = (): Skiff => ({x: SKIFF.postX + SKIFF.patrolRadiusKm * PIXELS_PER_KM, y: SKIFF.postY, heading: Math.PI / 2, patrolAngle: 0});
+
+// The independent review's finding: the second fix (5e89578) circled a ship of any speed, so it left its post for one that
+// flew round near it and came past again faster than the Skiff could back off. Near a ship it cannot keep off it steers as on main.
+test('fast ships: one that loops near the post is drawn into no more fights than without the way round it', () => {
+  const rules = {main: before, firstFix, now: skiffKeepMoving};
+  const total: Record<string, Record<keyof typeof rules, {withAShot: number; shots: number}>> = {};
+  const wrong: string[] = [];
+  let flights = 0;
+  for (const speed of [90, 97, 114, 132, 152]) for (const [radiusKm, offKm] of [[11.6, 0], [12, 1], [12, 2], [12.5, 1], [12.5, 2], [13, 2], [13.5, 2]]) for (const way of [1, -1] as const) for (const phase of angles(8)) {
+    flights++;
+    const flight = (rule: Rule) => {
+      const fly = looping(radiusKm, offKm, speed, way, phase);
+      return meet(onPatrol(), {x: 0, y: 0, vx: 0, vy: 0}, 120, PLAIN_KM, rule, (ship, _skiff, sec) => fly(ship, sec));
+    };
+    const flown = {main: flight(before), firstFix: flight(firstFix), now: flight(skiffKeepMoving)};
+    const sums = (total[speed] ??= {main: {withAShot: 0, shots: 0}, firstFix: {withAShot: 0, shots: 0}, now: {withAShot: 0, shots: 0}});
+    for (const key of ['main', 'firstFix', 'now'] as const) {
+      sums[key].shots += flown[key].shots;
+      if (flown[key].shots) sums[key].withAShot++;
+    }
+    if (speed >= OUTPACED && flown.now.shots > Math.min(flown.main.shots, flown.firstFix.shots)) wrong.push(`${speed} px/s, loop ${radiusKm} km, centre ${offKm} km off, way ${way}, phase ${phase.toFixed(2)}: ${flown.main.shots} shots on main, ${flown.firstFix.shots} without the way round, ${flown.now.shots} now`);
+  }
+  console.log('looping ships, 112 flights of 120 s a speed', JSON.stringify(total));
+  expect(flights).toBe(5 * 112);
+  expect(wrong).toEqual([]);
+  for (const speed of [97, 114, 132, 152]) {
+    // Some of these loops lead to a fight anyway, so the measure sees one.
+    expect(total[speed].main.withAShot, `flights with a shot at ${speed} px/s on main`).toBeGreaterThan(20);
+    expect(total[speed].now, `at ${speed} px/s`).toEqual(total[speed].main);
+  }
+});
+
+test('fast ships: near one that circles, the Skiff does not turn left and right more than on main', () => {
+  const most = {main: 0, firstFix: 0, now: 0};
+  const wrong: string[] = [];
+  let flights = 0;
+  for (const speed of [97, 110, 132, 152]) for (const postKm of [10.5, 11.3, 11.75]) for (const at of angles(4)) for (const course of angles(4)) {
+    flights++;
+    const flight = (rule: Rule) => {
+      const ship = {x: SKIFF.postX + Math.cos(at) * postKm * PIXELS_PER_KM, y: SKIFF.postY + Math.sin(at) * postKm * PIXELS_PER_KM, vx: 0, vy: 0};
+      const skiff = {x: SKIFF.postX + Math.cos(at + 2) * SKIFF.patrolRadiusKm * PIXELS_PER_KM, y: SKIFF.postY + Math.sin(at + 2) * SKIFF.patrolRadiusKm * PIXELS_PER_KM, heading: at + 3.5, patrolAngle: at + 2};
+      return meet(skiff, ship, 90, SHADE_KM, rule, (s, _skiff, sec) => {
+        s.vx = Math.cos(course + 0.2 * sec) * speed;
+        s.vy = Math.sin(course + 0.2 * sec) * speed;
+      });
+    };
+    const flown = {main: flight(before), firstFix: flight(firstFix), now: flight(skiffKeepMoving)};
+    for (const key of ['main', 'firstFix', 'now'] as const) most[key] = Math.max(most[key], flown[key].reversals);
+    // Rule 3 adds a turn or two when it ends a stop.
+    if (flown.now.reversals > flown.main.reversals + 2) wrong.push(`${speed} px/s, ${postKm} km at ${at.toFixed(2)}, course ${course.toFixed(2)}: ${flown.main.reversals} -> ${flown.now.reversals} reversals`);
+  }
+  console.log(`circling fast ships, ${flights} flights of 90 s, most reversals`, JSON.stringify(most));
+  expect(flights).toBe(192);
+  expect(most.firstFix, 'the first fix turned it left and right').toBeGreaterThan(30);
+  expect(wrong).toEqual([]);
+});
+
+// A ship faster than the Skiff slows down each time it turns, from 96.8 to about 84 px/s in the flights below. If the way round came back each
+// time it did, the Skiff would be drawn into fights again, kept from getting home, or turned left and right by turns.
+test('fast ships: one that slows down as it turns is still steered by as on main', () => {
+  type Rules = 'main' | 'firstFix' | 'now';
+  const rules: [Rules, Rule][] = [['main', before], ['firstFix', firstFix], ['now', skiffKeepMoving]];
+  const patrolling = (at: number): Skiff => ({x: SKIFF.postX + Math.cos(at) * SKIFF.patrolRadiusKm * PIXELS_PER_KM, y: SKIFF.postY + Math.sin(at) * SKIFF.patrolRadiusKm * PIXELS_PER_KM, heading: at + Math.PI / 2, patrolAngle: at});
+
+  // Flown as the game flies it (App.tsx: thrust, drag, 3.2 rad/s of turn), thrust held, its course round the post put right only once it is 0.7 rad off.
+  const fights = {main: 0, firstFix: 0, now: 0};
+  let more = 0;
+  let slowest = Infinity;
+  for (const radiusKm of [11, 12, 13]) for (const offKm of [0, 1, 2]) for (const way of [1, -1]) for (const phase of angles(6)) {
+    const shots = rules.map(([key, rule]) => {
+      const centre = {x: SKIFF.postX + offKm * PIXELS_PER_KM, y: SKIFF.postY};
+      const ship = {x: centre.x + Math.cos(phase) * radiusKm * PIXELS_PER_KM, y: centre.y + Math.sin(phase) * radiusKm * PIXELS_PER_KM, vx: 0, vy: 0};
+      let [heading, turning, nextLook] = [phase + (way * Math.PI) / 2, 0, 0];
+      [ship.vx, ship.vy] = [Math.cos(heading) * OUTPACED, Math.sin(heading) * OUTPACED];
+      const flown = meet(patrolling(phase + 1), ship, 120, PLAIN_KM, rule, (s, _skiff, sec) => {
+        const at = Math.atan2(s.y - centre.y, s.x - centre.x);
+        const want = at + way * (Math.PI / 2 + Math.max(-0.5, Math.min(0.5, (kmApart(s, centre) - radiusKm) * 0.5)));
+        const off = Math.atan2(Math.sin(want - heading), Math.cos(want - heading));
+        // The pilot looks every 0.2 s, and stops turning once it is about right.
+        if (sec >= nextLook) [nextLook, turning] = [nextLook + 0.2, Math.abs(off) > (turning ? 0.1 : 0.7) ? Math.sign(off) : 0];
+        heading += turning * 3.2 * DT;
+        // Thrust, then drag: 0.96 a frame holds OUTPACED at a thrust of OUTPACED / 0.4.
+        s.vx = (s.vx + (Math.cos(heading) * OUTPACED * DT) / 0.4) * 0.96;
+        s.vy = (s.vy + (Math.sin(heading) * OUTPACED * DT) / 0.4) * 0.96;
+        slowest = Math.min(slowest, Math.hypot(s.vx, s.vy));
+      });
+      if (flown.shots) fights[key]++;
+      return flown.shots;
+    });
+    if (shots[2] && !shots[0]) more++;
+  }
+  console.log(`steered by hand at Navigation I, down to ${slowest.toFixed(0)} px/s, 108 flights of 120 s: with a shot`, JSON.stringify(fights), `now but not on main ${more}`);
+  expect(slowest, 'it slows down below the speed of the Skiff').toBeLessThan(TOP);
+  expect(fights.main).toBeGreaterThan(20);
+  expect(more, 'fights that main does not have').toBeLessThanOrEqual(1);
+
+  // Turning to and fro past the post, 14 to 26 km off, with the Skiff behind it: it gets home, from every start.
+  const late: string[] = [];
+  for (const [peak, period] of [[100, 12], [110, 16], [130, 10]]) for (const postKm of [14, 18, 22, 26]) for (const behind of [-0.6, -0.2, 0.2, 0.6]) for (const phase of angles(4)) {
+    const ship = {x: SKIFF.postX + postKm * PIXELS_PER_KM, y: SKIFF.postY, vx: 0, vy: 0};
+    const skiff = {x: ship.x + Math.cos(behind) * 14 * PIXELS_PER_KM, y: ship.y + Math.sin(behind) * 14 * PIXELS_PER_KM, heading: phase + 1, patrolAngle: phase};
+    let homeSec = 0;
+    meet(skiff, ship, 400, SHADE_KM, skiffKeepMoving, (s, k, sec) => {
+      s.vy = homeSec ? 0 : peak * Math.sin((2 * Math.PI * sec) / period + phase);
+      if (!homeSec && Math.hypot(k.x - SKIFF.postX, k.y - SKIFF.postY) <= ZONE_PX) homeSec = sec;
+    });
+    if (!homeSec) late.push(`${peak} px/s every ${period} s, ${postKm} km from the post, ${behind} behind, phase ${phase.toFixed(2)}`);
+  }
+  expect(late, 'not home in 400 s').toEqual([]);
+
+  // Flying in at 97 px/s and parking: the way round comes back slowly, but not so slowly that the Skiff hangs still meanwhile.
+  const arrived = {main: 0, now: 0};
+  for (const postKm of [2, 6, 10.5, 11.3]) for (const from of angles(4)) for (const at of angles(8)) for (const [key, rule] of [['main', before], ['now', skiffKeepMoving]] as const) {
+    const ship = {x: SKIFF.postX + Math.cos(from) * 30 * PIXELS_PER_KM, y: SKIFF.postY + Math.sin(from) * 30 * PIXELS_PER_KM, vx: 0, vy: 0};
+    const parksAt = ((30 - postKm) * PIXELS_PER_KM) / 97;
+    const flown = meet(patrolling(at), ship, 120, SHADE_KM, rule, (s, _skiff, sec) => {
+      [s.vx, s.vy] = sec < parksAt ? [-Math.cos(from) * 97, -Math.sin(from) * 97] : [0, 0];
+    });
+    arrived[key] = Math.max(arrived[key], flown.longestStillSec);
+  }
+  console.log('flies in at 97 px/s and parks, 128 flights of 120 s: longest still, s', JSON.stringify(arrived));
+  expect(arrived.main).toBeGreaterThan(HANG_SEC);
+  expect(arrived.now).toBeLessThan(8);
+
+  // Slowed to 80 px/s for 0.2 s each second, on a circle near the post.
+  const reversals = {main: 0, firstFix: 0, now: 0};
+  for (const radiusKm of [10, 11, 12, 13]) for (const offKm of [0, 1, 2]) for (const phase of angles(4)) for (const [key, rule] of rules) {
+    let at = phase;
+    const ship = {x: SKIFF.postX + (offKm + Math.cos(at) * radiusKm) * PIXELS_PER_KM, y: SKIFF.postY + Math.sin(at) * radiusKm * PIXELS_PER_KM, vx: 0, vy: 0};
+    reversals[key] += meet(patrolling(phase + 1), ship, 150, SHADE_KM, rule, (s, _skiff, sec) => {
+      const speed = sec % 1 < 0.2 ? 80 : OUTPACED;
+      at += (speed / (radiusKm * PIXELS_PER_KM)) * DT;
+      s.vx = (SKIFF.postX + (offKm + Math.cos(at) * radiusKm) * PIXELS_PER_KM - s.x) / DT;
+      s.vy = (SKIFF.postY + Math.sin(at) * radiusKm * PIXELS_PER_KM - s.y) / DT;
+    }).reversals;
+  }
+  console.log('slowed for 0.2 s each second, 48 flights of 150 s: reversals', JSON.stringify(reversals));
+  expect(reversals.now).toBeLessThan(1.15 * reversals.main);
+});
+
+// The other finding: within its patrol zone the Skiff hung still while the ship went round the post about as fast as its own patrol does.
+test('still at home: with a ship looping round its post the Skiff flies on after 12 s', () => {
+  for (const [radiusKm, offKm, speed, phase, hungSec] of [[13, 1, 88, 0, 27], [13.2, 0, 151.8, Math.PI / 2, 43]]) {
+    const flight = (rule: Rule) => {
+      const fly = looping(radiusKm, offKm, speed, 1, phase);
+      return meet(onPatrol(), {x: 0, y: 0, vx: 0, vy: 0}, 180, SHADE_KM, rule, (ship, _skiff, sec) => fly(ship, sec));
+    };
+    const [was, now] = [flight(before), flight(skiffKeepMoving)];
+    console.log(`Shade at ${speed} px/s on ${radiusKm} km round a point ${offKm} km from the post: still ${was.longestStillSec.toFixed(1)} -> ${now.longestStillSec.toFixed(1)} s, reversals in 180 s ${was.reversals} -> ${now.reversals}, nearest ${was.nearestKm.toFixed(2)} -> ${now.nearestKm.toFixed(2)} km`);
+    expect(was.longestStillSec, 'before').toBeGreaterThan(hungSec);
+    expect(now.longestStillSec).toBeLessThan(12.1);
+    expect(now.nearestKm).toBeGreaterThan(SKIFF.fireRangeKm);
+  }
+
+  // Held in one place, where the course stays at 0: it waits 12 s, then flies on at its pace on one side, whichever way it then faces, until the course is at the pace again or it is out of the zone.
+  const ship = {x: SKIFF.postX + 13.2 * PIXELS_PER_KM, y: SKIFF.postY, vx: 0, vy: 0};
+  const [slow, less, pace] = [{heading: 1, speedShare: 0.01}, {heading: 1, speedShare: PACE - 0.01}, {heading: 1, speedShare: PACE}];
+  for (const side of [1, -1]) {
+    const facing = Math.PI + (side * Math.PI) / 2;
+    const waits = () => {
+      const skiff: Skiff = {x: SKIFF.postX, y: SKIFF.postY, heading: facing, patrolAngle: 0};
+      let sec = 0;
+      while (skiffKeepMoving(skiff, ship, slow) === slow && sec < 60) sec += DT;
+      expect(sec, 'it waits').toBeGreaterThan(11.9);
+      expect(sec, 'it waits').toBeLessThan(12.1);
+      return skiff;
+    };
+    const skiff = waits();
+    skiff.heading = facing + Math.PI;
+    for (const course of [slow, less]) {
+      const flown = skiffKeepMoving(skiff, ship, course);
+      expect(flown.speedShare).toBe(PACE);
+      expect(Math.sign(Math.sin(flown.heading - Math.PI)), 'on the side it chose').toBe(side);
+    }
+    expect(skiffKeepMoving(skiff, ship, pace), 'back at its pace').toBe(pace);
+    expect(skiffKeepMoving(skiff, ship, slow), 'and then it waits again').toBe(slow);
+
+    const gone = waits();
+    skiffKeepMoving(gone, null, slow);
+    expect(skiffKeepMoving(gone, ship, slow), 'the ship was gone').toBe(slow);
+
+    // Out of its patrol zone and back in, less than 10 px away: it waits again.
+    const left = waits();
+    left.x = SKIFF.postX + ZONE_PX - 1;
+    for (let sec = 0; sec < 12.1; sec += DT) skiffKeepMoving(left, ship, slow);
+    expect(skiffKeepMoving(left, ship, slow), 'flying on').not.toBe(slow);
+    left.x += 2;
+    skiffKeepMoving(left, ship, slow);
+    left.x -= 2;
+    expect(skiffKeepMoving(left, ship, slow), 'back from outside its zone').toBe(slow);
+
+    const moved = waits();
+    moved.x += 11;
+    expect(skiffKeepMoving(moved, ship, slow), 'a fight moved it').toBe(slow);
+
+    // Any moment not still starts the 12 s again.
+    const stirred: Skiff = {x: SKIFF.postX, y: SKIFF.postY, heading: facing, patrolAngle: 0};
+    for (let sec = 0; sec < 30; sec += DT) {
+      const course = Math.round(sec / DT) % 600 === 599 ? less : slow;
+      expect(skiffKeepMoving(stirred, ship, course), 'stirred every 10 s').toBe(course);
+    }
+  }
+});
+
+// The way round comes in little by little. The second fix (5e89578) had it at once when the ship came within 11.75 km of the post.
+test('line: the course does not jump when the ship comes within 11.75 km of the post, or when it flies faster than the Skiff', () => {
+  /** The largest change of the Skiff's velocity, and of its speed, in px/s, between `steps` places next to each other. */
+  const jump = (rule: Rule, ships: (Ship & {fromPostKm: number})[]) => {
+    let [velocity, speed] = [0, 0];
+    for (const km of [9, 11, 12, 12.5, 13, 13.2, 13.4, 13.6, 13.8]) for (const from of angles(72)) for (const heading of angles(8)) {
+      let last: {x: number; y: number; speed: number; atHome: boolean} | null = null;
+      for (const ship of ships) {
+        const skiff = {x: ship.x + Math.cos(from) * km * PIXELS_PER_KM, y: ship.y + Math.sin(from) * km * PIXELS_PER_KM, heading: heading + 0.001, patrolAngle: 0};
+        const flown = rule(skiff, ship, skiffCourse(skiff, ship, TOP));
+        const now = {x: Math.cos(flown.heading) * flown.speedShare * TOP, y: Math.sin(flown.heading) * flown.speedShare * TOP, speed: flown.speedShare * TOP, atHome: Math.hypot(skiff.x - SKIFF.postX, skiff.y - SKIFF.postY) <= ZONE_PX};
+        // The edge of the patrol zone is a line of its own, on main too.
+        if (last && last.atHome === now.atHome) [velocity, speed] = [Math.max(velocity, Math.hypot(now.x - last.x, now.y - last.y)), Math.max(speed, Math.abs(now.speed - last.speed))];
+        last = now;
+      }
+    }
+    return {velocity, speed};
+  };
+  const at = (fromPostKm: number, speed: number) => ({x: SKIFF.postX + fromPostKm * PIXELS_PER_KM, y: SKIFF.postY, vx: 0, vy: speed, fromPostKm});
+  for (const speed of [0, 20, 60]) {
+    // A metre either side of the line, and then every 10 m over all of the way in.
+    const [line, wayIn] = [jump(skiffKeepMoving, [at(11.751, speed), at(11.749, speed)]), jump(skiffKeepMoving, Array.from({length: 31}, (_, i) => at(11.8 - i / 100, speed)))];
+    console.log(`ship at ${speed} px/s: at 11.75 km from the post the Skiff's velocity changes by at most ${line.velocity.toFixed(2)} px/s, and its speed by at most ${wayIn.speed.toFixed(1)} px/s in 10 m on the way in`);
+    expect(line.velocity).toBeLessThan(2);
+    expect(wayIn.speed).toBeLessThan(12);
+  }
+  for (const postKm of [2, 8, 11.3]) for (const speed of [TOP, OUTPACED]) {
+    // Without the way round, the course itself changes a little here.
+    const [own, first, now] = [before, firstFix, skiffKeepMoving].map((rule) => jump(rule, [at(postKm, speed - 0.01), at(postKm, speed + 0.01)]).velocity);
+    expect(now, `at ${speed.toFixed(1)} px/s, ${postKm} km from the post`).toBeLessThan(Math.max(own, first) + 2);
+  }
+});
+
 test('edge: near a ship too near the post for it to stay home the course never jumps, from 12 to 15 km off, on any side', () => {
-  /** The largest change of heading, in degrees, for a step of 0.01 km toward or away from the ship. */
+  /** The largest change of heading, in degrees, for a step of 0.01 km toward or away from the ship, once the way round has come in (2 s). */
   const largest = (rule: Rule) => {
     let most = 0;
     for (const postKm of [0.5, 2, 6, 10.5, ...SWUNG.map(([km]) => km), 11.74]) for (const from of angles(120)) for (const heading of angles(8)) {
       const ship = {x: SKIFF.postX + postKm * PIXELS_PER_KM, y: SKIFF.postY, vx: 0, vy: 0};
       let last: number | null = null;
+      // Facing the same way all along (off the exact line to the ship, where the side is a coin toss).
+      const skiff = {x: 0, y: 0, heading: heading + 0.001, patrolAngle: 0};
+      const put = (km: number) => [skiff.x, skiff.y] = [ship.x + Math.cos(from) * km * PIXELS_PER_KM, ship.y + Math.sin(from) * km * PIXELS_PER_KM];
+      put(12);
+      for (let sec = 0; sec < 2; sec += DT) rule(skiff, ship, skiffCourse(skiff, ship, TOP));
       for (let step = 1200; step <= 1500; step++) {
-        // A fresh Skiff each time, facing the same way (off the exact line to the ship, where the side is a coin toss).
-        const skiff = {x: ship.x + Math.cos(from) * (step / 100) * PIXELS_PER_KM, y: ship.y + Math.sin(from) * (step / 100) * PIXELS_PER_KM, heading: heading + 0.001, patrolAngle: 0};
+        put(step / 100);
         const flown = rule(skiff, ship, skiffCourse(skiff, ship, TOP)).heading;
         if (last !== null) most = Math.max(most, Math.abs(Math.atan2(Math.sin(flown - last), Math.cos(flown - last))));
         last = flown;
@@ -398,12 +657,13 @@ test('edge: near a ship too near the post for it to stay home the course never j
   expect(largest(skiffKeepMoving)).toBeLessThan(15);
 });
 
-test('side: it keeps the side it chose while the ship is in the way, and chooses anew at home, after a gap, or with the ship gone', () => {
-  const shipAt = (postKm: number): Ship => ({x: SKIFF.postX + postKm * PIXELS_PER_KM, y: SKIFF.postY, vx: 0, vy: 0});
-  /** Which way round the ship the Skiff is told to fly: 1 or -1. */
-  const way = (skiff: Skiff, postKm: number) => {
-    const ship = shipAt(postKm);
-    const {heading} = skiffKeepMoving(skiff, ship, skiffCourse(skiff, ship, TOP));
+test('side: it keeps the side it chose while the ship is in the way, and chooses anew at home, after a gap, or with the ship gone or faster than it', () => {
+  const shipAt = (postKm: number, speed: number): Ship => ({x: SKIFF.postX + postKm * PIXELS_PER_KM, y: SKIFF.postY, vx: speed, vy: 0});
+  /** Which way round the ship the Skiff is told to fly, once it has been asked for the 2 s in which the way round comes in: 1 or -1. */
+  const way = (skiff: Skiff, postKm: number, speed = 0) => {
+    const ship = shipAt(postKm, speed);
+    let heading = 0;
+    for (let sec = 0; sec < 2; sec += DT) heading = skiffKeepMoving(skiff, ship, skiffCourse(skiff, ship, TOP)).heading;
     return Math.sign(Math.sin(heading - Math.atan2(skiff.y - ship.y, skiff.x - ship.x)));
   };
   let cases = 0;
@@ -431,6 +691,12 @@ test('side: it keeps the side it chose while the ship is in the way, and chooses
     way(left, 14.01);
     expect(way(left, postKm), 'anew after the ship was 14 km from the post').toBe(-side);
 
+    const outpaced = chosen();
+    way(outpaced, postKm, OUTPACED);
+    // The way round comes back over 20 s once the ship is slow again.
+    for (let sec = 0; sec < 20; sec += 2) way(outpaced, postKm);
+    expect(way(outpaced, postKm), 'anew after the ship was faster than it').toBe(-side);
+
     // With the ship just far enough from the post it goes on, unless it is home: then it stays.
     const passing = chosen();
     const isHome = Math.abs(passing.x - SKIFF.postX) <= ZONE_PX;
@@ -446,15 +712,48 @@ test('property: skiffKeepMoving gives the course back, the patrol pace on the si
   const between = (min: number, max: number) => fc.double({min, max, noNaN: true});
   // Half of the positions are drawn from near the post, and half of the speeds from below the pace, so that both sides of each limit come up.
   const offset = fc.oneof(fc.record({x: between(-150, 150), y: between(-150, 150)}), fc.record({x: between(-2000, 2000), y: between(-2000, 2000)}));
-  const velocity = {vx: between(-TOP, TOP), vy: between(-TOP, TOP)};
-  const anywhere = fc.record({at: offset, other: fc.option(fc.record({at: offset, ...velocity}))});
+  // Ships up to 152 px/s, the fastest there is (Navigation V and a thruster), a third of them no faster than the Skiff and a third 88 to 97 px/s.
+  const velocity = fc.tuple(fc.oneof(fc.integer({min: 0, max: 8800}), fc.integer({min: 8700, max: 9800}), fc.integer({min: 0, max: 15200})), fc.integer({min: 0, max: 999})).map(([v, a]) => ({vx: (Math.cos((a * Math.PI) / 500) * v) / 100, vy: (Math.sin((a * Math.PI) / 500) * v) / 100}));
+  const anywhere = fc.record({at: offset, other: fc.option(fc.record({at: offset, velocity}).map(({at, velocity: v}) => ({at, ...v})))});
   // And as many with the Skiff 11.5 to 14.5 km from the ship, where it circles: half with the ship up to 13 km from the post, half with it where the first fix swung.
   const turn = between(-10, 10);
   // Drawn in whole metres and thousandths of a turn: fc.double puts most of its draws at the ends of its range.
   const polar = (min: number, max: number) => fc.tuple(fc.integer({min: min * 1000, max: max * 1000}), fc.integer({min: 0, max: 999})).map(([m, a]) => ({x: Math.cos((a * Math.PI) / 500) * (m / 1000) * PIXELS_PER_KM, y: Math.sin((a * Math.PI) / 500) * (m / 1000) * PIXELS_PER_KM}));
-  const circlingPlace = fc.record({ship: fc.oneof(polar(0, 13), polar(10.8, HOME_KM)), away: polar(11.5, 14.5), ...velocity}).map(({ship, away, vx, vy}) => ({at: {x: ship.x + away.x, y: ship.y + away.y}, other: {at: {x: -away.x, y: -away.y}, vx, vy}}));
+  const circlingPlace = fc.record({ship: fc.oneof(polar(0, 13), polar(10.8, HOME_KM)), away: polar(11.5, 14.5), velocity}).map(({ship, away, velocity: {vx, vy}}) => ({at: {x: ship.x + away.x, y: ship.y + away.y}, other: {at: {x: -away.x, y: -away.y}, vx, vy}}));
   const share = fc.oneof(between(0, PACE), between(0, 1));
-  const seen = {pace: 0, circling: 0, circlingAtHome: 0, fading: 0, fromSwing: 0};
+  const seen = {pace: 0, circling: 0, circlingAtHome: 0, fading: 0, fromSwing: 0, outpaced: 0, away: 0};
+  const vector = (c: SkiffCourse) => ({x: Math.cos(c.heading) * c.speedShare, y: Math.sin(c.heading) * c.speedShare});
+  /** What must hold wherever the Skiff and the ship are, said without the rule's own formula. */
+  const checkRules = (place: Skiff, ship: Ship, course: SkiffCourse, flown: SkiffCourse, is: {atHome: boolean; km: number; shipFromPostKm: number; speed: number; circling: boolean}) => {
+    // A ship faster than it: exactly the course, as on main. One it need not circle: exactly as with the first fix, which had no such rule.
+    if (is.speed >= OUTPACED) {
+      expect(flown, 'a ship it cannot keep off').toBe(course);
+      if (!is.atHome && is.shipFromPostKm < HOME_KM && is.km < SKIFF.fireRangeKm + 2) seen.outpaced++;
+    } else if (!is.circling && is.speed <= TOP) {
+      const [now, was] = [vector(flown), vector(firstFix({...place}, ship, course))];
+      expect(Math.hypot(now.x - was.x, now.y - was.y), 'as with the first fix').toBeLessThan(1e-9);
+    }
+    // Away from home it is never slower than its pace, near a ship no faster than it.
+    if (!is.atHome && is.speed <= TOP) expect(flown.speedShare, 'its pace, away from home').toBeGreaterThanOrEqual(PACE - 1e-9);
+    // It never flies faster than its top speed, or than the course it was given, whichever is more.
+    expect(flown.speedShare, 'no faster than its top speed').toBeLessThanOrEqual(Math.max(1, course.speedShare) + 1e-9);
+    // Away from home it nears or leaves the ship no faster than the course did, or than its pace.
+    const away = Math.atan2(place.y - ship.y, place.x - ship.x);
+    const [out, courseOut] = [flown.speedShare * Math.cos(flown.heading - away), course.speedShare * Math.cos(course.heading - away)];
+    if (!is.atHome) expect(Math.abs(out), 'nears or leaves the ship').toBeLessThanOrEqual(Math.max(PACE, Math.abs(courseOut)) + 1e-9);
+    // Home, with a slow ship within its fire range and too near to stay there, it flies straight away from it.
+    if (is.atHome && is.circling && is.km < SKIFF.fireRangeKm && is.speed <= TOP && is.shipFromPostKm < HOME_KM - FADE_KM) {
+      seen.away++;
+      expect(Math.cos(flown.heading - away), 'straight away from the ship').toBeGreaterThan(1 - 1e-9);
+    }
+    // Seen in a mirror (north for south), it flies the mirrored way. On the line to the ship itself either side will do, and on top of the ship there is no line.
+    if (is.km > 0.02 && Math.abs(Math.sin(place.heading - away)) > 1e-6) {
+      const flip = <T extends {y: number}>(a: T) => ({...a, y: 2 * SKIFF.postY - a.y});
+      const mirrored = vector(skiffKeepMoving({...flip(place), heading: -place.heading, patrolAngle: -place.patrolAngle}, {...flip(ship), vy: -ship.vy}, {...course, heading: -course.heading}));
+      const straight = vector(flown);
+      expect(Math.hypot(mirrored.x - straight.x, mirrored.y + straight.y), 'the same in a mirror').toBeLessThan(1e-6);
+    }
+  };
   fc.assert(
     fc.property(fc.oneof(anywhere, circlingPlace), turn, turn, turn, share, ({at, other}, heading, patrolAngle, courseHeading, speedShare) => {
       const place = {x: SKIFF.postX + at.x, y: SKIFF.postY + at.y, heading, patrolAngle};
@@ -465,8 +764,11 @@ test('property: skiffKeepMoving gives the course back, the patrol pace on the si
         const flown = skiffKeepMoving(skiff, ship, course);
         const atHome = Math.hypot(skiff.x - SKIFF.postX, skiff.y - SKIFF.postY) <= ZONE_PX;
         const km = ship ? kmApart(skiff, ship) : Infinity;
-        const circling = Boolean(ship) && km < SKIFF.fireRangeKm + 2 && kmApart(ship!, {x: SKIFF.postX, y: SKIFF.postY}) < HOME_KM;
-        if (!ship || (!circling && (course.speedShare >= PACE || atHome))) {
+        const shipFromPostKm = ship ? kmApart(ship, {x: SKIFF.postX, y: SKIFF.postY}) : Infinity;
+        const speed = ship ? Math.hypot(ship.vx, ship.vy) : 0;
+        const circling = Boolean(ship) && km < SKIFF.fireRangeKm + 2 && shipFromPostKm < HOME_KM && speed < OUTPACED;
+        if (ship) checkRules(place, ship, course, flown, {atHome, km, shipFromPostKm, speed, circling});
+        if (!ship || speed >= OUTPACED || (!circling && (course.speedShare >= PACE || atHome))) {
           expect(flown).toBe(course);
           continue;
         }
@@ -476,6 +778,13 @@ test('property: skiffKeepMoving gives the course back, the patrol pace on the si
         const side = Math.sin(heading - away) >= 0 ? 1 : -1;
         const [out, round] = [flown.speedShare * Math.cos(flown.heading - away), flown.speedShare * Math.sin(flown.heading - away)];
         const [courseOut, courseRound] = [course.speedShare * Math.cos(course.heading - away), course.speedShare * Math.sin(course.heading - away)];
+        // How much the rules count for a ship at this speed: in full up to the Skiff's own.
+        const slowEnough = Math.max(0, Math.min(1, (OUTPACED - speed) / (OUTPACED - TOP))) ** 3;
+        if (!circling && speed > TOP) {
+          expect(out).toBeCloseTo(courseOut, 9);
+          expect(round).toBeCloseTo(courseRound + (side * Math.sqrt(Math.max(0, PACE ** 2 - courseOut ** 2)) - courseRound) * slowEnough, 6);
+          continue;
+        }
         if (!circling) {
           seen.pace++;
           expect(flown.speedShare).toBe(PACE);
@@ -483,32 +792,32 @@ test('property: skiffKeepMoving gives the course back, the patrol pace on the si
           expect(side * Math.sin(flown.heading - away)).toBeGreaterThan(-1e-6);
           continue;
         }
-        expect(flown.speedShare).toBeGreaterThanOrEqual(PACE);
-        if (kmApart(ship, {x: SKIFF.postX, y: SKIFF.postY}) > 10.8) seen.fromSwing++;
+        if (shipFromPostKm > 10.8) seen.fromSwing++;
         // Toward or away from the ship as the course has it, or, within the patrol zone, as the way back to the post would; and round it, on that side, at the pace or faster.
         const paceRound = (toward: number) => Math.sqrt(Math.max(0, PACE ** 2 - toward ** 2));
         const push = Math.min(1, (SKIFF.fireRangeKm + 2 - km) / 2);
         const homeward = Math.atan2(SKIFF.postY - skiff.y, SKIFF.postX - skiff.x) - away;
         const wantOut = atHome ? 0.7 * (1 - push) * Math.cos(homeward) + push : courseOut;
         const wantRound = side * Math.max(Math.abs(atHome ? 0.7 * (1 - push) * Math.sin(homeward) : courseRound), paceRound(wantOut));
-        if (km < SKIFF.fireRangeKm + 1.6 - 1e-6) {
+        const part = Math.min(1, (SKIFF.fireRangeKm + 2 - km) / 0.4) * Math.min(1, (HOME_KM - shipFromPostKm) / FADE_KM);
+        if (part === 1 && speed <= TOP) {
           seen.circling++;
           if (atHome) seen.circlingAtHome++;
+          expect(flown.speedShare).toBeGreaterThanOrEqual(PACE);
           expect(out).toBeCloseTo(wantOut, 9);
           expect(round).toBeCloseTo(wantRound, 9);
           continue;
         }
-        // From 14 to 13.6 km it fades in, over what the course would be without it: the course, or the pace on that side.
+        // Elsewhere it counts in part (from 14 to 13.6 km from the ship, with the ship 11.75 to 11.6 km from the post, or faster than the Skiff), over what the course would be without it: the course, or the pace on that side.
         seen.fading++;
-        const part = Math.min(1, (SKIFF.fireRangeKm + 2 - km) / 0.4);
         const plainRound = !atHome && course.speedShare < PACE ? side * paceRound(courseOut) : courseRound;
         const [mixOut, mixRound] = [courseOut + (wantOut - courseOut) * part, plainRound + (wantRound - plainRound) * part];
-        const scale = Math.max(1, PACE / Math.hypot(mixOut, mixRound));
-        expect(out).toBeCloseTo(mixOut * scale, 6);
-        expect(round).toBeCloseTo(mixRound * scale, 6);
+        const scale = Math.max(1, (atHome ? PACE * part : PACE) / Math.hypot(mixOut, mixRound));
+        expect(out).toBeCloseTo(courseOut + (mixOut * scale - courseOut) * slowEnough, 6);
+        expect(round).toBeCloseTo(courseRound + (mixRound * scale - courseRound) * slowEnough, 6);
       }
     }),
-    {numRuns: 2000},
+    {numRuns: 3000},
   );
   console.log('property cases', JSON.stringify(seen));
   expect(seen.pace).toBeGreaterThan(200);
@@ -517,22 +826,25 @@ test('property: skiffKeepMoving gives the course back, the patrol pace on the si
   expect(seen.fading).toBeGreaterThan(100);
   // Where the first fix swung: the ship 10.8 to 11.75 km from the post.
   expect(seen.fromSwing).toBeGreaterThan(200);
+  // The rules that need a place of their own: a ship too fast to circle, and one within 12 km of the Skiff at home.
+  expect(seen.outpaced).toBeGreaterThan(200);
+  expect(seen.away).toBeGreaterThan(20);
 });
 
 test('course: it is left alone with no ship to keep off, at the patrol pace or faster, and within the patrol', () => {
-  const ship = {x: SKIFF.postX + 13.2 * PIXELS_PER_KM, y: SKIFF.postY};
-  const far = {x: SKIFF.postX - 10 * PIXELS_PER_KM, y: SKIFF.postY, heading: 1};
+  const ship = {x: SKIFF.postX + 13.2 * PIXELS_PER_KM, y: SKIFF.postY, vx: 0, vy: 0};
+  const far = {x: SKIFF.postX - 10 * PIXELS_PER_KM, y: SKIFF.postY, heading: 1, patrolAngle: 0};
   const slow = {heading: 0.3, speedShare: 0.1};
   expect(skiffKeepMoving(far, null, slow)).toBe(slow);
   const atPace = {heading: 0.3, speedShare: 0.4};
   expect(skiffKeepMoving(far, ship, atPace)).toBe(atPace);
-  expect(skiffKeepMoving({x: SKIFF.postX + 60, y: SKIFF.postY, heading: 1}, ship, slow)).toBe(slow);
+  expect(skiffKeepMoving({x: SKIFF.postX + 60, y: SKIFF.postY, heading: 1, patrolAngle: 0}, ship, slow)).toBe(slow);
   expect(skiffKeepMoving(far, ship, slow).speedShare).toBe(0.4);
 });
 
 test('wiring: App.tsx flies the course skiffKeepMoving gives, for the same ship', () => {
   const app = readFileSync('App.tsx', 'utf8').replace(/\s+/g, ' ');
-  expect(app).toContain('const flown = skiffKeepMoving(raider, keepsOff ? p : null, course); const cruise = raiderMaxSpeed * flown.speedShare; if (cruise > 0.01) steerHeading(raider, flown.heading, dt, SKIFF.turnRadS);');
+  expect(app).toContain('const flown = skiffKeepMoving(raider, keepsOff ? p : null, course, raiderMaxSpeed, dt); const cruise = raiderMaxSpeed * flown.speedShare; if (cruise > 0.01) steerHeading(raider, flown.heading, dt, SKIFF.turnRadS);');
 });
 
 test('played: with a Shade parked at the Vael gate the Skiff keeps flying, beyond 12 km, and does not fire', async ({page}) => {
@@ -623,5 +935,84 @@ test('played: with a Shade parked about 11.3 km from its post the Skiff flies ro
   expect(rounds).toBeGreaterThan(0.5);
   expect(nearestKm).toBeGreaterThan(SKIFF.fireRangeKm);
   expect(seen.shots).toBe(0);
+  expectClean(problems);
+});
+
+test('played: with Navigation I, flown round the post at 11 to 15 km, the ship is not drawn into a fight', async ({page}) => {
+  test.setTimeout(360_000);
+  const skills = {mining: 0, laserTuning: 0, lowProfile: 0, gunnery: 0, chargeControl: 0, shieldOp: 0, boosterEfficiency: 0, armorLayering: 0, navigation: 1, cargoTrim: 0, haulerPiloting: 0, industrialPiloting: 0, commandPiloting: 0, refining: 0, droneOperation: 0, exoticPacking: 0, signalAnalysis: 0, signalRecovery: 0, armorMending: 0};
+  const problems = await launch(page, {...RICH, milestoneIndustrialistClaimed: true, hasGatePermit: true, isDocked: true, currentSystem: 'Vael', skills});
+  // From Vael Station, 58 km off, onto a 13.2 km circle round a point 2.3 km east of the post, against the way the Skiff
+  // patrols, thrust held and the turn keys pressed as the circle needs. With the second fix (5e89578) 64 of 64 such
+  // flights, simulated, had come to a fight after 190 s, and with main's steering none.
+  const seen = await page.evaluate(async ({centre, radiusPx, sec}) => {
+    const probe = (window as any).__DEEP_BELT_PROBE__;
+    const press = (type: 'keydown' | 'keyup', key: string) => window.dispatchEvent(new KeyboardEvent(type, {key, code: `Key${key.toUpperCase()}`, bubbles: true}));
+    const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+    const frames: {t: number; ship: {x: number; y: number}; skiff: {x: number; y: number; heading: number}; speed: number; circling: boolean; shots: number}[] = [];
+    let held: string | null = null;
+    let circling = false;
+    press('keydown', 'w');
+    const begin = performance.now();
+    await new Promise<void>((done) => {
+      const step = (now: number) => {
+        const [p, s] = [probe.player(), probe.skiff()];
+        const t = (now - begin) / 1000;
+        const [off, at] = [Math.hypot(p.x - centre.x, p.y - centre.y), Math.atan2(p.y - centre.y, p.x - centre.x)];
+        if (off < radiusPx * 1.02) circling = true;
+        let want = at - Math.PI / 2 - Math.max(-0.6, Math.min(0.6, ((off - radiusPx) / 50) * 0.8));
+        if (!circling) {
+          // Straight to where its way touches the circle.
+          const touch = at - Math.acos(radiusPx / off);
+          want = Math.atan2(centre.y + Math.sin(touch) * radiusPx - p.y, centre.x + Math.cos(touch) * radiusPx - p.x);
+        }
+        const turn = wrap(want - p.heading);
+        const key = Math.abs(turn) < 0.05 ? null : turn > 0 ? 'd' : 'a';
+        if (key !== held) {
+          if (held) press('keyup', held);
+          if (key) press('keydown', key);
+          held = key;
+        }
+        frames.push({t, ship: {x: p.x, y: p.y}, skiff: {x: s.x, y: s.y, heading: s.heading}, speed: p.speed, circling, shots: s.shots});
+        if (t >= sec) done();
+        else requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+    });
+    if (held) press('keyup', held);
+    press('keyup', 'w');
+    return frames;
+  }, {centre: {x: SKIFF.postX + 2.3 * PIXELS_PER_KM, y: SKIFF.postY}, radiusPx: 13.2 * PIXELS_PER_KM, sec: 210});
+
+  const round = seen.filter((f) => f.circling);
+  const post = {x: SKIFF.postX, y: SKIFF.postY};
+  const fromPost = round.map((f) => kmApart(f.ship, post));
+  const nearestKm = Math.min(...round.map((f) => kmApart(f.ship, f.skiff)));
+  const speeds = round.slice(120).map((f) => f.speed);
+  // The same way flown again against main's steering, stepped, from 16 places on the Skiff's patrol: the game does not show which it was on.
+  // A stalled page leaves gaps in the frames, and the ship then seems slower than it was: so `steppedNow` is only shown.
+  const again = (rule: Rule) => angles(16).map((patrolAngle) => {
+    let next = 1;
+    return meet({x: SKIFF.postX + Math.cos(patrolAngle) * 60, y: SKIFF.postY + Math.sin(patrolAngle) * 60, heading: patrolAngle + Math.PI / 2, patrolAngle}, {...seen[0].ship, vx: 0, vy: 0}, seen[seen.length - 1].t, PLAIN_KM, rule, (ship, _skiff, sec) => {
+      while (next < seen.length - 1 && seen[next].t < sec + DT) next++;
+      const [a, b] = [seen[next - 1], seen[next]];
+      const part = Math.min(1, (sec + DT - a.t) / Math.max(1e-6, b.t - a.t));
+      ship.vx = (a.ship.x + (b.ship.x - a.ship.x) * part - ship.x) / DT;
+      ship.vy = (a.ship.y + (b.ship.y - a.ship.y) * part - ship.y) / DT;
+    });
+  });
+  const [onMain, now] = [again(before), again(skiffKeepMoving)];
+  const sums = (flights: {shots: number; nearestKm: number}[]) => ({withAShot: flights.filter((f) => f.shots).length, nearestKm: Number(Math.min(...flights.map((f) => f.nearestKm)).toFixed(2))});
+  console.log('Navigation I round the post', {frames: seen.length, circlingSec: round[round.length - 1].t - round[0].t, fromPostKm: [Math.min(...fromPost), Math.max(...fromPost)], speed: [Math.min(...speeds), median(speeds), Math.max(...speeds)], nearestKm, shots: seen[seen.length - 1].shots, steppedOnMain: sums(onMain), steppedNow: sums(now)});
+  // Where the ship was each second, so that the flight can be stepped again against another version.
+  const track = Array.from({length: Math.floor(seen[seen.length - 1].t) + 1}, (_, sec) => seen.find((f) => f.t >= sec)!).map((f) => `${f.ship.x.toFixed(0)},${f.ship.y.toFixed(0)}`);
+  console.log(`track, a place a second: ${track.join(' ')}`);
+  expect(round[round.length - 1].t - round[0].t, 'seconds on the circle').toBeGreaterThan(150);
+  expect(Math.min(...fromPost), 'it flew where the review did').toBeGreaterThan(10.5);
+  expect(Math.max(...fromPost), 'it flew where the review did').toBeLessThan(16);
+  expect(median(speeds), 'at Navigation I\'s top speed').toBeGreaterThan(OUTPACED - 1.5);
+  expect(sums(onMain).withAShot, 'no fight on main').toBe(0);
+  expect(seen[seen.length - 1].shots, 'shots').toBe(0);
+  expect(nearestKm).toBeGreaterThan(SKIFF.fireRangeKm);
   expectClean(problems);
 });
