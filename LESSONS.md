@@ -13,11 +13,25 @@ Format, checked by `node dev/lessons.mjs --check`. A field's text may go on over
 - Status: open | promoted to PLAYBOOK "<section>" | closed: <why the rule no longer holds>
 ```
 
+## 2026-12-28: A leash was changed for the fight alone, and it was also what guarded the containers
+- What went wrong: the first fix for the Sentinel's leash let it go home once the ship was past 30 km too. Three data containers lie 32.6 to 33.9 km from a post. On main a Sentinel that followed the ship there jammed the upload the whole time, by turning round at 30 km and coming back, and with the fix the ship could upload there in peace. A review found it; no test did.
+- Why: the back and forth at the leash was taken for a fault and nothing else. Nobody asked what else depended on a Sentinel being near, and the upload's 10 km jamming range stands in another part of App.tsx.
+- Rule going forward: before a rule for where a hostile goes is changed, every place in App.tsx that reads that hostile's distance is listed (fire, jamming, drones, locks), and each is measured before and after at the places on the map where it matters.
+- Evidence: the "guard" tests in tests/rift-sentinel.spec.ts; content/rift-sentinel.ts sentinelGiveUpKm.
+- Status: open
+
+## 2026-12-28: Tests that flew a copy of the game's loop missed 7 of 9 faults put into the loop
+- What went wrong: the tests for the Sentinel's leash stepped a Sentinel of their own, with the game's steering and leash functions but a copy of the loop round them. A review put 9 faults into the loop in App.tsx, such as no repair on the way home, and 7 passed every test.
+- Why: only the functions were the game's. A few text searches in App.tsx stood in for the rest, and those see that a line is there, not what the loop does.
+- Rule going forward: what a hostile does in a frame is a function in content/ that App.tsx calls and the tests step. New tests for it are checked by planting faults in that function, and each fault has to fail a test.
+- Evidence: content/rift-sentinel.ts stepSentinel; the "frame", "leash" and "wiring" tests in tests/rift-sentinel.spec.ts.
+- Status: open
+
 ## 2026-12-28: A new played test waited on the Sentinel's place where its claim was about the ship's
-- What went wrong: the played leash test let go of the thrust as the Sentinel passed 30 km from its post, and then expected it to go home. In 2 of 8 runs, and in 13 of 32 with a log, it never did: the ship had stopped at 29.5 to 29.9 km, where the fight goes on by design.
+- What went wrong: the played leash test let go of the thrust as the Sentinel passed 30 km from its post, and then expected it to go home. It never did in 2 of 8 plays (run 52381841051), 3 of 8 (run 52389827408) and 13 of 32 with a log: the ship had stopped at 29.5 to 29.9 km, where the fight goes on by design.
 - Why: a Sentinel circles the ship 4 km off, so it can be past a line that the ship has not reached. The first 16 runs of the test passed because the Sentinel happened to be behind the ship.
 - Rule going forward: a played test waits for the very thing its claim depends on, and a new one is played at least 30 times before it is pushed. A failure is read from a log of both ships' places before the game or the test is changed.
-- Evidence: the "in the Rift" test in tests/rift-sentinel.spec.ts; GitHub runs 52381841051 and 52389827408.
+- Evidence: the "in the Rift" test in tests/rift-sentinel.spec.ts; GitHub runs 52381841051 and 52389827408, where job "newtest fix 1" logs 3 failed and is green all the same, because the temporary script only wrote down the exit code.
 - Status: open
 
 ## 2026-12-28: The Sentinel's swing was fixed for the one ship speed that the test flies
