@@ -356,8 +356,8 @@ const ROUND_GROW_SEC = 2;
 /** With the Skiff nearer the ship than 14 km: from nothing there to in full at this push (pushOff), 13.6 km. */
 const ROUND_FULL_PUSH = 0.2;
 
-/** Rules 1 and 2 count in full for a ship up to the Skiff's own top speed, and not at all for one this many times as fast or faster: a plain Ferrier's with Navigation I. The Skiff cannot keep a faster ship off. */
-const OUTPACED = 1.1;
+/** Rules 1 and 2 count in full for a ship up to the Skiff's own top speed, and not at all for one this many times as fast or faster. The Skiff cannot keep a faster ship off, and load gives a Ferrier with Navigation I every speed from 88 to 96.8 px/s: with 1.1 here, from just over 88.4 to 91.1 px/s up to twice as many flights near its post came to a fight as without the two rules ("looping" in tests/skiff-standstill.spec.ts), and with 1.01 none more. That is for a steady speed and even frame times. */
+const OUTPACED = 1.01;
 /**
  * They stop counting at once when the ship flies faster, and come back, once it is slow again,
  * over this many seconds. A fast ship slows down each time it turns. When they came back at once,
@@ -412,13 +412,11 @@ function goRound(last: SkiffMemory['round'], shipFromPostKm: number, distanceKm:
  * round it to get home, not back the shorter way.
  *
  * Rules 1 and 2 are for a ship no faster than the Skiff (`topSpeedPx`), and fade out for one up to
- * a tenth faster (OUTPACED, PACE_BACK_SEC). From there the Skiff steers by the course alone, but
- * for rule 3. Rule 2 took it out to a fast ship that flew round near its post and came past again:
- * at 97 to 132 px/s, in loops of 13 km round a point 2 km from the post, it fired 311 shots in 48
- * flights that have no fight without the rule. Rule 1 made it turn left and right by turns near
- * some fast ships that circle: up to 41 times in 90 s, against once without it. Where they still
- * count in part, near 90 px/s, a loop closer to the post still draws the Skiff into some fights it
- * would not have.
+ * a hundredth faster (OUTPACED, PACE_BACK_SEC). From there the Skiff steers by the course alone,
+ * but for rule 3. Rule 2 took it out to a fast ship that flew round near its post and came past
+ * again: at 97 to 132 px/s, in loops of 13 km round a point 2 km from the post, it fired 311 shots
+ * in 48 flights that have no fight without the rule. Rule 1 made it turn left and right by turns
+ * near some fast ships that circle: up to 41 times in 90 s, against once without it.
  *
  * Where it can stay home, the course within the patrol is left alone until rule 3: there the goal
  * itself goes round, so near a parked ship the Skiff was slow for at most about 10 s at a time in
@@ -441,7 +439,7 @@ export function skiffKeepMoving(skiff: {x: number; y: number; heading: number}, 
 
   const last = memories.get(skiff);
   const known = last && Math.hypot(skiff.x - last.x, skiff.y - last.y) <= MEMORY_LOST_PX ? last : null;
-  // How much rules 1 and 2 count. The third power, so that little of them is left a few px/s above the Skiff's own top speed.
+  // How much rules 1 and 2 count. The third power, so that half way through the fade an eighth of them is left.
   const paceNow = Math.max(0, Math.min(1, (OUTPACED - Math.hypot(ship.vx, ship.vy) / topSpeedPx) / (OUTPACED - 1))) ** 3;
   const pace = known ? Math.min(paceNow, known.pace + dt / PACE_BACK_SEC) : paceNow;
   const round = pace > 0 ? goRound(known?.round ?? null, Math.hypot(ship.x - SKIFF.postX, ship.y - SKIFF.postY) / PIXELS_PER_KM, distanceKm, returning, faced, dt) : null;
@@ -485,9 +483,10 @@ export function skiffKeepMoving(skiff: {x: number; y: number; heading: number}, 
     flown = {heading: mixed.heading, speedShare: Math.max(returning || wayOn !== null ? PATROL_SHARE : PATROL_SHARE * part, mixed.speedShare)};
   }
   if (pace >= 1 || flown === plain) return flown;
-  // A ship a little faster than the Skiff: part of the way from the one course to the other.
+  // A ship a little faster than the Skiff: part of the way from the one course to the other. These can cancel out too, and the Skiff then stood still for up to 13.2 s and turned left and right more: so up to the pace, the speed is mixed by itself.
   const [from, to] = [split(plain), split(flown)];
-  return join(mix(from.out, to.out, pace), mix(from.round, to.round, pace));
+  const mixed = join(mix(from.out, to.out, pace), mix(from.round, to.round, pace));
+  return {heading: mixed.heading, speedShare: Math.max(mixed.speedShare, Math.min(PATROL_SHARE, mix(plain.speedShare, flown.speedShare, pace)))};
 }
 
 /**
