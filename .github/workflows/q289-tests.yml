@@ -14,9 +14,9 @@ jobs:
       fail-fast: false
       matrix:
         build:
-          - {name: fix, ref: ''}
-          - {name: ca68eba, ref: ca68ebae504649029a90b7bb663db3380e37b1f9}
+          - {name: fix, ref: e763aa4d25ae5322b52b31fc726f718e21205e3b}
           - {name: main, ref: dea074ecf6473af39a240be6fc1e23095f08f218}
+          - {name: main2, ref: dea074ecf6473af39a240be6fc1e23095f08f218}
         shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v7
@@ -41,51 +41,3 @@ jobs:
           sed "s/^/PROBEROW $BUILD /" "$RUNNER_TEMP/rows.jsonl"
           echo "PROBEEXIT $BUILD $SHARD $code"
           exit $code
-  played:
-    name: played ${{ matrix.case }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix:
-        # fix: must pass. ca68eba: the new test's swing must fail. no-rule: main's steering, the gate test must fail.
-        case: [fix, ca68eba, no-rule]
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: npm
-      - run: npm ci
-      - run: npx playwright install --with-deps chromium
-      - name: The two played tests, 5 times each, no retries
-        env:
-          CASE: ${{ matrix.case }}
-        run: |
-          case "$CASE" in
-            ca68eba) git show ca68ebae504649029a90b7bb663db3380e37b1f9:content/hostiles.ts > content/hostiles.ts ;;
-            no-rule) node -e 'const fs=require("fs"),f="content/hostiles.ts",a="course: SkiffCourse): SkiffCourse {\n",s=fs.readFileSync(f,"utf8");const n=s.split(a).length-1;if(n!==1)throw new Error("matches: "+n);fs.writeFileSync(f,s.replace(a,()=>a+"  if (course) return course;\n"));console.log("applied",n)' ;;
-          esac
-          git diff --stat
-          set +e
-          npx playwright test tests/skiff-standstill.spec.ts -g 'played:' --retries=0 --repeat-each=5
-          echo "PLAYEDEXIT $CASE $?"
-  suite:
-    name: suite (shard ${{ matrix.shard }} of 5)
-    runs-on: ubuntu-latest
-    timeout-minutes: 40
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [1, 2, 3, 4, 5]
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: npm
-      - run: npm ci
-      - run: npx playwright install --with-deps chromium
-      - run: npm test -- --shard=${{ matrix.shard }}/5
